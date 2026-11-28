@@ -719,7 +719,7 @@ window.HorizonCars = (() => {
         : carId === "formula" || carId === "lmp"
         ? baseY + 0.16
         : baseY + 0.28;
-    const beamGeo = new THREE.ConeGeometry(1.45, 11.5, 22, 1, true);
+    const beamGeo = new THREE.ConeGeometry(0.92, 8.2, 18, 1, true);
     beamGeo.rotateX(Math.PI / 2);
     const lightSpan = carId === "formula" ? 0.42 : carId === "buggy" ? 0.52 : sp.bodyW * 0.33;
 
@@ -729,8 +729,8 @@ window.HorizonCars = (() => {
       carBodyGroup.add(hl);
 
       const cone = new THREE.Mesh(beamGeo, softBeamMat);
-      cone.position.set(lx, lightY - 0.24, -halfL - 5.75);
-      cone.rotation.x = -0.055;
+      cone.position.set(lx, lightY - 0.14, -halfL - 4.1);
+      cone.rotation.x = -0.04;
       carBodyGroup.add(cone);
       volumetricBeams.push(cone);
 

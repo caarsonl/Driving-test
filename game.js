@@ -981,7 +981,7 @@
   const headlightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfffbeb, emissiveIntensity: 3.4 });
   const evCyanGlowMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 3.4 });
   const brakeLightMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff1e1e, emissiveIntensity: 0.7 });
-  const softBeamMat = createSoftBeamMaterial(0xfff5d6, 0.16);
+  const softBeamMat = createSoftBeamMaterial(0xfff5d6, 0.075);
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
 
   let wheelMeshes = [];
@@ -4253,9 +4253,13 @@
     const preset = TIME_PRESETS[timeIndex];
     const headlightsOn = preset.headlights || weather.forceHeadlights || car.inTunnel || car.y < -1.5;
 
+    const showVolBeams =
+      rtEnabled &&
+      headlightsOn &&
+      (preset.name === "NIGHT" || weather.rainIntensity > 0.15 || weather.fogMult > 1.6 || car.inTunnel);
     headlightMat.emissiveIntensity = headlightsOn ? 3.4 : 0.45;
-    if (headSpot) headSpot.intensity = rtEnabled && headlightsOn ? 3.4 : headlightsOn ? 1.4 : 0;
-    volumetricBeams.forEach((b) => (b.visible = rtEnabled && headlightsOn));
+    if (headSpot) headSpot.intensity = rtEnabled && headlightsOn ? (preset.name === "NIGHT" || car.inTunnel ? 3.2 : 1.6) : headlightsOn ? 1.0 : 0;
+    volumetricBeams.forEach((b) => (b.visible = showVolBeams));
 
     brakeLightMat.emissiveIntensity = brakingVisual ? 3.8 : 0.7;
     if (rearGlowLight) {

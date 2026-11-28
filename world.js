@@ -1450,11 +1450,14 @@ window.HorizonWorld = (() => {
           if ((uHeadlightsOn > 0.5 || inTunnel > 0.5 || vWorldPos.y < -1.5) && carDist < 76.0 && abs(toFrag.y) < 6.0) {
             vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
             float cone = dot(dir2, normalize(uCarForward.xz));
-            float headlightFactor = smoothstep(0.62, 0.96, cone) * (1.0 - smoothstep(2.5, 76.0, carDist));
+            float headlightFactor = smoothstep(0.74, 0.97, cone) * (1.0 - smoothstep(2.5, 70.0, carDist));
             vec3 headL = normalize(vec3(uCarPos.x - vWorldPos.x, 0.95, uCarPos.z - vWorldPos.z));
             vec3 headH = normalize(headL + V);
-            float headSpec = pow(max(dot(N, headH), 0.0), mix(28.0, 150.0, effectivePuddle));
-            color += vec3(1.0, 0.94, 0.82) * headlightFactor * (mix(0.30, 0.48, localMoisture) + headSpec * mix(0.24, 1.85, effectivePuddle) + rimBand * 0.35);
+            float headSpec = pow(max(dot(N, headH), 0.0), mix(36.0, 160.0, effectivePuddle));
+            // Physically illuminate asphalt albedo (no flat milky white haze over dry roads & crosswalks)
+            vec3 headDiffuse = albedo * vec3(1.0, 0.95, 0.84) * mix(0.85, 1.25, localMoisture);
+            vec3 headGloss = vec3(1.0, 0.94, 0.82) * (headSpec * mix(0.06, 1.25, effectivePuddle) + rimBand * 0.22);
+            color += (headDiffuse + headGloss) * headlightFactor;
           }
 
           color += (uSunColor * 0.4 + vec3(0.55, 0.72, 0.88)) * (centerGlint * 0.45 + wakeRidge * effectivePuddle * 0.42);
@@ -1479,44 +1482,48 @@ window.HorizonWorld = (() => {
 
           if (uRTEnabled > 0.5) {
             float NdotV = max(dot(N, V), 0.0);
-            float f0 = mix(0.04, 0.02, effectivePuddle);
-            float fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 4.4);
-            float drySheen = (1.0 - inTunnel) * 0.075 * fresnel * min(1.25, uReflBoost);
+            float f0 = mix(0.03, 0.02, effectivePuddle);
+            float fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 4.6);
             float flatRoadMask = 1.0 - smoothstep(0.14, 1.35, abs(vWorldPos.y));
 
             vec3 Rdir = reflect(-V, N);
-            float sunRefl = pow(max(dot(Rdir, L), 0.0), mix(32.0, 140.0, effectivePuddle)) * (1.0 - inTunnel);
+            float sunRefl = pow(max(dot(Rdir, L), 0.0), mix(36.0, 140.0, effectivePuddle)) * (1.0 - inTunnel);
             vec3 skyFallback = mix(uAmbientColor * 0.92, uFogColor * 0.98, clamp(Rdir.y * 1.8 + 0.25, 0.0, 1.0))
-                             + uSunColor * min(0.55, sunRefl * mix(0.28, 0.75, effectivePuddle));
+                             + uSunColor * min(0.50, sunRefl * mix(0.24, 0.70, effectivePuddle));
 
-            if (flatRoadMask > 0.01 && (localMoisture > 0.02 || effectivePuddle > 0.01 || drySheen > 0.008)) {
+            // Only sample planar RT reflections when the road is actually damp or has puddles (keeps dry asphalt crisp!)
+            if (flatRoadMask > 0.01 && (localMoisture > 0.04 || effectivePuddle > 0.015)) {
               vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
               vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
 
-              vec2 normalBend = vec2(N.x * mix(0.028, 0.018, effectivePuddle), N.z * mix(0.062, 0.036, effectivePuddle));
+              vec2 normalBend = vec2(N.x * mix(0.024, 0.016, effectivePuddle), N.z * mix(0.048, 0.032, effectivePuddle));
               vec2 rawReflUv = reflUv + normalBend;
               vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
               float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
               reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-              float blurRad = mix(0.009, 0.0005, effectivePuddle);
+              // Tighter blur radius prevents 5-tap double-image ghosting on damp asphalt
+              float blurRad = mix(0.0032, 0.0005, effectivePuddle);
               vec3 rtTex = sampleGlossyRT(reflUv, blurRad);
-              // Energy-conserving reflection clamp prevents blinding white sun glare on wet asphalt
-              vec3 reflSample = mix(skyFallback, min(rtTex, vec3(1.15)), edgeMask);
+              vec3 reflSample = mix(skyFallback, min(rtTex, vec3(1.12)), edgeMask);
               reflSample *= (1.0 + rippleRelief * effectivePuddle * 0.22) * mix(vec3(0.92), vec3(0.86, 0.91, 0.96), effectivePuddle * 0.45);
 
               float boost = clamp(uReflBoost, 0.0, 1.3);
-              float dampRefl = localMoisture * (0.12 + fresnel * 0.50) * boost;
+              float dampRefl = smoothstep(0.04, 0.35, localMoisture) * (0.10 + fresnel * 0.48) * boost;
               float puddleRefl = effectivePuddle * (0.24 + fresnel * 0.66) * min(1.18, boost);
-              float reflFactor = clamp(max(max(dampRefl, puddleRefl), drySheen), 0.0, 0.86)
+              float reflFactor = clamp(max(dampRefl, puddleRefl), 0.0, 0.86)
                                * (1.0 - isMarking * (0.36 - effectivePuddle * 0.22))
                                * flatRoadMask;
               color = mix(color, reflSample * mix(0.30, 0.94, contactAO), reflFactor);
+            } else if (flatRoadMask > 0.01 && inTunnel < 0.5) {
+              // Subtle crisp grazing-angle sky sheen on dry asphalt without blurry RT ghosting
+              float dryRim = fresnel * 0.045 * min(1.2, uReflBoost);
+              color = mix(color, skyFallback * mix(0.35, 0.92, contactAO), dryRim);
             }
-            if (flatRoadMask < 0.99 && (localMoisture > 0.02 || effectivePuddle > 0.01 || drySheen > 0.004)) {
+            if (flatRoadMask < 0.99 && (localMoisture > 0.04 || effectivePuddle > 0.015)) {
               float boost = clamp(uReflBoost, 0.0, 1.25);
-              float deckSheen = clamp(max((localMoisture * 0.22 + effectivePuddle * 0.48) * (0.24 + fresnel * 0.74), drySheen * 1.15) * boost, 0.0, 0.60) * (1.0 - flatRoadMask);
-              color = mix(color, min(skyFallback + lampGlow * 0.7, vec3(1.08)) * mix(0.35, 0.94, contactAO), deckSheen);
+              float deckSheen = clamp((localMoisture * 0.22 + effectivePuddle * 0.48) * (0.24 + fresnel * 0.74) * boost, 0.0, 0.58) * (1.0 - flatRoadMask);
+              color = mix(color, min(skyFallback + lampGlow * 0.65, vec3(1.06)) * mix(0.35, 0.94, contactAO), deckSheen);
             }
           }
 
