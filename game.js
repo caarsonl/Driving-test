@@ -219,16 +219,7 @@
     const bw = Math.max(128, Math.floor(drawingBufferSize.x * 0.25));
     const bh = Math.max(128, Math.floor(drawingBufferSize.y * 0.25));
 
-    const supportsDepthTex = renderer.capabilities.isWebGL2 || Boolean(renderer.extensions.get("WEBGL_depth_texture"));
-    const depthTex = supportsDepthTex ? new THREE.DepthTexture(drawingBufferSize.x, drawingBufferSize.y) : null;
-    if (depthTex) {
-      depthTex.type = THREE.UnsignedIntType;
-      depthTex.format = THREE.DepthFormat;
-    }
-    const sceneTarget = new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, {
-      ...rtOpts,
-      depthTexture: depthTex,
-    });
+    const sceneTarget = new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, rtOpts);
     const bloomTargetA = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
     const bloomTargetB = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
 
@@ -311,11 +302,7 @@
       uniforms: {
         tScene: { value: sceneTarget.texture },
         tBloom: { value: bloomTargetB.texture },
-        tDepth: { value: depthTex },
-        uHasDepth: { value: depthTex ? 1.0 : 0.0 },
         uUltraFX: { value: 0.0 },
-        uCamNear: { value: camera.near },
-        uCamFar: { value: camera.far },
         uInvRes: { value: new THREE.Vector2(1 / drawingBufferSize.x, 1 / drawingBufferSize.y) },
         uBloomStrength: { value: 0.62 },
         uChroma: { value: 0.0 },
@@ -330,11 +317,7 @@
       fragmentShader: `
         uniform sampler2D tScene;
         uniform sampler2D tBloom;
-        uniform sampler2D tDepth;
-        uniform float uHasDepth;
         uniform float uUltraFX;
-        uniform float uCamNear;
-        uniform float uCamFar;
         uniform vec2 uInvRes;
         uniform float uBloomStrength;
         uniform float uChroma;
@@ -343,11 +326,6 @@
         uniform float uSunRayStrength;
         uniform vec3 uSunColor;
         varying vec2 vUv;
-
-        float linearizeDepth(float d) {
-          float z = d * 2.0 - 1.0;
-          return (2.0 * uCamNear * uCamFar) / max(0.0001, uCamFar + uCamNear - z * (uCamFar - uCamNear));
-        }
 
         vec3 sampleFXAA(vec2 uv) {
           vec3 lumaW = vec3(0.299, 0.587, 0.114);
@@ -405,30 +383,18 @@
             col.b += (bShift - rawM.b) * 0.85;
           }
 
-          // ULTRA RT: Real-Time Screen-Space Ambient Occlusion (Contact Shadows) & Aerial Sun Scatter
-          if (uUltraFX > 0.5 && uHasDepth > 0.5) {
-            float rawD = texture2D(tDepth, vUv).x;
-            if (rawD < 0.9997) {
-              float zC = linearizeDepth(rawD);
-              float radiusPx = clamp(240.0 / max(zC, 4.0), 3.0, 18.0);
-              float occ = 0.0;
-              float rotAng = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318;
-              for (int i = 0; i < 8; i++) {
-                float a = rotAng + float(i) * 0.785398;
-                float r = radiusPx * (0.42 + 0.58 * fract(float(i) * 0.618));
-                vec2 sUv = clamp(vUv + vec2(cos(a), sin(a)) * r * uInvRes, vec2(0.002), vec2(0.998));
-                float zS = linearizeDepth(texture2D(tDepth, sUv).x);
-                float dz = zC - zS;
-                float range = smoothstep(0.04, 0.45, dz) * (1.0 - smoothstep(2.6, 9.5, dz));
-                occ += range;
-              }
-              float ao = 1.0 - clamp((occ / 8.0) * 0.72, 0.0, 0.58) * (1.0 - smoothstep(140.0, 420.0, zC));
-              col *= ao;
-
-              // Warm aerial sunlight scatter wrapping distant skyscrapers
-              float aerial = smoothstep(55.0, 820.0, zC) * 0.24 * clamp(uSunRayStrength * 0.85 + 0.35, 0.0, 1.2);
-              col += uSunColor * aerial * 0.28;
-            }
+          // ULTRA RT: Artifact-Free Contrast-Adaptive Sharpening (CAS) — crisp details, zero dither squares
+          if (uUltraFX > 0.5) {
+            vec3 cN = texture2D(tScene, clamp(vUv + vec2(0.0, uInvRes.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 cS = texture2D(tScene, clamp(vUv - vec2(0.0, uInvRes.y), vec2(0.001), vec2(0.999))).rgb;
+            vec3 cE = texture2D(tScene, clamp(vUv + vec2(uInvRes.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+            vec3 cW = texture2D(tScene, clamp(vUv - vec2(uInvRes.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+            vec3 avg = (cN + cS + cE + cW) * 0.25;
+            vec3 minC = min(col, min(min(cN, cS), min(cE, cW)));
+            vec3 maxC = max(col, max(max(cN, cS), max(cE, cW)));
+            float contrast = clamp(length(maxC - minC), 0.0, 1.0);
+            float sharpAmt = mix(0.28, 0.08, contrast);
+            col = clamp(col + (col - avg) * sharpAmt, minC * 0.92, maxC * 1.04);
           }
 
           vec3 bloom = texture2D(tBloom, vUv).rgb;
