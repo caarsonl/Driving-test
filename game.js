@@ -4436,13 +4436,31 @@
   }
 
   const MAP_VIEW = { minX: -1240, maxX: 1960, minZ: -1540, maxZ: 1580 };
+  let fullMapCssW = 840;
+  let fullMapCssH = 520;
+  let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
+
+  function syncFullMapResolution() {
+    const rect = fullMapCanvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+    const dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
+    const targetW = Math.round(rect.width * dpr);
+    const targetH = Math.round(rect.height * dpr);
+    fullMapCssW = rect.width;
+    fullMapCssH = rect.height;
+    fullMapDpr = dpr;
+    if (fullMapCanvas.width !== targetW || fullMapCanvas.height !== targetH) {
+      fullMapCanvas.width = targetW;
+      fullMapCanvas.height = targetH;
+    }
+  }
 
   function worldToFullMap(wx, wz) {
-    const cw = fullMapCanvas.width;
-    const ch = fullMapCanvas.height;
+    const cw = fullMapCssW;
+    const ch = fullMapCssH;
     const spanX = MAP_VIEW.maxX - MAP_VIEW.minX;
     const spanZ = MAP_VIEW.maxZ - MAP_VIEW.minZ;
-    const scale = Math.min((cw - 48) / spanX, (ch - 36) / spanZ);
+    const scale = Math.min((cw - 40) / spanX, (ch - 32) / spanZ);
     const offX = (cw - spanX * scale) * 0.5;
     const offY = (ch - spanZ * scale) * 0.5;
     return {
@@ -4453,11 +4471,11 @@
   }
 
   function fullMapToWorld(cx, cy) {
-    const cw = fullMapCanvas.width;
-    const ch = fullMapCanvas.height;
+    const cw = fullMapCssW;
+    const ch = fullMapCssH;
     const spanX = MAP_VIEW.maxX - MAP_VIEW.minX;
     const spanZ = MAP_VIEW.maxZ - MAP_VIEW.minZ;
-    const scale = Math.min((cw - 48) / spanX, (ch - 36) / spanZ);
+    const scale = Math.min((cw - 40) / spanX, (ch - 32) / spanZ);
     const offX = (cw - spanX * scale) * 0.5;
     const offY = (ch - spanZ * scale) * 0.5;
     return {
@@ -4467,28 +4485,36 @@
   }
 
   function drawFullMap() {
-    const cw = fullMapCanvas.width;
-    const ch = fullMapCanvas.height;
+    syncFullMapResolution();
+    const cw = fullMapCssW;
+    const ch = fullMapCssH;
     const { scale } = worldToFullMap(0, 0);
 
+    fullMapCtx.setTransform(fullMapDpr, 0, 0, fullMapDpr, 0, 0);
     fullMapCtx.clearRect(0, 0, cw, ch);
-    fullMapCtx.fillStyle = "#06263d";
+
+    const seaGrad = fullMapCtx.createRadialGradient(cw * 0.5, ch * 0.5, 40, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+    seaGrad.addColorStop(0, "#0a3452");
+    seaGrad.addColorStop(1, "#051b2e");
+    fullMapCtx.fillStyle = seaGrad;
     fullMapCtx.fillRect(0, 0, cw, ch);
 
     fullMapCtx.strokeStyle = "rgba(56, 189, 248, 0.08)";
     fullMapCtx.lineWidth = 1;
     for (let gx = -1200; gx <= 2000; gx += 400) {
       const p = worldToFullMap(gx, 0);
+      const x = Math.round(p.cx) + 0.5;
       fullMapCtx.beginPath();
-      fullMapCtx.moveTo(p.cx, 0);
-      fullMapCtx.lineTo(p.cx, ch);
+      fullMapCtx.moveTo(x, 0);
+      fullMapCtx.lineTo(x, ch);
       fullMapCtx.stroke();
     }
     for (let gz = -1400; gz <= 1400; gz += 400) {
       const p = worldToFullMap(0, gz);
+      const y = Math.round(p.cy) + 0.5;
       fullMapCtx.beginPath();
-      fullMapCtx.moveTo(0, p.cy);
-      fullMapCtx.lineTo(cw, p.cy);
+      fullMapCtx.moveTo(0, y);
+      fullMapCtx.lineTo(cw, y);
       fullMapCtx.stroke();
     }
 
@@ -4498,21 +4524,21 @@
       const p1 = worldToFullMap(isl.minX, isl.minZ);
       const p2 = worldToFullMap(isl.maxX, isl.maxZ);
       fullMapCtx.fillStyle =
-        isl.id === "palm" ? "#1e3a2f"
-          : isl.id === "pinecrest" ? "#152a24"
-          : isl.id === "kuroshio" ? "#1a1430"
-          : isl.id === "solara" ? "#262a20"
-          : isl.id === "apexia" ? "#111c33"
-          : "#0f172a";
-      fullMapCtx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-      fullMapCtx.lineWidth = 1.5;
+        isl.id === "palm" ? "#1c3b30"
+          : isl.id === "pinecrest" ? "#152b24"
+          : isl.id === "kuroshio" ? "#1b1533"
+          : isl.id === "solara" ? "#292d22"
+          : isl.id === "apexia" ? "#121f38"
+          : "#111b2e";
+      fullMapCtx.strokeStyle = "rgba(125, 211, 252, 0.28)";
+      fullMapCtx.lineWidth = 1.25;
       fullMapCtx.fillRect(p1.cx, p1.cy, p2.cx - p1.cx, p2.cy - p1.cy);
       fullMapCtx.strokeRect(p1.cx, p1.cy, p2.cx - p1.cx, p2.cy - p1.cy);
 
       if (isl.hole) {
         const h1 = worldToFullMap(isl.hole.minX, isl.hole.minZ);
         const h2 = worldToFullMap(isl.hole.maxX, isl.hole.maxZ);
-        fullMapCtx.fillStyle = "#0369a1";
+        fullMapCtx.fillStyle = "#063b5c";
         fullMapCtx.fillRect(h1.cx, h1.cy, h2.cx - h1.cx, h2.cy - h1.cy);
       }
     }
@@ -4520,7 +4546,7 @@
     // 2) Alpine Mountain Ridge
     const m1 = worldToFullMap(-290, -870);
     const m2 = worldToFullMap(290, -350);
-    fullMapCtx.fillStyle = "rgba(71, 85, 105, 0.5)";
+    fullMapCtx.fillStyle = "rgba(71, 85, 105, 0.48)";
     fullMapCtx.fillRect(m1.cx, m1.cy, m2.cx - m1.cx, m2.cy - m1.cy);
 
     // 3) All Roads, Highways, Bridges, Skyways, Tunnels, Underways & Grade 1 Circuit
@@ -4541,46 +4567,49 @@
           : s.kind === "highway"
           ? "#94a3b8"
           : "#475569";
-      fullMapCtx.lineWidth = Math.max(2.2, s.w * scale * 1.15);
+      fullMapCtx.lineWidth = Math.max(1.8, s.w * scale * 1.15);
       fullMapCtx.beginPath();
       fullMapCtx.moveTo(a.cx, a.cy);
       fullMapCtx.lineTo(b.cx, b.cy);
       fullMapCtx.stroke();
     }
 
-    // 4) Buildings
+    // 4) Crisp Buildings
     fullMapCtx.fillStyle = "rgba(148, 163, 184, 0.42)";
     for (let i = 0; i < world.minimapBuildings.length; i++) {
       const b = world.minimapBuildings[i];
       const p1 = worldToFullMap(b.minX, b.minZ);
-      fullMapCtx.fillRect(p1.cx, p1.cy, Math.max(1.5, b.w * scale), Math.max(1.5, b.d * scale));
+      fullMapCtx.fillRect(p1.cx, p1.cy, Math.max(1.4, b.w * scale), Math.max(1.4, b.d * scale));
     }
 
-    // 5) 6-City & Landmark Labels
-    fullMapCtx.font = "bold 11px Segoe UI, sans-serif";
+    // 5) Crisp Outlined 6-City & Landmark Labels
+    fullMapCtx.font = "800 11px Segoe UI, system-ui, sans-serif";
     fullMapCtx.textAlign = "center";
-    fullMapCtx.fillStyle = "rgba(226, 232, 240, 0.88)";
-    [
-      { x: 0, z: -1180, text: "PINECREST ALPINE" },
-      { x: -40, z: 30, text: "METRO BAY CITY" },
-      { x: 1280, z: -140, text: "PALM ISLAND MARINA" },
-      { x: -40, z: 1060, text: "APEXIA METROPOLIS" },
-      { x: -860, z: 320, text: "KUROSHIO NEON" },
-      { x: 1560, z: -1120, text: "SOLARA MESA" },
-    ].forEach((lbl) => {
-      const p = worldToFullMap(lbl.x, lbl.z);
-      fullMapCtx.fillText(lbl.text, p.cx, p.cy);
-    });
+    fullMapCtx.textBaseline = "middle";
+    fullMapCtx.lineJoin = "round";
 
-    const gpLbl = worldToFullMap(980, 1080);
-    fullMapCtx.fillStyle = "#fca5a5";
-    fullMapCtx.fillText("🏁 APEXIA GRAND PRIX CIRCUIT", gpLbl.cx, gpLbl.cy);
+    const drawMapLabel = (wx, wz, text, color) => {
+      const p = worldToFullMap(wx, wz);
+      fullMapCtx.lineWidth = 3.5;
+      fullMapCtx.strokeStyle = "rgba(5, 14, 28, 0.88)";
+      fullMapCtx.strokeText(text, p.cx, p.cy);
+      fullMapCtx.fillStyle = color;
+      fullMapCtx.fillText(text, p.cx, p.cy);
+    };
+
+    drawMapLabel(0, -1180, "PINECREST ALPINE", "#e2e8f0");
+    drawMapLabel(-40, 30, "METRO BAY CITY", "#e2e8f0");
+    drawMapLabel(1280, -140, "PALM ISLAND MARINA", "#e2e8f0");
+    drawMapLabel(-40, 1060, "APEXIA METROPOLIS", "#e2e8f0");
+    drawMapLabel(-860, 320, "KUROSHIO NEON", "#e2e8f0");
+    drawMapLabel(1560, -1120, "SOLARA MESA", "#e2e8f0");
+    drawMapLabel(980, 1080, "🏁 APEXIA GRAND PRIX CIRCUIT", "#fca5a5");
 
     // 6) Active GPS Navigation Route Line + Destination Pin
     if (gpsDest && gpsPath.length > 0) {
       fullMapCtx.save();
       fullMapCtx.strokeStyle = "#10b981";
-      fullMapCtx.lineWidth = 4.5;
+      fullMapCtx.lineWidth = 3.8;
       fullMapCtx.lineJoin = "round";
       fullMapCtx.beginPath();
       const startP = worldToFullMap(car.x, car.z);
@@ -4595,14 +4624,14 @@
       const dp = worldToFullMap(gpsDest.x, gpsDest.z);
       fullMapCtx.fillStyle = "rgba(16, 185, 129, 0.28)";
       fullMapCtx.beginPath();
-      fullMapCtx.arc(dp.cx, dp.cy, 13, 0, Math.PI * 2);
+      fullMapCtx.arc(dp.cx, dp.cy, 12, 0, Math.PI * 2);
       fullMapCtx.fill();
 
       fullMapCtx.fillStyle = "#10b981";
       fullMapCtx.strokeStyle = "#ffffff";
-      fullMapCtx.lineWidth = 2;
+      fullMapCtx.lineWidth = 1.8;
       fullMapCtx.beginPath();
-      fullMapCtx.arc(dp.cx, dp.cy, 6.5, 0, Math.PI * 2);
+      fullMapCtx.arc(dp.cx, dp.cy, 5.5, 0, Math.PI * 2);
       fullMapCtx.fill();
       fullMapCtx.stroke();
     }
@@ -4614,12 +4643,12 @@
     fullMapCtx.rotate(-car.heading);
     fullMapCtx.fillStyle = "#38bdf8";
     fullMapCtx.strokeStyle = "#ffffff";
-    fullMapCtx.lineWidth = 1.5;
+    fullMapCtx.lineWidth = 1.4;
     fullMapCtx.beginPath();
-    fullMapCtx.moveTo(0, -9);
-    fullMapCtx.lineTo(6.5, 7);
-    fullMapCtx.lineTo(0, 3.5);
-    fullMapCtx.lineTo(-6.5, 7);
+    fullMapCtx.moveTo(0, -8.5);
+    fullMapCtx.lineTo(6, 6.5);
+    fullMapCtx.lineTo(0, 3);
+    fullMapCtx.lineTo(-6, 6.5);
     fullMapCtx.closePath();
     fullMapCtx.fill();
     fullMapCtx.stroke();
@@ -4630,14 +4659,15 @@
     mapOpen = forceState !== null ? forceState : !mapOpen;
     if (mapOpen && garageOpen) toggleGarage(false);
     mapModal.classList.toggle("hidden", !mapOpen);
-    if (mapOpen) drawFullMap();
+    if (mapOpen) requestAnimationFrame(() => drawFullMap());
   };
 
   fullMapCanvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    syncFullMapResolution();
     const rect = fullMapCanvas.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * fullMapCanvas.width;
-    const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * fullMapCanvas.height;
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
     const { wx, wz } = fullMapToWorld(cx, cy);
     setGPSDestination(wx, wz);
   });
