@@ -115,7 +115,7 @@ window.HorizonWorld = (() => {
       nightMix: 0.18,
       dryRate: 0.045,
       puddleDryRate: 0.011,
-      exposure: 1.14,
+      exposure: 1.02,
     },
     {
       name: "NIGHT",
@@ -139,7 +139,7 @@ window.HorizonWorld = (() => {
       nightMix: 1.0,
       dryRate: 0.022,
       puddleDryRate: 0.0055,
-      exposure: 1.2,
+      exposure: 1.08,
     },
     {
       name: "DAY",
@@ -163,7 +163,7 @@ window.HorizonWorld = (() => {
       nightMix: 0.0,
       dryRate: 0.072,
       puddleDryRate: 0.017,
-      exposure: 1.08,
+      exposure: 0.98,
     },
   ];
 
@@ -1347,35 +1347,58 @@ window.HorizonWorld = (() => {
           float macroWear = noise2D(parallaxXZ * 0.075);
           float softGrain = noise2D(parallaxXZ * 1.75) * 0.65 + noise2D(parallaxXZ * 3.6) * 0.35;
 
-          float eA = 0.08;
-          float g0 = noise2D(vWorldPos.xz * 2.8);
-          float gX = noise2D(vWorldPos.xz * 2.8 + vec2(eA, 0.0));
-          float gZ = noise2D(vWorldPos.xz * 2.8 + vec2(0.0, eA));
-          vec2 asphaltBump = vec2(g0 - gX, g0 - gZ) * (1.0 / eA) * 0.11;
-          float roughAmt = mix(1.0, 0.58, localMoisture) * (1.0 - effectivePuddle * 0.98);
+          // Multi-scale 3D concrete & asphalt surface relief (macro slabs + medium aggregate + fine pitting)
+          float eM = 0.32;
+          float m0 = noise2D(vWorldPos.xz * 0.42);
+          float mX = noise2D(vWorldPos.xz * 0.42 + vec2(eM, 0.0));
+          float mZ = noise2D(vWorldPos.xz * 0.42 + vec2(0.0, eM));
+
+          float eA = 0.07;
+          float g0 = noise2D(vWorldPos.xz * 3.4) * 0.62 + noise2D(vWorldPos.xz * 8.2) * 0.38;
+          float gX = noise2D(vWorldPos.xz * 3.4 + vec2(eA, 0.0)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(eA, 0.0)) * 0.38;
+          float gZ = noise2D(vWorldPos.xz * 3.4 + vec2(0.0, eA)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(0.0, eA)) * 0.38;
+
+          // Subtle recessed concrete expansion joints every 6m
+          vec2 slabF = fract(vWorldPos.xz / 6.0);
+          float seamX = 1.0 - smoothstep(0.0, 0.018, min(slabF.x, 1.0 - slabF.x));
+          float seamZ = 1.0 - smoothstep(0.0, 0.018, min(slabF.y, 1.0 - slabF.y));
+          float concreteSeam = max(seamX, seamZ) * (1.0 - smoothstep(14.0, 75.0, camDist)) * (1.0 - effectivePuddle * 0.85);
+          vec2 seamSlope = vec2(
+            (slabF.x < 0.02 ? 1.0 : (slabF.x > 0.98 ? -1.0 : 0.0)) * seamX,
+            (slabF.y < 0.02 ? 1.0 : (slabF.y > 0.98 ? -1.0 : 0.0)) * seamZ
+          ) * 0.32;
+
+          vec2 asphaltBump = vec2(m0 - mX, m0 - mZ) * (1.0 / eM) * 0.20
+                           + vec2(g0 - gX, g0 - gZ) * (1.0 / eA) * 0.16
+                           + seamSlope;
+          float roughAmt = mix(1.0, 0.62, localMoisture) * (1.0 - effectivePuddle * 0.97);
 
           vec3 N = normalize(
             normalize(vWorldNormal)
-            + vec3(asphaltBump.x * roughAmt + waterWaveSlope.x * 0.62, 0.0, asphaltBump.y * roughAmt + waterWaveSlope.y * 0.62)
+            + vec3(asphaltBump.x * roughAmt + waterWaveSlope.x * 0.45, 0.0, asphaltBump.y * roughAmt + waterWaveSlope.y * 0.45)
           );
 
+          // Micro cavity AO inside concrete pores & expansion joints gives crisp 3D depth
+          float cavityAO = (0.88 + 0.16 * g0) * (1.0 - concreteSeam * 0.24);
           float isMarking = smoothstep(0.48, 0.65, max(rawAlbedo.r, rawAlbedo.g));
-          vec3 dryTex = rawAlbedo * (0.91 + softGrain * 0.12 + (macroWear - 0.5) * 0.06);
-          float darkenAmt = mix(localMoisture * 0.38 + effectivePuddle * 0.24, localMoisture * 0.12 + effectivePuddle * 0.16, isMarking);
-          vec3 albedo = dryTex * (1.0 - clamp(darkenAmt, 0.0, 0.62));
+          vec3 dryTex = rawAlbedo * (0.90 + softGrain * 0.14 + (macroWear - 0.5) * 0.08) * cavityAO;
+          float darkenAmt = mix(localMoisture * 0.36 + effectivePuddle * 0.22, localMoisture * 0.12 + effectivePuddle * 0.14, isMarking);
+          vec3 albedo = dryTex * (1.0 - clamp(darkenAmt, 0.0, 0.60));
 
-          vec3 deepWaterTint = albedo * vec3(0.34, 0.44, 0.55);
-          albedo = mix(albedo, deepWaterTint, effectiveDepth * 0.72);
-          albedo *= 1.0 - edgeCrease * 0.34;
+          vec3 deepWaterTint = albedo * vec3(0.36, 0.46, 0.56);
+          albedo = mix(albedo, deepWaterTint, effectiveDepth * 0.68);
+          albedo *= 1.0 - edgeCrease * 0.30;
 
           float NdotL = max(dot(N, L), 0.0) * (1.0 - inTunnel);
           vec3 H = normalize(L + V);
           float NdotH = max(dot(N, H), 0.0);
-          float specPow = mix(mix(20.0, 60.0, localMoisture), 320.0, effectivePuddle);
-          float specStr = mix(mix(0.05, 0.26, localMoisture), 2.2, effectivePuddle) * (1.0 - inTunnel);
-          float spec = pow(NdotH, specPow) * specStr;
+          float specPow = mix(mix(26.0, 72.0, localMoisture), 260.0, effectivePuddle);
+          float specStr = mix(mix(0.05, 0.18, localMoisture), 0.95, effectivePuddle) * (1.0 - inTunnel);
+          float rawSpec = pow(NdotH, specPow) * specStr;
+          float spec = rawSpec / (1.0 + rawSpec * 0.65);
 
-          float meniscusRimGlow = (pow(NdotH, 48.0) * 1.1 + max(dot(N, normalize(vec3(L.x, 0.6, L.z))), 0.0) * 0.24) * rimBand * (1.0 - inTunnel);
+          float rawRim = (pow(NdotH, 64.0) * 0.52 + max(dot(N, normalize(vec3(L.x, 0.6, L.z))), 0.0) * 0.14) * rimBand * (1.0 - inTunnel);
+          float meniscusRimGlow = rawRim / (1.0 + rawRim * 0.6);
           float rippleRelief = clamp(dot(waterWaveSlope, normalize(L.xz + V.xz * 0.5 + vec2(0.001))), -0.6, 0.8);
 
           vec3 lampGlow = vec3(0.0);
@@ -1436,41 +1459,44 @@ window.HorizonWorld = (() => {
 
           if (uRTEnabled > 0.5) {
             float NdotV = max(dot(N, V), 0.0);
-            float f0 = mix(0.05, 0.025, effectivePuddle);
-            float fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 3.8);
-            float drySheen = (1.0 - inTunnel) * 0.14 * fresnel * uReflBoost;
+            float f0 = mix(0.04, 0.02, effectivePuddle);
+            float fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 4.4);
+            float drySheen = (1.0 - inTunnel) * 0.075 * fresnel * min(1.25, uReflBoost);
             float flatRoadMask = 1.0 - smoothstep(0.14, 1.35, abs(vWorldPos.y));
 
             vec3 Rdir = reflect(-V, N);
-            float sunRefl = pow(max(dot(Rdir, L), 0.0), mix(22.0, 140.0, effectivePuddle)) * (1.0 - inTunnel);
-            vec3 skyFallback = mix(uAmbientColor * 1.08, uFogColor * 1.2, clamp(Rdir.y * 1.8 + 0.25, 0.0, 1.0))
-                             + uSunColor * sunRefl * mix(0.5, 1.65, effectivePuddle);
+            float sunRefl = pow(max(dot(Rdir, L), 0.0), mix(32.0, 140.0, effectivePuddle)) * (1.0 - inTunnel);
+            vec3 skyFallback = mix(uAmbientColor * 0.92, uFogColor * 0.98, clamp(Rdir.y * 1.8 + 0.25, 0.0, 1.0))
+                             + uSunColor * min(0.55, sunRefl * mix(0.28, 0.75, effectivePuddle));
 
             if (flatRoadMask > 0.01 && (localMoisture > 0.02 || effectivePuddle > 0.01 || drySheen > 0.008)) {
               vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
               vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
 
-              vec2 normalBend = vec2(N.x * mix(0.032, 0.022, effectivePuddle), N.z * mix(0.072, 0.044, effectivePuddle));
+              vec2 normalBend = vec2(N.x * mix(0.028, 0.018, effectivePuddle), N.z * mix(0.062, 0.036, effectivePuddle));
               vec2 rawReflUv = reflUv + normalBend;
               vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
               float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
               reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-              float blurRad = mix(0.010, 0.0005, effectivePuddle);
+              float blurRad = mix(0.009, 0.0005, effectivePuddle);
               vec3 rtTex = sampleGlossyRT(reflUv, blurRad);
-              vec3 reflSample = mix(skyFallback, rtTex, edgeMask);
-              reflSample *= (1.0 + rippleRelief * effectivePuddle * 0.34) * mix(vec3(1.0), vec3(0.92, 0.96, 1.0), effectivePuddle * 0.35);
+              // Energy-conserving reflection clamp prevents blinding white sun glare on wet asphalt
+              vec3 reflSample = mix(skyFallback, min(rtTex, vec3(1.15)), edgeMask);
+              reflSample *= (1.0 + rippleRelief * effectivePuddle * 0.22) * mix(vec3(0.92), vec3(0.86, 0.91, 0.96), effectivePuddle * 0.45);
 
-              float dampRefl = localMoisture * (0.16 + fresnel * 0.62) * uReflBoost;
-              float puddleRefl = effectivePuddle * (0.28 + fresnel * 0.72) * min(1.35, uReflBoost);
-              float reflFactor = clamp(max(max(dampRefl, puddleRefl), drySheen), 0.0, 0.95)
-                               * (1.0 - isMarking * (0.34 - effectivePuddle * 0.24))
+              float boost = clamp(uReflBoost, 0.0, 1.3);
+              float dampRefl = localMoisture * (0.12 + fresnel * 0.50) * boost;
+              float puddleRefl = effectivePuddle * (0.24 + fresnel * 0.66) * min(1.18, boost);
+              float reflFactor = clamp(max(max(dampRefl, puddleRefl), drySheen), 0.0, 0.86)
+                               * (1.0 - isMarking * (0.36 - effectivePuddle * 0.22))
                                * flatRoadMask;
-              color = mix(color, reflSample * (1.06 + 0.14 * min(1.5, uReflBoost)) * mix(0.28, 1.0, contactAO), reflFactor);
+              color = mix(color, reflSample * mix(0.30, 0.94, contactAO), reflFactor);
             }
             if (flatRoadMask < 0.99 && (localMoisture > 0.02 || effectivePuddle > 0.01 || drySheen > 0.01)) {
-              float deckSheen = clamp(max((localMoisture * 0.26 + effectivePuddle * 0.56) * (0.24 + fresnel * 0.76), drySheen * 0.85) * uReflBoost, 0.0, 0.72) * (1.0 - flatRoadMask);
-              color = mix(color, (skyFallback + lampGlow * 0.9) * (1.0 + rippleRelief * 0.22) * mix(0.35, 1.0, contactAO), deckSheen);
+              float boost = clamp(uReflBoost, 0.0, 1.25);
+              float deckSheen = clamp(max((localMoisture * 0.20 + effectivePuddle * 0.46) * (0.22 + fresnel * 0.72), drySheen * 0.75) * boost, 0.0, 0.58) * (1.0 - flatRoadMask);
+              color = mix(color, min(skyFallback + lampGlow * 0.65, vec3(1.1)) * mix(0.35, 0.94, contactAO), deckSheen);
             }
           }
 
@@ -1864,21 +1890,20 @@ window.HorizonWorld = (() => {
             vec2 reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
             float reflBlur = 0.0016 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.0009;
-            vec3 rtSample = sampleWaterRT(reflUv, reflBlur) * 1.12;
+            vec3 rtSample = min(sampleWaterRT(reflUv, reflBlur), vec3(1.12));
             vec3 Rdir = reflect(-V, N);
-            vec3 skyFallback = mix(uFogColor * 0.92, uFogColor * 1.18 + uSunColor * 0.25, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
+            vec3 skyFallback = mix(uFogColor * 0.85, uFogColor * 1.02 + uSunColor * 0.16, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
             vec3 reflColor = mix(skyFallback, rtSample, edgeMask);
 
             float NdotV = max(dot(N, V), 0.0);
-            float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.4);
-            color = mix(waterBase, reflColor * (0.96 + 0.14 * min(1.5, uReflBoost)), clamp(fresnel * (0.94 + 0.20 * uReflBoost), 0.14, 0.97));
+            float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.5);
+            float boost = clamp(uReflBoost, 0.0, 1.25);
+            color = mix(waterBase, reflColor * 0.94, clamp(fresnel * (0.86 + 0.14 * boost), 0.12, 0.90));
 
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
-            float glitter = pow(NdotH, 620.0) * 5.8 * (0.45 + 0.55 * microFade);
-            float midSpec = pow(NdotH, 76.0) * 0.68;
-            float broadSheen = pow(NdotH, 16.0) * 0.12;
-            color += uSunColor * (glitter + midSpec + broadSheen);
+            float rawGlitter = pow(NdotH, 560.0) * 2.8 * (0.45 + 0.55 * microFade) + pow(NdotH, 84.0) * 0.36 + pow(NdotH, 18.0) * 0.07;
+            color += uSunColor * (rawGlitter / (1.0 + rawGlitter * 0.55));
 
             if (uHeadlightsOn > 0.5 && carDist < 72.0 && abs(toFrag.y) < 12.0) {
               vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
@@ -2451,6 +2476,7 @@ window.HorizonWorld = (() => {
     const roadMatInter = createRealisticRoadMaterial(roadTexCity, reflTarget.texture, drawingBufferSize, true);
 
     const flatRoadRects = [];
+    const flatRoadMeshes = [];
     const intersectionsList = [];
     const sidewalkRects = [];
     const roadSegments = [];
@@ -2468,7 +2494,9 @@ window.HorizonWorld = (() => {
       const len = maxP - minP;
       const mid = (minP + maxP) * 0.5;
       const tileLen = isHighway ? 24.0 : 16.0;
-      const geo = new THREE.PlaneGeometry(width, len);
+      const segW = len >= 30 ? 6 : 1;
+      const segL = len >= 30 ? Math.max(2, Math.min(44, Math.round(len / 13))) : 1;
+      const geo = new THREE.PlaneGeometry(width, len, segW, segL);
       const uvAttr = geo.attributes.uv;
       for (let i = 0; i < uvAttr.count; i++) {
         uvAttr.setY(i, uvAttr.getY(i) * (len / tileLen));
@@ -2493,6 +2521,9 @@ window.HorizonWorld = (() => {
         shadow.position.set(mid, 0.060, coord);
         flatRoadRects.push({ minX: minP, maxX: maxP, minZ: coord - width * 0.5, maxZ: coord + width * 0.5 });
         roadSegments.push({ x1: minP, z1: coord, x2: maxP, z2: coord, w: width, kind: isHighway ? "highway" : "city" });
+      }
+      if (segW > 1) {
+        flatRoadMeshes.push({ geo, axis, coord, minP, maxP, mid, width });
       }
       shadow.receiveShadow = true;
       roadGroup.add(mesh);
@@ -2624,6 +2655,56 @@ window.HorizonWorld = (() => {
 
     // 7) Sheltered 4-Lane Alpine Tunnel Expressway Floor
     addFlatRoad("z", 0, TUNNEL.endZ, TUNNEL.startZ, HIGHWAY_WIDTH, 0.042, true);
+
+    // Sculpt subtle real-world 3D road crown, gentle concrete slab level variations & worn wheel ruts
+    // (fades cleanly to 0 at every intersection, road end, and outer curb so zero seams appear)
+    (function sculptRoad3DMicroRelief() {
+      for (let i = 0; i < flatRoadMeshes.length; i++) {
+        const rm = flatRoadMeshes[i];
+        const pos = rm.geo.attributes.position;
+        const halfW = rm.width * 0.5;
+        const halfL = (rm.maxP - rm.minP) * 0.5;
+
+        for (let v = 0; v < pos.count; v++) {
+          const lx = pos.getX(v);
+          const ly = pos.getY(v);
+          const wx = rm.axis === "z" ? rm.coord + lx : rm.mid - ly;
+          const wz = rm.axis === "z" ? rm.mid - ly : rm.coord + lx;
+
+          // Taper smoothly to 0 at curbs and road ends
+          const acrossNorm = Math.min(1.0, Math.abs(lx) / Math.max(0.1, halfW));
+          const curbFade = Math.cos(acrossNorm * Math.PI * 0.5);
+          const endDist = halfL - Math.abs(ly);
+          let mask = curbFade * smoothstep(2.0, 16.0, endDist);
+
+          // Taper smoothly to 0 approaching any intersection so junction patches stay 100% flush
+          if (mask > 0.005) {
+            for (let k = 0; k < intersectionsList.length; k++) {
+              const it = intersectionsList[k];
+              const d = Math.hypot(wx - it.x, wz - it.z);
+              if (d < 22.0) {
+                mask *= smoothstep(11.5, 22.0, d);
+                if (mask < 0.005) break;
+              }
+            }
+          }
+
+          if (mask > 0.005) {
+            // Subtle drainage crown (+1.4cm center) minus faint worn tire ruts (-0.6cm in lanes)
+            const crown = 0.014 * curbFade;
+            const rutDip = -0.0065 * Math.exp(-Math.pow((acrossNorm - 0.48) / 0.18, 2.0));
+            // Gentle natural concrete slab settling & subtle elevation ripple (±1.2cm)
+            const slabWave = (noise2DJS(wx * 0.042, wz * 0.042) - 0.5) * 0.022
+                           + (noise2DJS(wx * 0.14 + 5.1, wz * 0.14 - 3.2) - 0.5) * 0.008;
+            const dz = THREE.MathUtils.clamp((crown + rutDip + slabWave) * mask, -0.011, 0.016);
+            pos.setZ(v, dz);
+          }
+        }
+
+        pos.needsUpdate = true;
+        rm.geo.computeVertexNormals();
+      }
+    })();
 
     // Counter-Clockwise (+Y Upward) Winding so Circuit Tarmac, Skyways & ALL Bridge Decks render face-up
     function buildElevatedRibbon(samples, halfW, mat) {
@@ -7685,24 +7766,9 @@ window.HorizonWorld = (() => {
           float thresh = 0.84 - uPuddleLevel * 0.44;
           float p = smoothstep(thresh - 0.02, thresh + 0.04, pNoise) * smoothstep(0.02, 0.22, uPuddleLevel) * aRoadMask * edgeFade;
 
-          if (p > 0.005) {
-            vec2 simUv = (wp.xz - uSimOrigin) / uSimSize + 0.5;
-            float e = 1.0 / 128.0;
-            float shC = sampleSimH(simUv);
-            float shL = sampleSimH(simUv - vec2(e, 0.0));
-            float shR = sampleSimH(simUv + vec2(e, 0.0));
-            float shD = sampleSimH(simUv - vec2(0.0, e));
-            float shU = sampleSimH(simUv + vec2(0.0, e));
-
-            // Realistic shallow liquid displacement (2.4cm max — zero triangle faceting)
-            float waveDisp = clamp(shC * 0.024, -0.008, 0.024);
-            wp.y = 0.048 + max(0.0, (0.004 + waveDisp) * p);
-            vec2 grad = vec2(shL - shR, shD - shU) * (0.45 * p);
-            vNormal3D = normalize(vec3(grad.x, 1.0, grad.y));
-          } else {
-            wp.y = 0.048;
-            vNormal3D = vec3(0.0, 1.0, 0.0);
-          }
+          // Completely flat geometry above the 3D road crown — 100% smooth per-pixel liquid ripples (zero triangular waves!)
+          wp.y = 0.064;
+          vNormal3D = vec3(0.0, 1.0, 0.0);
 
           vWorldPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -7814,15 +7880,16 @@ window.HorizonWorld = (() => {
             vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
             // Smooth, unbroken liquid refraction shift (never shatters!)
             reflUv = clamp(reflUv + vec2(N.x * 0.024, N.z * 0.042), vec2(0.002), vec2(0.998));
-            vec3 refl = texture2D(uReflMap, reflUv).rgb * 1.08;
-            color = mix(color, refl, clamp(0.28 + fresnel * 0.72, 0.0, 0.94));
+            vec3 refl = min(texture2D(uReflMap, reflUv).rgb, vec3(1.1)) * 0.94;
+            color = mix(color, refl, clamp(0.26 + fresnel * 0.66, 0.0, 0.88));
           }
 
-          // Glossy wet-liquid specular glint along wave slopes
+          // Soft glossy liquid glint along curved ripple crests (never blows out to white)
           vec3 H = normalize(L + V);
-          float specGlint = pow(max(dot(N, H), 0.0), 180.0) * (0.9 + gradMag * 2.4);
-          float rimSheen = pow(1.0 - NdotV, 3.0) * gradMag * 0.45;
-          color += uSunColor * specGlint + (uAmbientColor + vec3(0.35, 0.48, 0.62)) * rimSheen;
+          float rawGlint = pow(max(dot(N, H), 0.0), 190.0) * (0.65 + gradMag * 1.4);
+          float specGlint = rawGlint / (1.0 + rawGlint * 0.65);
+          float rimSheen = pow(1.0 - NdotV, 3.2) * gradMag * 0.28;
+          color += uSunColor * specGlint + (uAmbientColor + vec3(0.25, 0.36, 0.48)) * rimSheen;
 
           vec3 toFrag = vWorldPos - uCarPos;
           float carDist = length(toFrag.xz);

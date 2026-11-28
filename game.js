@@ -66,7 +66,7 @@
     {
       name: "LOW",
       enabled: true,
-      planarScale: 0.0, // Reflections via car cubemap + specular only (fast!)
+      planarScale: 0.0,
       planarStep: 0,
       cubeSize: 64,
       cubeInterval: 18,
@@ -77,10 +77,10 @@
       post: true,
       ultraFX: false,
       godRays: 0.0,
-      bloomMult: 0.45,
+      bloomMult: 0.32,
       cloudSteps: 4,
-      reflBoost: 0.45,
-      carEnv: 1.15,
+      reflBoost: 0.35,
+      carEnv: 0.85,
       glassEnv: 0.0,
       allBldgEnv: 0.0,
       dprCap: 1.15,
@@ -88,7 +88,7 @@
     {
       name: "MEDIUM",
       enabled: true,
-      planarScale: 0.42, // Real-time wet road & ocean planar reflections unlocked!
+      planarScale: 0.42,
       planarStep: 2,
       cubeSize: 128,
       cubeInterval: 12,
@@ -98,19 +98,19 @@
       grass: true,
       post: true,
       ultraFX: false,
-      godRays: 0.35,
-      bloomMult: 0.78,
+      godRays: 0.24,
+      bloomMult: 0.56,
       cloudSteps: 7,
-      reflBoost: 0.95,
-      carEnv: 1.8,
-      glassEnv: 0.45,
+      reflBoost: 0.72,
+      carEnv: 1.25,
+      glassEnv: 0.32,
       allBldgEnv: 0.0,
       dprCap: 1.35,
     },
     {
       name: "HIGH",
       enabled: true,
-      planarScale: 0.58, // Crisp 60fps planar RT + 3D volumetric clouds + god-rays
+      planarScale: 0.58,
       planarStep: 1,
       cubeSize: 192,
       cubeInterval: 8,
@@ -120,19 +120,19 @@
       grass: true,
       post: true,
       ultraFX: false,
-      godRays: 0.78,
-      bloomMult: 1.0,
+      godRays: 0.45,
+      bloomMult: 0.74,
       cloudSteps: 10,
-      reflBoost: 1.32,
-      carEnv: 2.35,
-      glassEnv: 0.85,
+      reflBoost: 0.96,
+      carEnv: 1.55,
+      glassEnv: 0.54,
       allBldgEnv: 0.0,
       dprCap: 1.55,
     },
     {
       name: "XHIGH",
       enabled: true,
-      planarScale: 0.74, // High-res reflections + bright glass skyline + strong golden rays
+      planarScale: 0.74,
       planarStep: 1,
       cubeSize: 256,
       cubeInterval: 5,
@@ -142,19 +142,19 @@
       grass: true,
       post: true,
       ultraFX: false,
-      godRays: 1.12,
-      bloomMult: 1.18,
+      godRays: 0.65,
+      bloomMult: 0.86,
       cloudSteps: 13,
-      reflBoost: 1.68,
-      carEnv: 2.85,
-      glassEnv: 1.18,
-      allBldgEnv: 0.15,
+      reflBoost: 1.12,
+      carEnv: 1.82,
+      glassEnv: 0.74,
+      allBldgEnv: 0.08,
       dprCap: 1.75,
     },
     {
       name: "ULTRA",
       enabled: true,
-      planarScale: 0.90, // 4K shadows + Depth SSAO + 16-tap anamorphic god-rays + all-surface RT
+      planarScale: 0.90,
       planarStep: 1,
       cubeSize: 384,
       cubeInterval: 4,
@@ -164,18 +164,18 @@
       grass: true,
       post: true,
       ultraFX: true,
-      godRays: 1.55,
-      bloomMult: 1.32,
+      godRays: 0.86,
+      bloomMult: 0.96,
       cloudSteps: 16,
-      reflBoost: 2.05,
-      carEnv: 3.3,
-      glassEnv: 1.45,
-      allBldgEnv: 0.32,
+      reflBoost: 1.26,
+      carEnv: 2.05,
+      glassEnv: 0.92,
+      allBldgEnv: 0.14,
       dprCap: 1.9,
     },
   ];
 
-  let rtLevelIdx = 2; // Starts on MEDIUM for smooth 60 FPS out of the box
+  let rtLevelIdx = 2;
   let currentCubeSize = 128;
 
   const FPS_MODES = ["OFF", "AUTO", "MAX"];
@@ -248,7 +248,7 @@
       uniforms: {
         tScene: { value: sceneTarget.texture },
         uTexel: { value: new THREE.Vector2(1 / bw, 1 / bh) },
-        uThreshold: { value: 0.72 },
+        uThreshold: { value: 0.86 },
       },
       depthTest: false,
       depthWrite: false,
@@ -263,8 +263,8 @@
           vec3 c = texture2D(tScene, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
           float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
           float peak = max(c.r, max(c.g, c.b));
-          float w = smoothstep(uThreshold, uThreshold + 0.24, max(lum, peak * 0.92));
-          return c * w;
+          float w = smoothstep(uThreshold, uThreshold + 0.22, max(lum, peak * 0.90));
+          return min(c * w, vec3(0.92));
         }
 
         void main() {
@@ -434,37 +434,38 @@
           vec3 bloom = texture2D(tBloom, vUv).rgb;
           col += bloom * uBloomStrength;
 
-          // Volumetric Sun God-Rays (8-tap standard, 16-tap Cinema Anamorphic Sunburst on ULTRA)
+          // Controlled Volumetric Sun God-Rays focused tightly around the sun (zero full-screen whiteout)
           if (uSunRayStrength > 0.01) {
-            float rayCount = uUltraFX > 0.5 ? 16.0 : 8.0;
-            vec2 deltaUv = (vUv - uSunScreenPos) * (uUltraFX > 0.5 ? 0.056 : 0.088);
-            vec2 rayUv = vUv;
-            vec3 rays = vec3(0.0);
-            float decay = 1.0;
-            for (int i = 0; i < 16; i++) {
-              if (float(i) >= rayCount) break;
-              rayUv -= deltaUv;
-              rays += texture2D(tBloom, clamp(rayUv, vec2(0.002), vec2(0.998))).rgb * decay;
-              decay *= (uUltraFX > 0.5 ? 0.90 : 0.84);
-            }
             float aspect = uInvRes.y / max(uInvRes.x, 0.00001);
             vec2 sunDelta = (vUv - uSunScreenPos) * vec2(aspect, 1.0);
             float sunDist = length(sunDelta);
-            float warmHalo = exp(-sunDist * 3.8) * (uUltraFX > 0.5 ? 0.42 : 0.28);
-            float anamorphic = exp(-abs(sunDelta.y) * 26.0) * exp(-abs(sunDelta.x) * 2.1) * (uUltraFX > 0.5 ? 0.46 : 0.24);
-            float rayWeight = uUltraFX > 0.5 ? 0.095 : 0.115;
-            col += (rays * rayWeight * mix(vec3(1.0), uSunColor, 0.55) + uSunColor * (warmHalo + anamorphic)) * uSunRayStrength;
+            float sunCone = exp(-sunDist * 1.9);
+
+            float rayCount = uUltraFX > 0.5 ? 14.0 : 8.0;
+            vec2 deltaUv = (vUv - uSunScreenPos) * (uUltraFX > 0.5 ? 0.052 : 0.082);
+            vec2 rayUv = vUv;
+            vec3 rays = vec3(0.0);
+            float decay = 1.0;
+            for (int i = 0; i < 14; i++) {
+              if (float(i) >= rayCount) break;
+              rayUv -= deltaUv;
+              rays += texture2D(tBloom, clamp(rayUv, vec2(0.002), vec2(0.998))).rgb * decay;
+              decay *= (uUltraFX > 0.5 ? 0.87 : 0.82);
+            }
+            float warmHalo = exp(-sunDist * 4.4) * (uUltraFX > 0.5 ? 0.24 : 0.16);
+            float anamorphic = exp(-abs(sunDelta.y) * 32.0) * exp(-abs(sunDelta.x) * 2.8) * (uUltraFX > 0.5 ? 0.22 : 0.12);
+            float rayWeight = uUltraFX > 0.5 ? 0.052 : 0.068;
+            vec3 sunAdd = min(rays * rayWeight * sunCone, vec3(0.32)) * mix(vec3(1.0), uSunColor, 0.6)
+                        + uSunColor * (warmHalo + anamorphic);
+            col += sunAdd * uSunRayStrength;
           }
 
-          // Filmic micro-contrast & rich color saturation boost on ULTRA
-          if (uUltraFX > 0.5) {
-            vec3 blurC = texture2D(tBloom, vUv).rgb;
-            col += (col - blurC) * 0.06;
-          }
+          // Soft filmic highlight roll-off preserves golden sunset/sky tones instead of clipping to harsh white
+          col = col / (1.0 + max(col - vec3(0.76), vec3(0.0)) * 0.58);
 
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.15 : 1.08);
-          col = pow(max(col, vec3(0.0)), vec3(uUltraFX > 0.5 ? 1.04 : 1.02));
+          col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.12 : 1.06);
+          col = pow(max(col, vec3(0.0)), vec3(1.02));
 
           float vig = 1.0 - smoothstep(0.34, 0.94, dist);
           col *= mix(1.0 - uVignette, 1.0, vig);
@@ -1149,7 +1150,7 @@
 
     const m = skidPool[skidIdx];
     skidIdx = (skidIdx + 1) % MAX_SKIDS;
-    m.position.set((prev.x + x) * 0.5, (prev.y + curY) * 0.5 + 0.056, (prev.z + z) * 0.5);
+    m.position.set((prev.x + x) * 0.5, (prev.y + curY) * 0.5 + 0.064, (prev.z + z) * 0.5);
     m.rotation.set(pitch, yaw, 0, "YXZ");
     m.scale.set(1, 1, segLen);
     m.material.color.setHex(isWet ? 0x1e293b : 0x090b10);
@@ -1229,6 +1230,7 @@
   function spawnParticle(x, y, z, mode) {
     const p = particlePool[particleIdx];
     particleIdx = (particleIdx + 1) % particlePool.length;
+    p.mesh.material.map = mistTexture;
     p.mesh.position.set(x, y, z);
     p.mesh.visible = true;
 
@@ -1268,25 +1270,147 @@
     }
   }
 
-  function spawnPuddleFan(x, y, z, outX, outZ, carVx, carVz, speed) {
-    const burst = speed > 18 ? 2 : 1;
-    for (let k = 0; k < burst; k++) {
-      const p = particlePool[particleIdx];
-      particleIdx = (particleIdx + 1) % particlePool.length;
-      p.mesh.position.set(x + outX * (0.15 + k * 0.2), y + 0.16, z + outZ * (0.15 + k * 0.2));
-      p.mesh.visible = true;
-      p.mesh.material.color.setHex(getMistTint(0xe0f2fe));
-      p.baseAlpha = 0.38;
-      p.mesh.scale.setScalar(0.82 + k * 0.25);
-      p.maxLife = 0.36 + Math.random() * 0.24;
-      p.life = p.maxLife;
-      const fanPush = 2.4 + Math.min(7.5, speed * 0.22) * (0.72 + Math.random() * 0.55);
-      p.vx = carVx * 0.38 + outX * fanPush + (Math.random() - 0.5) * 1.2;
-      p.vy = 1.55 + Math.min(4.2, speed * 0.125) * (0.7 + Math.random() * 0.45);
-      p.vz = carVz * 0.38 + outZ * fanPush + (Math.random() - 0.5) * 1.2;
-      p.gravity = 12.2;
-      p.grow = 1.75;
+  // --- Realistic Liquid Splash Curtain Sheets + 320 Ballistic Water Droplets ---
+  const splashSheetTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+
+    // Translucent curved fan of water spray with wispy feathered fingers
+    const grad = ctx.createRadialGradient(64, 92, 6, 64, 68, 58);
+    grad.addColorStop(0.0, "rgba(245, 252, 255, 0.82)");
+    grad.addColorStop(0.42, "rgba(220, 238, 250, 0.48)");
+    grad.addColorStop(0.75, "rgba(195, 222, 240, 0.16)");
+    grad.addColorStop(1.0, "rgba(195, 222, 240, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(64, 72, 54, 44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Organic fine spray droplets & liquid streaks breaking off the top edge
+    for (let i = 0; i < 65; i++) {
+      const ang = -Math.PI * 0.12 - Math.random() * Math.PI * 0.76;
+      const dist = 26 + Math.random() * 34;
+      const px = 64 + Math.cos(ang) * dist;
+      const py = 86 + Math.sin(ang) * dist * 1.1;
+      const rad = 1.2 + Math.random() * 3.0;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.28 + Math.random() * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
     }
+    return new THREE.CanvasTexture(c);
+  })();
+
+  const MAX_DROPLETS = 320;
+  const dropletGeo = new THREE.SphereGeometry(0.042, 5, 4);
+  const dropletMat = new THREE.MeshBasicMaterial({
+    color: 0xe6f4ff,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  const dropletInst = new THREE.InstancedMesh(dropletGeo, dropletMat, MAX_DROPLETS);
+  dropletInst.frustumCulled = false;
+  dropletInst.visible = false;
+  scene.add(dropletInst);
+
+  const droplets = Array.from({ length: MAX_DROPLETS }, () => ({
+    x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4, scale: 1.0,
+  }));
+  let dropletCursor = 0;
+  const _dropDummy = new THREE.Object3D();
+  const _dropVelDir = new THREE.Vector3();
+  const _dropUp = new THREE.Vector3(0, 1, 0);
+
+  function spawnDropletBurst(x, y, z, outX, outZ, carVx, carVz, speed, count) {
+    for (let i = 0; i < count; i++) {
+      const d = droplets[dropletCursor];
+      dropletCursor = (dropletCursor + 1) % MAX_DROPLETS;
+      const spread = 0.55 + Math.random() * 0.95;
+      const outPush = (2.6 + Math.min(8.5, speed * 0.28)) * spread;
+      const upPush = (2.0 + Math.min(5.2, speed * 0.16)) * (0.55 + Math.random() * 0.85);
+      d.x = x + outX * (0.1 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.35;
+      d.y = y + 0.10 + Math.random() * 0.18;
+      d.z = z + outZ * (0.1 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.35;
+      d.vx = carVx * (0.28 + Math.random() * 0.35) + outX * outPush + (Math.random() - 0.5) * 2.2;
+      d.vy = upPush;
+      d.vz = carVz * (0.28 + Math.random() * 0.35) + outZ * outPush + (Math.random() - 0.5) * 2.2;
+      d.maxLife = 0.32 + Math.random() * 0.32;
+      d.life = d.maxLife;
+      d.scale = 0.55 + Math.random() * 1.15;
+    }
+  }
+
+  function updateDroplets(dt) {
+    let anyAlive = false;
+    const isNight = TIME_PRESETS[timeIndex] && TIME_PRESETS[timeIndex].name === "NIGHT";
+    dropletMat.color.setHex(isNight ? 0x94b8d8 : 0xedf7ff);
+
+    for (let i = 0; i < MAX_DROPLETS; i++) {
+      const d = droplets[i];
+      if (d.life > 0) {
+        anyAlive = true;
+        d.life -= dt;
+        d.vy -= 15.8 * dt;
+        d.vx *= Math.exp(-1.1 * dt);
+        d.vz *= Math.exp(-1.1 * dt);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.z += d.vz * dt;
+
+        if (d.y < 0.04) {
+          d.life = 0;
+          _dropDummy.scale.set(0, 0, 0);
+          _dropDummy.updateMatrix();
+          dropletInst.setMatrixAt(i, _dropDummy.matrix);
+          continue;
+        }
+
+        const r = Math.max(0, d.life / d.maxLife);
+        const spd = Math.hypot(d.vx, d.vy, d.vz) || 0.01;
+        _dropVelDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
+        _dropDummy.position.set(d.x, d.y, d.z);
+        _dropDummy.quaternion.setFromUnitVectors(_dropUp, _dropVelDir);
+        const s = d.scale * (0.45 + 0.55 * r);
+        const stretch = Math.min(3.4, 1.1 + spd * 0.16);
+        _dropDummy.scale.set(s, s * stretch, s);
+        _dropDummy.updateMatrix();
+        dropletInst.setMatrixAt(i, _dropDummy.matrix);
+      } else {
+        _dropDummy.scale.set(0, 0, 0);
+        _dropDummy.updateMatrix();
+        dropletInst.setMatrixAt(i, _dropDummy.matrix);
+      }
+    }
+    dropletInst.visible = anyAlive;
+    if (anyAlive) dropletInst.instanceMatrix.needsUpdate = true;
+  }
+
+  function spawnPuddleFan(x, y, z, outX, outZ, carVx, carVz, speed) {
+    // 1) Translucent arcing liquid sheet plume fanning out from the tire
+    const p = particlePool[particleIdx];
+    particleIdx = (particleIdx + 1) % particlePool.length;
+    p.mesh.material.map = splashSheetTex;
+    p.mesh.material.color.setHex(getMistTint(0xdcecf8));
+    p.mesh.position.set(x + outX * 0.22, y + 0.16, z + outZ * 0.22);
+    p.mesh.visible = true;
+    p.baseAlpha = 0.54;
+    p.mesh.scale.setScalar(0.95 + Math.min(1.1, speed * 0.025));
+    p.maxLife = 0.28 + Math.random() * 0.16;
+    p.life = p.maxLife;
+    const fanPush = 2.8 + Math.min(7.8, speed * 0.24) * (0.75 + Math.random() * 0.45);
+    p.vx = carVx * 0.36 + outX * fanPush + (Math.random() - 0.5) * 0.9;
+    p.vy = 1.65 + Math.min(3.8, speed * 0.115) * (0.72 + Math.random() * 0.42);
+    p.vz = carVz * 0.36 + outZ * fanPush + (Math.random() - 0.5) * 0.9;
+    p.gravity = 13.8;
+    p.grow = 1.65;
+
+    // 2) Crisp sparkling water droplets bursting outward from the splash fan
+    const dropCount = Math.min(10, Math.max(3, Math.floor(speed * 0.28)));
+    spawnDropletBurst(x, y, z, outX, outZ, carVx, carVz, speed, dropCount);
   }
 
   let pendingWaterImpact = 0;
@@ -3967,12 +4091,14 @@
           audio.playPuddleWhoosh(absSpeed);
           puddleWhooshCooldown = 0.34;
         }
-        const fanChance = Math.min(0.95, 0.3 + absSpeed * 0.022);
-        if (leftPuddle > 0.16 && Math.random() < fanChance) {
-          spawnPuddleFan(car.x - nrx * sp.wheelX, car.y, car.z - nrz * sp.wheelX, -nrx, -nrz, car.vx, car.vz, absSpeed);
+        const fanChance = Math.min(0.98, 0.42 + absSpeed * 0.025);
+        if (leftPuddle > 0.14 && Math.random() < fanChance) {
+          spawnPuddleFan(car.x - nrx * sp.wheelX + nfx * sp.wheelZ * 0.85, car.y, car.z - nrz * sp.wheelX + nfz * sp.wheelZ * 0.85, -nrx, -nrz, car.vx, car.vz, absSpeed);
+          spawnPuddleFan(car.x - nrx * sp.wheelX - nfx * sp.wheelZ * 0.85, car.y, car.z - nrz * sp.wheelX - nfz * sp.wheelZ * 0.85, -nrx, -nrz, car.vx, car.vz, absSpeed);
         }
-        if (rightPuddle > 0.16 && Math.random() < fanChance) {
-          spawnPuddleFan(car.x + nrx * sp.wheelX, car.y, car.z + nrz * sp.wheelX, nrx, nrz, car.vx, car.vz, absSpeed);
+        if (rightPuddle > 0.14 && Math.random() < fanChance) {
+          spawnPuddleFan(car.x + nrx * sp.wheelX + nfx * sp.wheelZ * 0.85, car.y, car.z + nrz * sp.wheelX + nfz * sp.wheelZ * 0.85, nrx, nrz, car.vx, car.vz, absSpeed);
+          spawnPuddleFan(car.x + nrx * sp.wheelX - nfx * sp.wheelZ * 0.85, car.y, car.z + nrz * sp.wheelX - nfz * sp.wheelZ * 0.85, nrx, nrz, car.vx, car.vz, absSpeed);
         }
       }
     }
@@ -3996,6 +4122,10 @@
       targetHeave = Math.sin(elapsed * 4.2) * 0.065;
     } else if (car.grounded && !latestSurf.onRoad && absSpeed > 3) {
       targetHeave += Math.sin(elapsed * absSpeed * 1.45) * (sp.id === "suv" || sp.id === "rally" || sp.id === "buggy" ? 0.07 : 0.045);
+    } else if (car.grounded && latestSurf.onRoad && absSpeed > 4) {
+      // Subtle 3D concrete slab & micro-undulation feedback felt through the car's suspension
+      const roadMicro = (Math.sin(car.x * 0.28 + car.z * 0.21) * 0.010 + Math.sin((car.x + car.z) * 1.04) * 0.0045) * Math.min(1, absSpeed / 16);
+      targetHeave += roadMicro;
     }
     car.suspVel += ((targetHeave - car.suspOffset) * sp.suspStiffness - car.suspVel * sp.suspDamping) * dt;
     car.suspOffset = THREE.MathUtils.clamp(car.suspOffset + car.suspVel * dt, -sp.suspTravel, sp.suspTravel);
@@ -5060,11 +5190,32 @@
       world.rainLines.visible = false;
       world.rainSplashGroup.visible = false;
 
+      // Prevent multi-bounce envMap amplification during cubemap capture (fixes RT blinding sun blowout!)
+      const savedEnv = [];
+      if (world.buildingMaterials) {
+        for (let i = 0; i < world.buildingMaterials.length; i++) {
+          const m = world.buildingMaterials[i];
+          if (m.envMapIntensity > 0) {
+            savedEnv.push([m, m.envMapIntensity]);
+            m.envMapIntensity = 0;
+          }
+        }
+      }
+      if (world.sidewalkMat && world.sidewalkMat.envMapIntensity > 0) {
+        savedEnv.push([world.sidewalkMat, world.sidewalkMat.envMapIntensity]);
+        world.sidewalkMat.envMapIntensity = 0;
+      }
+
       const writeIdx = 1 - cubeReadIdx;
       const writeRig = cubeRigs[writeIdx];
       writeRig.cam.position.set(car.x, car.y + 1.15, car.z);
       writeRig.cam.update(renderer, scene);
       renderer.setRenderTarget(null);
+
+      for (let i = 0; i < savedEnv.length; i++) {
+        savedEnv[i][0].envMapIntensity = savedEnv[i][1];
+      }
+
       cubeReadIdx = writeIdx;
       cubeRenderTarget = writeRig.rt;
       syncEnvMapTexture(cubeRenderTarget.texture);
@@ -5570,6 +5721,7 @@
     updateGPS(dt, elapsed);
     updateCircuitTiming(dt);
     updateSparks(dt);
+    updateDroplets(dt);
     updateCamera(dt, vLong, usingNitro, elapsed);
 
     const flash = world.updateWeather(dt, weather, camera.position, car, car.inTunnel, () => audio.playThunder());
