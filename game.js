@@ -112,18 +112,41 @@
     {
       name: "XHIGH",
       enabled: true,
-      planarScale: 1.0,
+      planarScale: 0.92,
       planarStep: 1,
       cubeSize: 512,
       cubeInterval: 1,
       shadows: true,
+      shadowMapSize: 2048,
       shadowStep: 1,
       post: true,
+      ultraFX: false,
       godRays: 1.0,
-      cloudSteps: 12,
-      reflBoost: 1.78,
-      carEnv: 3.2,
+      cloudSteps: 14,
+      reflBoost: 1.75,
+      carEnv: 3.1,
       glassEnv: 1.85,
+      allBldgEnv: 0.0,
+      dprCap: 1.9,
+    },
+    {
+      name: "ULTRA",
+      enabled: true,
+      planarScale: 1.15,
+      planarStep: 1,
+      cubeSize: 1024,
+      cubeInterval: 1,
+      shadows: true,
+      shadowMapSize: 4096,
+      shadowStep: 1,
+      post: true,
+      ultraFX: true,
+      godRays: 1.45,
+      cloudSteps: 24,
+      reflBoost: 2.3,
+      carEnv: 3.9,
+      glassEnv: 2.55,
+      allBldgEnv: 0.55,
       dprCap: 2.0,
     },
   ];
@@ -159,7 +182,16 @@
     const bw = Math.max(128, Math.floor(drawingBufferSize.x * 0.25));
     const bh = Math.max(128, Math.floor(drawingBufferSize.y * 0.25));
 
-    const sceneTarget = new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, rtOpts);
+    const supportsDepthTex = renderer.capabilities.isWebGL2 || Boolean(renderer.extensions.get("WEBGL_depth_texture"));
+    const depthTex = supportsDepthTex ? new THREE.DepthTexture(drawingBufferSize.x, drawingBufferSize.y) : null;
+    if (depthTex) {
+      depthTex.type = THREE.UnsignedIntType;
+      depthTex.format = THREE.DepthFormat;
+    }
+    const sceneTarget = new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, {
+      ...rtOpts,
+      depthTexture: depthTex,
+    });
     const bloomTargetA = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
     const bloomTargetB = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
 
@@ -242,6 +274,11 @@
       uniforms: {
         tScene: { value: sceneTarget.texture },
         tBloom: { value: bloomTargetB.texture },
+        tDepth: { value: depthTex },
+        uHasDepth: { value: depthTex ? 1.0 : 0.0 },
+        uUltraFX: { value: 0.0 },
+        uCamNear: { value: camera.near },
+        uCamFar: { value: camera.far },
         uInvRes: { value: new THREE.Vector2(1 / drawingBufferSize.x, 1 / drawingBufferSize.y) },
         uBloomStrength: { value: 0.62 },
         uChroma: { value: 0.0 },
@@ -256,6 +293,11 @@
       fragmentShader: `
         uniform sampler2D tScene;
         uniform sampler2D tBloom;
+        uniform sampler2D tDepth;
+        uniform float uHasDepth;
+        uniform float uUltraFX;
+        uniform float uCamNear;
+        uniform float uCamFar;
         uniform vec2 uInvRes;
         uniform float uBloomStrength;
         uniform float uChroma;
@@ -264,6 +306,11 @@
         uniform float uSunRayStrength;
         uniform vec3 uSunColor;
         varying vec2 vUv;
+
+        float linearizeDepth(float d) {
+          float z = d * 2.0 - 1.0;
+          return (2.0 * uCamNear * uCamFar) / max(0.0001, uCamFar + uCamNear - z * (uCamFar - uCamNear));
+        }
 
         vec3 sampleFXAA(vec2 uv) {
           vec3 lumaW = vec3(0.299, 0.587, 0.114);
@@ -321,31 +368,66 @@
             col.b += (bShift - rawM.b) * 0.85;
           }
 
+          // ULTRA RT: Real-Time Screen-Space Ambient Occlusion (Contact Shadows) & Aerial Sun Scatter
+          if (uUltraFX > 0.5 && uHasDepth > 0.5) {
+            float rawD = texture2D(tDepth, vUv).x;
+            if (rawD < 0.9997) {
+              float zC = linearizeDepth(rawD);
+              float radiusPx = clamp(240.0 / max(zC, 4.0), 3.0, 18.0);
+              float occ = 0.0;
+              float rotAng = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318;
+              for (int i = 0; i < 8; i++) {
+                float a = rotAng + float(i) * 0.785398;
+                float r = radiusPx * (0.42 + 0.58 * fract(float(i) * 0.618));
+                vec2 sUv = clamp(vUv + vec2(cos(a), sin(a)) * r * uInvRes, vec2(0.002), vec2(0.998));
+                float zS = linearizeDepth(texture2D(tDepth, sUv).x);
+                float dz = zC - zS;
+                float range = smoothstep(0.04, 0.45, dz) * (1.0 - smoothstep(2.6, 9.5, dz));
+                occ += range;
+              }
+              float ao = 1.0 - clamp((occ / 8.0) * 0.72, 0.0, 0.58) * (1.0 - smoothstep(140.0, 420.0, zC));
+              col *= ao;
+
+              // Warm aerial sunlight scatter wrapping distant skyscrapers
+              float aerial = smoothstep(55.0, 820.0, zC) * 0.24 * clamp(uSunRayStrength * 0.85 + 0.35, 0.0, 1.2);
+              col += uSunColor * aerial * 0.28;
+            }
+          }
+
           vec3 bloom = texture2D(tBloom, vUv).rgb;
           col += bloom * uBloomStrength;
 
-          // Lightweight 8-tap Volumetric Sun God-Rays + Soft Golden Lens Flare
+          // Volumetric Sun God-Rays (8-tap standard, 16-tap Cinema Anamorphic Sunburst on ULTRA)
           if (uSunRayStrength > 0.01) {
-            vec2 deltaUv = (vUv - uSunScreenPos) * 0.088;
+            float rayCount = uUltraFX > 0.5 ? 16.0 : 8.0;
+            vec2 deltaUv = (vUv - uSunScreenPos) * (uUltraFX > 0.5 ? 0.056 : 0.088);
             vec2 rayUv = vUv;
             vec3 rays = vec3(0.0);
             float decay = 1.0;
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < 16; i++) {
+              if (float(i) >= rayCount) break;
               rayUv -= deltaUv;
               rays += texture2D(tBloom, clamp(rayUv, vec2(0.002), vec2(0.998))).rgb * decay;
-              decay *= 0.84;
+              decay *= (uUltraFX > 0.5 ? 0.90 : 0.84);
             }
             float aspect = uInvRes.y / max(uInvRes.x, 0.00001);
             vec2 sunDelta = (vUv - uSunScreenPos) * vec2(aspect, 1.0);
             float sunDist = length(sunDelta);
-            float warmHalo = exp(-sunDist * 4.2) * 0.28;
-            float anamorphic = exp(-abs(sunDelta.y) * 28.0) * exp(-abs(sunDelta.x) * 2.4) * 0.24;
-            col += (rays * 0.115 * mix(vec3(1.0), uSunColor, 0.55) + uSunColor * (warmHalo + anamorphic)) * uSunRayStrength;
+            float warmHalo = exp(-sunDist * 3.8) * (uUltraFX > 0.5 ? 0.42 : 0.28);
+            float anamorphic = exp(-abs(sunDelta.y) * 26.0) * exp(-abs(sunDelta.x) * 2.1) * (uUltraFX > 0.5 ? 0.46 : 0.24);
+            float rayWeight = uUltraFX > 0.5 ? 0.095 : 0.115;
+            col += (rays * rayWeight * mix(vec3(1.0), uSunColor, 0.55) + uSunColor * (warmHalo + anamorphic)) * uSunRayStrength;
+          }
+
+          // Filmic micro-contrast & rich color saturation boost on ULTRA
+          if (uUltraFX > 0.5) {
+            vec3 blurC = texture2D(tBloom, vUv).rgb;
+            col += (col - blurC) * 0.06;
           }
 
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col = mix(vec3(luma), col, 1.08);
-          col = pow(max(col, vec3(0.0)), vec3(1.02));
+          col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.15 : 1.08);
+          col = pow(max(col, vec3(0.0)), vec3(uUltraFX > 0.5 ? 1.04 : 1.02));
 
           float vig = 1.0 - smoothstep(0.34, 0.94, dist);
           col *= mix(1.0 - uVignette, 1.0, vig);
@@ -372,7 +454,7 @@
       render(
         mainScene,
         mainCam,
-        { bloomStrength = 0.6, chroma = 0.0, vignette = 0.22, sunScreenPos = null, sunRayStrength = 0.0, sunColor = null, enabled = true }
+        { bloomStrength = 0.6, chroma = 0.0, vignette = 0.22, sunScreenPos = null, sunRayStrength = 0.0, sunColor = null, ultraFX = false, enabled = true }
       ) {
         if (!enabled) {
           renderer.setRenderTarget(null);
@@ -395,6 +477,7 @@
         compositeMat.uniforms.uChroma.value = chroma;
         compositeMat.uniforms.uVignette.value = vignette;
         compositeMat.uniforms.uSunRayStrength.value = sunRayStrength;
+        compositeMat.uniforms.uUltraFX.value = ultraFX ? 1.0 : 0.0;
         if (sunScreenPos) compositeMat.uniforms.uSunScreenPos.value.copy(sunScreenPos);
         if (sunColor) compositeMat.uniforms.uSunColor.value.copy(sunColor);
         quadMesh.material = compositeMat;
@@ -434,7 +517,7 @@
     const ox = sunPosArr[0] * 0.45;
     const oy = sunPosArr[1] * 0.55;
     const oz = sunPosArr[2] * 0.45;
-    const texelSize = (shadowExtent * 2) / 2048;
+    const texelSize = (shadowExtent * 2) / currentShadowSize;
 
     _shDir.set(ox, oy, oz).normalize();
     const refUp = Math.abs(_shDir.y) > 0.98 ? _shZUp : _shYUp;
@@ -1144,21 +1227,24 @@
   }
 
   function spawnPuddleFan(x, y, z, outX, outZ, carVx, carVz, speed) {
-    const p = particlePool[particleIdx];
-    particleIdx = (particleIdx + 1) % particlePool.length;
-    p.mesh.position.set(x, y + 0.14, z);
-    p.mesh.visible = true;
-    p.mesh.material.color.setHex(getMistTint(0xdbeafe));
-    p.baseAlpha = 0.28;
-    p.mesh.scale.setScalar(0.65);
-    p.maxLife = 0.30 + Math.random() * 0.18;
-    p.life = p.maxLife;
-    const fanPush = 1.6 + Math.min(4.8, speed * 0.14) * (0.7 + Math.random() * 0.5);
-    p.vx = carVx * 0.32 + outX * fanPush + (Math.random() - 0.5) * 1.0;
-    p.vy = 1.1 + Math.min(2.6, speed * 0.08) * (0.7 + Math.random() * 0.4);
-    p.vz = carVz * 0.32 + outZ * fanPush + (Math.random() - 0.5) * 1.0;
-    p.gravity = 11.5;
-    p.grow = 1.35;
+    const burst = speed > 18 ? 2 : 1;
+    for (let k = 0; k < burst; k++) {
+      const p = particlePool[particleIdx];
+      particleIdx = (particleIdx + 1) % particlePool.length;
+      p.mesh.position.set(x + outX * (0.15 + k * 0.2), y + 0.16, z + outZ * (0.15 + k * 0.2));
+      p.mesh.visible = true;
+      p.mesh.material.color.setHex(getMistTint(0xe0f2fe));
+      p.baseAlpha = 0.38;
+      p.mesh.scale.setScalar(0.82 + k * 0.25);
+      p.maxLife = 0.36 + Math.random() * 0.24;
+      p.life = p.maxLife;
+      const fanPush = 2.4 + Math.min(7.5, speed * 0.22) * (0.72 + Math.random() * 0.55);
+      p.vx = carVx * 0.38 + outX * fanPush + (Math.random() - 0.5) * 1.2;
+      p.vy = 1.55 + Math.min(4.2, speed * 0.125) * (0.7 + Math.random() * 0.45);
+      p.vz = carVz * 0.38 + outZ * fanPush + (Math.random() - 0.5) * 1.2;
+      p.gravity = 12.2;
+      p.grow = 1.75;
+    }
   }
 
   let pendingWaterImpact = 0;
@@ -1931,6 +2017,21 @@
     world.setWaterUniform("uRTEnabled", rtEnabled ? 1.0 : 0.0);
   }
 
+  let currentShadowSize = 2048;
+
+  function setShadowMapResolution(size) {
+    if (!size || size === currentShadowSize) return;
+    currentShadowSize = size;
+    if (sunLight.shadow.map) {
+      sunLight.shadow.map.dispose();
+      sunLight.shadow.map = null;
+    }
+    sunLight.shadow.mapSize.set(size, size);
+    sunLight.shadow.radius = size >= 4096 ? 1.8 : 2.6;
+    sunLight.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   function rebuildCubeCamera(size) {
     if (!size || size === currentCubeSize) return;
     currentCubeSize = size;
@@ -1969,10 +2070,21 @@
       }
       rebuildCubeCamera(rt.cubeSize);
     }
+    if (rt.shadows) {
+      setShadowMapResolution(rt.shadowMapSize || 2048);
+    }
 
-    renderer.toneMappingExposure = t.exposure;
-    world.buildingMaterials.forEach((m) => (m.emissiveIntensity = t.windowGlow));
-    world.neonMaterials.forEach((m) => (m.emissiveIntensity = t.neonGlow));
+    renderer.toneMappingExposure = t.exposure * (rt.ultraFX ? 1.05 : 1.0);
+    world.buildingMaterials.forEach((m) => {
+      m.emissiveIntensity = t.windowGlow;
+      const isGlass = world.glassFacadeMats && world.glassFacadeMats.includes(m);
+      if (!isGlass) {
+        m.envMap = rt.allBldgEnv > 0 ? cubeRenderTarget.texture : null;
+        m.envMapIntensity = rt.allBldgEnv || 0.0;
+        m.needsUpdate = true;
+      }
+    });
+    world.neonMaterials.forEach((m) => (m.emissiveIntensity = t.neonGlow * (rt.ultraFX ? 1.18 : 1.0)));
 
     if (world.glassFacadeMats) {
       world.glassFacadeMats.forEach((m) => {
@@ -1980,6 +2092,17 @@
         m.envMapIntensity = rt.glassEnv;
         m.needsUpdate = true;
       });
+    }
+    if (world.aiGlassMat) {
+      world.aiGlassMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+      world.aiGlassMat.envMapIntensity = rt.ultraFX ? 2.4 : rt.enabled ? 1.1 : 0.0;
+      world.aiGlassMat.needsUpdate = true;
+    }
+    if (world.sidewalkMat) {
+      world.sidewalkMat.envMap = rt.ultraFX ? cubeRenderTarget.texture : null;
+      world.sidewalkMat.envMapIntensity = rt.ultraFX ? 0.55 : 0.0;
+      world.sidewalkMat.roughness = rt.ultraFX ? 0.64 : 0.86;
+      world.sidewalkMat.needsUpdate = true;
     }
 
     bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
@@ -2018,7 +2141,9 @@
     document.getElementById("btn-weather").classList.toggle("active", targetW.name !== "CLEAR");
 
     document.getElementById("rt-label").textContent = rt.name;
-    document.getElementById("btn-rt").classList.toggle("active", rt.enabled);
+    const rtBtnEl = document.getElementById("btn-rt");
+    rtBtnEl.classList.toggle("active", rt.enabled);
+    rtBtnEl.classList.toggle("rt-ultra", Boolean(rt.ultraFX));
 
     document.getElementById("traffic-label").textContent = trafficEnabled ? "ON" : "OFF";
     document.getElementById("btn-traffic").classList.toggle("active", trafficEnabled);
@@ -5184,12 +5309,13 @@
     }
 
     postProcess.render(scene, camera, {
-      bloomStrength,
+      bloomStrength: rt.ultraFX ? bloomStrength * 1.22 : bloomStrength,
       chroma: speedChroma + crashChroma,
       vignette: car.inTunnel ? 0.36 : timePreset.name === "NIGHT" ? 0.28 : 0.18,
       sunScreenPos,
       sunRayStrength,
       sunColor: world.skyUniforms.uSunColor.value,
+      ultraFX: Boolean(rt.ultraFX),
       enabled: rt.post,
     });
   }

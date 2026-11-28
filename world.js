@@ -1283,18 +1283,21 @@ window.HorizonWorld = (() => {
                 wetTrack = max(wetTrack, trackBand);
               }
 
-              if (tm.z > 0.01 && age < 4.2) {
-                float wakeFade = exp(-age * 0.88) * tm.z;
-                puddlePart = max(puddlePart, (1.0 - smoothstep(0.08, 0.42, dtire)) * exp(-age * 0.72) * tm.z * 0.74);
+              if (tm.z > 0.01 && age < 5.5) {
+                float wakeFade = exp(-age * 0.62) * tm.z;
+                puddlePart = max(puddlePart, (1.0 - smoothstep(0.10, 0.56, dtire)) * exp(-age * 0.52) * tm.z * 0.86);
 
-                float waveR = 0.24 + age * 1.45;
-                float ringEnv = exp(-abs(dtire - waveR) * 2.6) * (1.0 - smoothstep(0.12, 3.2, dtire));
-                float ringSlope = cos((dtire - waveR) * 14.0) * ringEnv * wakeFade;
+                float waveR1 = 0.26 + age * 2.15;
+                float waveR2 = 0.14 + age * 1.32;
+                float radialMask = 1.0 - smoothstep(0.15, 5.2, dtire);
+                float env1 = exp(-abs(dtire - waveR1) * 1.85) * radialMask;
+                float env2 = exp(-abs(dtire - waveR2) * 2.35) * radialMask * 0.65;
+                float ringSlope = (cos((dtire - waveR1) * 11.5) * env1 + cos((dtire - waveR2) * 15.0) * env2) * wakeFade;
 
                 vec2 worldRight = vec2(cH, -sH);
                 vec2 outDir = worldRight * (lr >= 0.0 ? 1.0 : -1.0) * (sideDiff >= 0.0 ? 1.0 : -1.0);
-                wakeGrad += outDir * ringSlope * 0.85;
-                wakeRidge += max(0.0, ringSlope) * 0.26 * wakeFade;
+                wakeGrad += outDir * ringSlope * 1.65;
+                wakeRidge += max(0.0, ringSlope) * 0.55 * wakeFade;
               }
             }
           }
@@ -1904,6 +1907,10 @@ window.HorizonWorld = (() => {
             return fract((p.x + p.y) * p.z);
           }
 
+          float ignNoise(vec2 xy) {
+            return fract(52.9829189 * fract(dot(xy, vec2(0.06711056, 0.00583715))));
+          }
+
           float noise2D(vec2 p) {
             vec2 i = floor(p);
             vec2 f = fract(p);
@@ -1934,7 +1941,6 @@ window.HorizonWorld = (() => {
             return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
           }
 
-          // Cauliflower billow noise (inverted ridge produces round puffy cumulus tops)
           float billow3D(vec3 p) {
             float n1 = noise3D(p);
             float n2 = noise3D(p * 2.13 + vec3(11.3, 5.7, 19.1));
@@ -1946,11 +1952,11 @@ window.HorizonWorld = (() => {
 
           float fbm2(vec2 p) {
             float v = 0.0;
-            float a = 0.55;
+            float a = 0.52;
             mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
               v += a * noise2D(p);
-              p = rot * p * 2.05 + vec2(13.7, 8.1);
+              p = rot * p * 2.04 + vec2(13.7, 8.1);
               a *= 0.48;
             }
             return v;
@@ -1965,23 +1971,20 @@ window.HorizonWorld = (() => {
             vec3 wind = vec3(uTime * 18.0, 0.0, uTime * 7.5);
             vec3 q = (pos + wind) * 0.00028;
 
-            // Macro weather-cell coverage map (creates realistic open sky patches & towering banks)
             float macro = noise2D(q.xz * 0.68 + vec2(2.4, -1.7)) * 0.65
                         + noise2D(q.xz * 1.48 - vec2(4.1, 6.2)) * 0.35;
             float cov = clamp(macro + (uCloudCover - 0.48) * 1.15, 0.0, 1.0);
 
-            // Flat cumulus base + rounded anvil/dome top scaled by local coverage
-            float hGrad = smoothstep(0.0, 0.18, hFrac) * smoothstep(1.0, 0.36 + 0.35 * cov, hFrac);
+            float hGrad = smoothstep(0.0, 0.18, hFrac) * smoothstep(1.0, 0.34 + 0.36 * cov, hFrac);
             if (hGrad <= 0.005) return 0.0;
 
-            float baseShape = billow3D(q * vec3(1.15, 1.75, 1.15));
-            float thresh = mix(0.64, 0.24, cov);
+            float baseShape = billow3D(q * vec3(1.12, 1.72, 1.12));
+            float thresh = mix(0.63, 0.23, cov);
             float d = smoothstep(thresh, thresh + 0.28, baseShape) * hGrad;
 
-            // Erode cloud edges with fine wispy turbulence
             if (d > 0.01) {
-              float detail = noise3D(q * 5.8 - vec3(uTime * 0.015, 0.0, 0.0));
-              d = clamp(d - (1.0 - d) * detail * 0.36, 0.0, 1.0);
+              float detail = noise3D(q * 5.6 - vec3(uTime * 0.014, 0.0, 0.0));
+              d = clamp(d - (1.0 - d) * detail * 0.34, 0.0, 1.0);
             }
             return d;
           }
@@ -1992,7 +1995,7 @@ window.HorizonWorld = (() => {
             vec3 sDir = normalize(uSunDir);
             float sunDot = max(dot(d, sDir), 0.0);
 
-            // 1) Rich Atmospheric Rayleigh + Mie Sky Gradient
+            // 1) Atmospheric Rayleigh + Mie Sky Gradient
             float zenithMix = pow(clamp(max(h, 0.0), 0.0, 1.0), 0.44);
             vec3 col = h >= 0.0
               ? mix(uHorizonColor, uTopColor, zenithMix)
@@ -2001,23 +2004,23 @@ window.HorizonWorld = (() => {
             float horizonBand = exp(-abs(h) * 5.8);
             float sunAz = pow(max(dot(normalize(vec2(d.x, d.z) + vec2(0.0001)), normalize(vec2(sDir.x, sDir.z) + vec2(0.0001))), 0.0), 2.5);
             float clearFactor = 1.0 - uCloudCover * 0.62;
-            col += uSunColor * horizonBand * (0.14 + 0.42 * sunAz) * (1.0 - uNightMix * 0.86) * (0.42 + 0.58 * clearFactor);
+            col += uSunColor * horizonBand * (0.14 + 0.44 * sunAz) * (1.0 - uNightMix * 0.86) * (0.42 + 0.58 * clearFactor);
 
-            // 2) Luminous Multi-Ring Sun Corona + Limb-Darkened Solar Disc (or Silver Moon)
-            float mieGlow = pow(sunDot, 4.0) * 0.26 + pow(sunDot, 28.0) * 0.55 + pow(sunDot, 240.0) * 1.45;
+            // 2) Luminous Multi-Ring Sun Corona + Limb-Darkened Solar Disc (or Moon)
+            float mieGlow = pow(sunDot, 4.0) * 0.28 + pow(sunDot, 28.0) * 0.58 + pow(sunDot, 240.0) * 1.55;
             col += uSunColor * mieGlow * (0.35 + 0.65 * clearFactor) * (1.0 - uNightMix * 0.72);
 
             float discVis = smoothstep(-0.02, 0.035, h) * (1.0 - smoothstep(0.72, 0.96, uCloudCover));
             if (uNightMix < 0.75) {
               float sunDisc = smoothstep(0.9985, 0.99945, sunDot);
-              float limb = mix(0.8, 1.5, smoothstep(0.9988, 0.99975, sunDot));
-              col += mix(uSunColor, vec3(1.0, 0.98, 0.92), 0.62) * sunDisc * limb * 2.8 * discVis * (1.0 - uNightMix);
+              float limb = mix(0.8, 1.55, smoothstep(0.9988, 0.99975, sunDot));
+              col += mix(uSunColor, vec3(1.0, 0.98, 0.92), 0.62) * sunDisc * limb * 3.0 * discVis * (1.0 - uNightMix);
             } else {
               float moonDisc = smoothstep(0.9990, 0.9995, sunDot);
-              col += vec3(0.88, 0.95, 1.0) * moonDisc * 1.5 * discVis;
+              col += vec3(0.88, 0.95, 1.0) * moonDisc * 1.55 * discVis;
             }
 
-            // 3) Twinkling Stars at Night
+            // 3) Night Stars
             if (uNightMix > 0.08 && h > 0.04) {
               vec2 starUv = floor(d.xz / (h + 0.32) * 178.0);
               float sVal = hash21(starUv);
@@ -2028,76 +2031,94 @@ window.HorizonWorld = (() => {
               }
             }
 
-            // 4) High-Altitude Wispy Cirrus + 3D Spherical-Shell Volumetric Cumulus Raymarch
+            // 4) Clouds — Smooth Zero-Grain Analytical Path (OFF/LOW) vs 3D Volumetric Raymarch (MEDIUM–ULTRA)
             if (h > 0.008) {
-              float horizonFade = smoothstep(0.008, 0.11, h);
+              float horizonFade = smoothstep(0.008, 0.12, h);
 
-              // Cirrus streaks above the cumulus deck
+              // High-altitude cirrus streaks
               vec2 cirUv = (d.xz / (h + 0.14)) * vec2(0.38, 0.95) + vec2(uTime * 0.004, uTime * 0.0016);
               float cir = smoothstep(0.55, 0.85, fbm2(cirUv)) * horizonFade * (1.0 - uCloudCover * 0.45) * 0.34;
               vec3 cirCol = mix(uHorizonColor * 1.1, uSunColor * 1.35, 0.45 + 0.4 * pow(sunDot, 3.0)) * (1.0 - uNightMix * 0.68);
               col = mix(col, cirCol, cir);
 
-              // Spherical Earth shell intersection for natural curved horizon perspective
-              const float R_EARTH = 62000.0;
-              const float H_BOT = 1250.0;
-              const float H_TOP = 2650.0;
-              float rY = R_EARTH * h;
-              float tStart = sqrt(rY * rY + 2.0 * R_EARTH * H_BOT + H_BOT * H_BOT) - rY;
-              float tEnd = sqrt(rY * rY + 2.0 * R_EARTH * H_TOP + H_TOP * H_TOP) - rY;
-
-              float steps = max(3.0, uCloudSteps);
-              float stepLen = (tEnd - tStart) / steps;
-              // Screen-space blue-noise-like jitter eliminates layer banding completely
-              float jitter = hash21(gl_FragCoord.xy + fract(uTime) * 0.0);
-
-              float phase = mix(hgPhase(sunDot, 0.72), hgPhase(sunDot, -0.25), 0.26);
-              float silverPhase = clamp(phase * 1.25, 0.08, 2.6);
-
-              vec3 sunLitCol = mix(vec3(1.0, 0.98, 0.95), uSunColor * 1.42, mix(0.28, 0.85, 1.0 - clamp(sDir.y * 1.9, 0.0, 1.0)));
+              vec3 sunLitCol = mix(vec3(1.0, 0.98, 0.95), uSunColor * 1.45, mix(0.28, 0.86, 1.0 - clamp(sDir.y * 1.9, 0.0, 1.0)));
               sunLitCol *= (1.0 - uNightMix * 0.78);
               vec3 ambBot = mix(uTopColor * 0.48 + uHorizonColor * 0.46, uTopColor * 0.38, uCloudCover);
               vec3 ambTop = mix(uHorizonColor * 0.55 + vec3(0.45, 0.52, 0.65) * (1.0 - uNightMix), uTopColor * 0.75, uCloudCover * 0.55);
 
-              float transmittance = 1.0;
-              vec3 accumLight = vec3(0.0);
-
-              for (int i = 0; i < 12; i++) {
-                if (float(i) >= steps || transmittance < 0.025) break;
-                float frac = (float(i) + jitter) / steps;
-                float dist = tStart + frac * (tEnd - tStart);
-                vec3 p = d * dist;
-                p.y = H_BOT + frac * (H_TOP - H_BOT);
-
-                float dens = sampleCloudDensity(p, frac);
-                if (dens > 0.008) {
-                  // 2-tap directional sun shadow march inside the 3D cloud volume
-                  float s1 = sampleCloudDensity(p + sDir * 240.0, clamp(frac + 0.18, 0.0, 1.0));
-                  float s2 = sampleCloudDensity(p + sDir * 580.0, clamp(frac + 0.42, 0.0, 1.0));
-                  float lightDepth = (s1 * 0.65 + s2 * 0.85) * mix(1.35, 2.15, uCloudCover);
-
-                  // Multi-scattering Beer-Powder energy conservation
-                  float beer = exp(-lightDepth * 1.75);
-                  float powder = 1.0 - exp(-dens * 3.2);
-                  float direct = mix(beer, max(beer, exp(-lightDepth * 0.48) * 0.62), 0.35) * (0.45 + 0.55 * powder);
-
-                  vec3 amb = mix(ambBot, ambTop, frac) * (0.72 + 0.28 * (1.0 - dens));
-                  vec3 sunTerm = sunLitCol * direct * (0.55 + silverPhase * 0.72);
-                  vec3 stepCol = amb + sunTerm + vec3(0.75, 0.88, 1.0) * uFlash * 0.9;
-
-                  float sigma = dens * mix(1.55, 2.35, uCloudCover) * (stepLen / 1100.0);
-                  float stepTrans = exp(-sigma);
-                  accumLight += transmittance * stepCol * (1.0 - stepTrans);
-                  transmittance *= stepTrans;
+              if (uCloudSteps < 5.5) {
+                // Silky zero-jitter analytical clouds for RT OFF / LOW
+                vec2 wind = vec2(uTime * 0.0085, uTime * 0.0032);
+                vec2 cUv = (d.xz / (h + 0.14)) * 0.68 + wind;
+                float warp = noise2D(cUv * 0.85 - wind * 0.5) * 0.34;
+                float c1 = fbm2(cUv + vec2(warp, -warp * 0.6));
+                float thresh = mix(0.60, 0.24, uCloudCover);
+                float dens = smoothstep(thresh, thresh + 0.30, c1);
+                if (dens > 0.005) {
+                  vec2 sStep = normalize(sDir.xz + vec2(0.0001)) * 0.14;
+                  float sDens = smoothstep(thresh - 0.04, thresh + 0.32, fbm2(cUv + vec2(warp, -warp * 0.6) + sStep));
+                  float lit = exp(-sDens * mix(1.3, 2.2, uCloudCover));
+                  float rim = clamp(hgPhase(sunDot, 0.64) * 0.9, 0.0, 1.8) * (1.0 - dens * 0.5);
+                  vec3 cCol = mix(ambBot, sunLitCol, clamp(lit * 0.85 + 0.15, 0.0, 1.0)) + uSunColor * rim * 0.42 * (1.0 - uNightMix * 0.8);
+                  cCol += vec3(0.75, 0.88, 1.0) * uFlash * 0.9;
+                  cCol = mix(uHorizonColor, cCol, smoothstep(0.008, 0.22, h));
+                  col = mix(col, cCol, clamp(dens * horizonFade * 0.94, 0.0, 0.95));
                 }
-              }
+              } else {
+                // Full 3D Spherical-Shell Volumetric Raymarch (8–24 steps, zero static grain)
+                const float R_EARTH = 62000.0;
+                const float H_BOT = 1220.0;
+                const float H_TOP = 2720.0;
+                float rY = R_EARTH * h;
+                float tStart = sqrt(rY * rY + 2.0 * R_EARTH * H_BOT + H_BOT * H_BOT) - rY;
+                float tEnd = sqrt(rY * rY + 2.0 * R_EARTH * H_TOP + H_TOP * H_TOP) - rY;
 
-              // Soft aerial perspective haze fading distant horizon clouds smoothly into the sky
-              float cloudAlpha = (1.0 - transmittance) * horizonFade;
-              vec3 finalCloud = accumLight / max(1.0 - transmittance, 0.0001);
-              float aerialMix = smoothstep(0.008, 0.22, h);
-              finalCloud = mix(mix(uHorizonColor, uSunColor * 1.1, sunAz * 0.35 * (1.0 - uNightMix)), finalCloud, aerialMix);
-              col = mix(col, finalCloud, clamp(cloudAlpha, 0.0, 0.97));
+                float steps = clamp(uCloudSteps, 8.0, 24.0);
+                float stepLen = (tEnd - tStart) / steps;
+                float jitter = 0.5 + (ignNoise(gl_FragCoord.xy) - 0.5) * 0.38;
+
+                float phase = mix(hgPhase(sunDot, 0.74), hgPhase(sunDot, -0.24), 0.25);
+                float silverPhase = clamp(phase * 1.32, 0.08, 2.8);
+
+                float transmittance = 1.0;
+                vec3 accumLight = vec3(0.0);
+
+                for (int i = 0; i < 24; i++) {
+                  if (float(i) >= steps || transmittance < 0.02) break;
+                  float frac = (float(i) + jitter) / steps;
+                  float dist = tStart + frac * (tEnd - tStart);
+                  vec3 p = d * dist;
+                  p.y = H_BOT + frac * (H_TOP - H_BOT);
+
+                  float dens = sampleCloudDensity(p, frac);
+                  if (dens > 0.006) {
+                    float s1 = sampleCloudDensity(p + sDir * 220.0, clamp(frac + 0.16, 0.0, 1.0));
+                    float s2 = sampleCloudDensity(p + sDir * 560.0, clamp(frac + 0.40, 0.0, 1.0));
+                    float s3 = steps > 18.0 ? sampleCloudDensity(p + sDir * 1050.0, clamp(frac + 0.68, 0.0, 1.0)) : 0.0;
+                    float lightDepth = (s1 * 0.58 + s2 * 0.78 + s3 * 0.42) * mix(1.35, 2.15, uCloudCover);
+
+                    float beer = exp(-lightDepth * 1.72);
+                    float powder = 1.0 - exp(-dens * 3.2);
+                    float direct = mix(beer, max(beer, exp(-lightDepth * 0.46) * 0.64), 0.38) * (0.45 + 0.55 * powder);
+
+                    vec3 warmBounce = uHorizonColor * (1.0 - frac) * 0.22 * (1.0 - uNightMix);
+                    vec3 amb = mix(ambBot, ambTop, frac) * (0.72 + 0.28 * (1.0 - dens)) + warmBounce;
+                    vec3 sunTerm = sunLitCol * direct * (0.58 + silverPhase * 0.78);
+                    vec3 stepCol = amb + sunTerm + vec3(0.75, 0.88, 1.0) * uFlash * 0.9;
+
+                    float sigma = dens * mix(1.6, 2.4, uCloudCover) * (stepLen / 1100.0);
+                    float stepTrans = exp(-sigma);
+                    accumLight += transmittance * stepCol * (1.0 - stepTrans);
+                    transmittance *= stepTrans;
+                  }
+                }
+
+                float cloudAlpha = (1.0 - transmittance) * horizonFade;
+                vec3 finalCloud = accumLight / max(1.0 - transmittance, 0.0001);
+                float aerialMix = smoothstep(0.008, 0.22, h);
+                finalCloud = mix(mix(uHorizonColor, uSunColor * 1.15, sunAz * 0.38 * (1.0 - uNightMix)), finalCloud, aerialMix);
+                col = mix(col, finalCloud, clamp(cloudAlpha, 0.0, 0.97));
+              }
             }
 
             col += vec3(0.75, 0.88, 1.0) * uFlash * 0.7;
@@ -3215,8 +3236,19 @@ window.HorizonWorld = (() => {
 
       if (i % 3 === 1) {
         const cPierTop = VIADUCT.deckH - 1.35;
-        pushOriented(pierBatch, mx, (cPierTop - 4) * 0.5, mz, 2.4, cPierTop + 4, 2.4);
-        addCircleCollider(mx, mz, 1.5, -2, cPierTop, false);
+        if (isOnFlatRoad(mx, mz) || Math.abs(mx - 1280) < 16) {
+          [-1, 1].forEach((side) => {
+            const sr = VIADUCT.curveR + side * (VIADUCT.halfW + 1.35);
+            const sx = VIADUCT.curveCX + Math.cos(midAng) * sr;
+            const sz = VIADUCT.curveCZ + Math.sin(midAng) * sr;
+            if (isOnFlatRoad(sx, sz)) return;
+            pushOriented(pierBatch, sx, (cPierTop - 3) * 0.5, sz, 1.2, cPierTop + 3, 1.2);
+            addCircleCollider(sx, sz, 0.85, -2, cPierTop, false);
+          });
+        } else {
+          pushOriented(pierBatch, mx, (cPierTop - 4) * 0.5, mz, 2.4, cPierTop + 4, 2.4);
+          addCircleCollider(mx, mz, 1.5, -2, cPierTop, false);
+        }
         if (i >= 7) {
           const outerR = VIADUCT.curveR + VIADUCT.halfW + 0.8;
           highwayLampBatch.push({
@@ -3270,7 +3302,7 @@ window.HorizonWorld = (() => {
         const inSolaraCross = Math.abs(mz + 960) < 16 || Math.abs(mz + 840) < 13;
         if (sPierTop > 1.5 && mz < -780 && !inSolaraCross) {
           [-1, 1].forEach((side) => {
-            const px = 1280 + side * (VIADUCT.halfW + 0.9);
+            const px = 1280 + side * (VIADUCT.halfW + 1.35);
             pushOriented(pierBatch, px, (sPierTop - 3) * 0.5, mz, 1.2, sPierTop + 3, 1.2);
             addCircleCollider(px, mz, 0.85, -2, sPierTop, false);
           });
@@ -4312,6 +4344,7 @@ window.HorizonWorld = (() => {
       return false;
     }
 
+    let sidewalkMatRef = null;
     (function buildPedestrianNetwork() {
       const SW_W = 3.2;
       const SW_H = 0.16;
@@ -4508,6 +4541,198 @@ window.HorizonWorld = (() => {
       flushPed(swBatch, swMat, groundGroup);
       flushPed(curbBatch, curbMat, groundGroup);
       flushPed(xwalkBatch, xwalkMat, roadGroup);
+
+      // 3) Daily-Life Urban Street Props (Benches, Bus Stops, Vending Machines, Hydrants, Bins,
+      //    Mailboxes, Corner Bollards, Crossing Signs, Cafe Umbrellas & Street Tree Planters)
+      const metalDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.34 });
+      const metalSilverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.25 });
+      const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.76 });
+      const hydrantRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.38 });
+      const binGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.58 });
+      const mailBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.3, roughness: 0.42 });
+      const yellowAccentMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45, roughness: 0.4 });
+      const shelterGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0.2 });
+      const vendingScreenMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.85, roughness: 0.2 });
+      const adPanelMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.25 });
+      const signBlueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.35 });
+      const planterConcMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      const streetLeafMat = new THREE.MeshStandardMaterial({ color: 0x2d7036, roughness: 0.82 });
+      const streetTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+      const umbrellaMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
+
+      const darkBoxes = [], silverBoxes = [], woodBoxes = [], redCyls = [], greenBoxes = [], blueBoxes = [];
+      const yellowCyls = [], glassBoxes = [], vendingGlow = [], adGlow = [], signPlates = [];
+      const planterBoxes = [], stTrunks = [], stCrowns = [], umbCanopies = [], umbPoles = [];
+
+      const pushProp = (arr, x, y, z, sx, sy, sz, ry = 0, colHex = null) => {
+        arr.push({ x, y, z, sx, sy, sz, ry, colHex });
+      };
+
+      const isNearSignalOrRamp = (px, pz) => {
+        for (let t = 0; t < trafficLights.length; t++) {
+          if (Math.hypot(px - trafficLights[t].x, pz - trafficLights[t].z) < 16) return true;
+        }
+        return false;
+      };
+
+      for (let i = 0; i < sidewalkRects.length; i++) {
+        const sw = sidewalkRects[i];
+        const w = sw.maxX - sw.minX;
+        const d = sw.maxZ - sw.minZ;
+        const isNS = d >= w;
+        const len = isNS ? d : w;
+        if (len < 16) continue;
+
+        const cxBase = (sw.minX + sw.maxX) * 0.5;
+        const czBase = (sw.minZ + sw.maxZ) * 0.5;
+
+        // Detect which side faces the street so every bench, bus stop & vending machine faces traffic
+        const streetNeg = isNS ? isOnFlatRoad(sw.minX - 2.0, czBase) : isOnFlatRoad(cxBase, sw.minZ - 2.0);
+        const faceSign = streetNeg ? -1 : 1; // direction from sidewalk center toward street
+        const rotY = isNS ? (faceSign > 0 ? Math.PI / 2 : -Math.PI / 2) : (faceSign > 0 ? 0 : Math.PI);
+        const fx = Math.sin(rotY); // forward (toward street)
+        const fz = Math.cos(rotY);
+        const rx = Math.cos(rotY); // along sidewalk
+        const rz = -Math.sin(rotY);
+
+        const toWorld = (along, backOff) => {
+          const bx = isNS ? cxBase - faceSign * backOff : sw.minX + along;
+          const bz = isNS ? sw.minZ + along : czBase - faceSign * backOff;
+          return [bx, bz];
+        };
+
+        // A) Corner Safety Bollards & Pedestrian Crossing Signposts at both ends of every sidewalk block
+        [2.2, len - 2.2].forEach((endPos, endIdx) => {
+          const [bx, bz] = toWorld(endPos, -1.05);
+          if (!isNearSignalOrRamp(bx, bz)) {
+            pushProp(darkBoxes, bx, SW_H + 0.42, bz, 0.16, 0.84, 0.16, rotY);
+            pushProp(yellowCyls, bx, SW_H + 0.74, bz, 0.095, 0.14, 0.095, rotY);
+          }
+          if (endIdx === 0 && len > 26) {
+            const [sx, sz] = toWorld(4.2, 0.85);
+            if (!isNearSignalOrRamp(sx, sz)) {
+              pushProp(silverBoxes, sx, SW_H + 1.55, sz, 0.08, 3.1, 0.08, rotY);
+              pushProp(signPlates, sx + fx * 0.06, SW_H + 2.75, sz + fz * 0.06, 0.72, 0.62, 0.07, rotY);
+            }
+          }
+        });
+
+        // B) Red Fire Hydrant or Street Mailbox near one block corner
+        if (len > 22) {
+          const cornerRoll = hash21JS(cxBase * 0.13, czBase * 0.17);
+          const [hx, hz] = toWorld(5.6, -0.75);
+          if (!isNearSignalOrRamp(hx, hz)) {
+            if (cornerRoll < 0.55) {
+              pushProp(redCyls, hx, SW_H + 0.38, hz, 0.17, 0.76, 0.17);
+              pushProp(redCyls, hx, SW_H + 0.80, hz, 0.13, 0.14, 0.13);
+              pushProp(silverBoxes, hx, SW_H + 0.54, hz, 0.44, 0.12, 0.12, rotY);
+            } else {
+              pushProp(blueBoxes, hx, SW_H + 0.58, hz, 0.52, 1.16, 0.48, rotY);
+              pushProp(darkBoxes, hx + fx * 0.24, SW_H + 0.92, hz + fz * 0.24, 0.38, 0.10, 0.08, rotY);
+            }
+          }
+        }
+
+        // C) Place alternating daily-life street furnishings every 22m along the block
+        const spacing = 22.0;
+        for (let p = 13.0; p <= len - 13.0; p += spacing) {
+          const [px, pz] = toWorld(p, 0.72);
+          if (isNearSignalOrRamp(px, pz)) continue;
+
+          const roll = hash21JS(px * 0.21 + 3.1, pz * 0.19 - 7.4);
+
+          if (roll < 0.22 && len > 38) {
+            // Bus Stop Shelter (glass roof + back panel + glowing ad board + bench)
+            pushProp(darkBoxes, px - rx * 1.9, SW_H + 1.35, pz - rz * 1.9, 0.12, 2.7, 0.12, rotY);
+            pushProp(darkBoxes, px + rx * 1.9, SW_H + 1.35, pz + rz * 1.9, 0.12, 2.7, 0.12, rotY);
+            pushProp(darkBoxes, px + fx * 0.35, SW_H + 2.72, pz + fz * 0.35, 4.3, 0.14, 1.65, rotY);
+            pushProp(glassBoxes, px - fx * 0.32, SW_H + 1.38, pz - fz * 0.32, 3.65, 2.35, 0.07, rotY);
+            pushProp(adGlow, px + rx * 1.92, SW_H + 1.4, pz + rz * 1.92, 0.18, 1.95, 1.15, rotY);
+            pushProp(woodBoxes, px, SW_H + 0.48, pz, 2.5, 0.1, 0.5, rotY);
+            pushProp(darkBoxes, px - rx * 0.9, SW_H + 0.24, pz - rz * 0.9, 0.1, 0.48, 0.44, rotY);
+            pushProp(darkBoxes, px + rx * 0.9, SW_H + 0.24, pz + rz * 0.9, 0.1, 0.48, 0.44, rotY);
+            addOBB(px, pz, 2.1, 0.72, rotY, 0, 3.0);
+          } else if (roll < 0.44) {
+            // Park Bench + Urban Trash Bin beside it
+            pushProp(woodBoxes, px, SW_H + 0.48, pz, 2.1, 0.1, 0.54, rotY);
+            pushProp(woodBoxes, px - fx * 0.24, SW_H + 0.84, pz - fz * 0.24, 2.1, 0.44, 0.09, rotY);
+            pushProp(darkBoxes, px - rx * 0.85, SW_H + 0.25, pz - rz * 0.85, 0.1, 0.5, 0.48, rotY);
+            pushProp(darkBoxes, px + rx * 0.85, SW_H + 0.25, pz + rz * 0.85, 0.1, 0.5, 0.48, rotY);
+            const binX = px + rx * 1.65, binZ = pz + rz * 1.65;
+            pushProp(darkBoxes, binX, SW_H + 0.46, binZ, 0.52, 0.92, 0.52, rotY);
+            pushProp(greenBoxes, binX, SW_H + 0.96, binZ, 0.56, 0.14, 0.56, rotY);
+          } else if (roll < 0.62) {
+            // Glowing Street Drink/Snack Vending Machine + Trash Bin
+            pushProp(darkBoxes, px, SW_H + 1.05, pz, 1.15, 2.1, 0.82, rotY);
+            pushProp(vendingGlow, px + fx * 0.42, SW_H + 1.24, pz + fz * 0.42, 0.88, 1.18, 0.05, rotY);
+            pushProp(silverBoxes, px + fx * 0.42, SW_H + 0.42, pz + fz * 0.42, 0.82, 0.28, 0.06, rotY);
+            const binX = px - rx * 0.98, binZ = pz - rz * 0.98;
+            pushProp(darkBoxes, binX, SW_H + 0.46, binZ, 0.50, 0.92, 0.50, rotY);
+            pushProp(blueBoxes, binX, SW_H + 0.96, binZ, 0.54, 0.14, 0.54, rotY);
+            addOBB(px, pz, 0.62, 0.48, rotY, 0, 2.4);
+          } else if (roll < 0.84) {
+            // Raised Concrete Planter Box + Manicured Street Tree
+            pushProp(planterBoxes, px, SW_H + 0.32, pz, 1.65, 0.64, 1.65, rotY);
+            pushProp(stTrunks, px, SW_H + 1.9, pz, 0.22, 3.2, 0.22);
+            pushProp(stCrowns, px, SW_H + 4.1, pz, 1.55, 1.65, 1.55);
+            addCircleCollider(px, pz, 0.72, 0, 4.5, false);
+          } else {
+            // Sidewalk Cafe Bistro Table + Colorful Patio Umbrella
+            const umbPalette = [0xe11d48, 0x0284c7, 0xd97706, 0x059669];
+            const uCol = umbPalette[Math.floor(hash21JS(px, pz) * umbPalette.length)];
+            pushProp(darkBoxes, px, SW_H + 0.78, pz, 1.05, 0.08, 1.05, rotY);
+            pushProp(umbPoles, px, SW_H + 1.25, pz, 0.06, 2.5, 0.06);
+            pushProp(umbCanopies, px, SW_H + 2.58, pz, 1.55, 0.58, 1.55, 0, uCol);
+          }
+        }
+      }
+
+      const propCylGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+      const propConeGeo = new THREE.ConeGeometry(1, 1, 8);
+      const propCrownGeo = new THREE.DodecahedronGeometry(1, 1);
+
+      const flushProp = (geo, mat, list, castShadow = true) => {
+        if (!list.length) return;
+        const inst = new THREE.InstancedMesh(geo, mat, list.length);
+        inst.frustumCulled = false;
+        inst.castShadow = castShadow;
+        inst.receiveShadow = true;
+        const c = new THREE.Color();
+        for (let i = 0; i < list.length; i++) {
+          const it = list[i];
+          dummy.position.set(it.x, it.y, it.z);
+          dummy.rotation.set(0, it.ry || 0, 0);
+          dummy.scale.set(it.sx, it.sy, it.sz);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+          if (it.colHex !== null && it.colHex !== undefined) {
+            c.setHex(it.colHex);
+            inst.setColorAt(i, c);
+          }
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        scene.add(inst);
+      };
+
+      flushProp(uBox, metalDarkMat, darkBoxes, true);
+      flushProp(uBox, metalSilverMat, silverBoxes, false);
+      flushProp(uBox, benchWoodMat, woodBoxes, true);
+      flushProp(propCylGeo, hydrantRedMat, redCyls, true);
+      flushProp(uBox, binGreenMat, greenBoxes, false);
+      flushProp(uBox, mailBlueMat, blueBoxes, true);
+      flushProp(propCylGeo, yellowAccentMat, yellowCyls, false);
+      flushProp(uBox, shelterGlassMat, glassBoxes, false);
+      flushProp(uBox, vendingScreenMat, vendingGlow, false);
+      flushProp(uBox, adPanelMat, adGlow, false);
+      flushProp(uBox, signBlueMat, signPlates, false);
+      flushProp(uBox, planterConcMat, planterBoxes, true);
+      flushProp(propCylGeo, streetTrunkMat, stTrunks, true);
+      flushProp(propCrownGeo, streetLeafMat, stCrowns, true);
+      flushProp(propCylGeo, metalDarkMat, umbPoles, false);
+      flushProp(propConeGeo, umbrellaMat, umbCanopies, true);
+
+      sidewalkMatRef = swMat;
     })();
 
     // =========================================================================
@@ -6796,26 +7021,32 @@ window.HorizonWorld = (() => {
         float tireWaterImpulse(vec2 worldXZ, vec2 wheelXZ, vec2 velDir, vec2 sideDir, float speed, float driftLat, float isFront) {
           vec2 d = worldXZ - wheelXZ;
           float dSq = dot(d, d);
-          if (dSq > 1.8) return 0.0;
+          if (dSq > 3.2) return 0.0;
 
-          float spdFactor = clamp(speed / 28.0, 0.0, 1.0);
-          float tread = exp(-dSq * 10.5);
-          float imp = -tread * (0.055 + 0.11 * spdFactor);
+          float spdFactor = clamp(speed / 24.0, 0.0, 1.25);
+          float tread = exp(-dSq * 7.8);
+          float imp = -tread * (0.12 + 0.24 * spdFactor);
 
           float latOff = dot(d, sideDir);
           float fwdOff = dot(d, velDir);
-          float shoulder = exp(-pow(abs(latOff) - 0.36, 2.0) * 14.0 - fwdOff * fwdOff * 6.5);
-          imp += shoulder * (0.032 + 0.068 * spdFactor);
 
-          if (abs(driftLat) > 2.2) {
-            float driftMag = clamp((abs(driftLat) - 2.2) / 14.0, 0.0, 1.0);
-            vec2 slidePos = wheelXZ + velDir * 0.42;
-            imp += exp(-dot(worldXZ - slidePos, worldXZ - slidePos) * 4.5) * 0.095 * driftMag;
+          // Pronounced twin V-wake shoulder crests pushed outward by the tire contact patch
+          float shoulder = exp(-pow(abs(latOff) - 0.52, 2.0) * 7.5 - pow(fwdOff + 0.15, 2.0) * 4.2);
+          imp += shoulder * (0.085 + 0.19 * spdFactor);
+
+          // Forward bow-wave crest ahead of fast-moving tires
+          float bowCrest = exp(-pow(fwdOff - 0.48, 2.0) * 8.5 - latOff * latOff * 6.5);
+          imp += bowCrest * (0.045 + 0.11 * spdFactor);
+
+          if (abs(driftLat) > 2.0) {
+            float driftMag = clamp((abs(driftLat) - 2.0) / 12.0, 0.0, 1.2);
+            vec2 slidePos = wheelXZ + velDir * 0.52;
+            imp += exp(-dot(worldXZ - slidePos, worldXZ - slidePos) * 3.2) * 0.22 * driftMag;
           }
 
-          if (isFront > 0.5 && uBrakePedal > 0.35 && speed > 5.0) {
-            vec2 brkPos = wheelXZ + velDir * 0.55;
-            imp += exp(-dot(worldXZ - brkPos, worldXZ - brkPos) * 6.0) * 0.065 * uBrakePedal * spdFactor;
+          if (isFront > 0.5 && uBrakePedal > 0.3 && speed > 4.5) {
+            vec2 brkPos = wheelXZ + velDir * 0.65;
+            imp += exp(-dot(worldXZ - brkPos, worldXZ - brkPos) * 4.5) * 0.16 * uBrakePedal * spdFactor;
           }
 
           return imp;
@@ -6840,8 +7071,9 @@ window.HorizonWorld = (() => {
           float hD = readState(oldUv + vec2(0.0, -INV_RES)).x;
           float hU = readState(oldUv + vec2(0.0,  INV_RES)).x;
 
-          float waveC2 = mix(0.065, 0.22, uInOcean);
-          float damp = mix(0.932, 0.972, uInOcean);
+          // Faster wave propagation & lower damping so sweeping V-wakes travel far across puddles
+          float waveC2 = mix(0.175, 0.24, uInOcean);
+          float damp = mix(0.968, 0.976, uInOcean);
 
           float lap = (hL + hR + hD + hU) - 4.0 * hCur;
           float hNext = (2.0 * hCur - hPrev) + waveC2 * lap;
@@ -6900,7 +7132,7 @@ window.HorizonWorld = (() => {
             }
           }
 
-          hNext = clamp(hNext, -0.65, 0.65);
+          hNext = clamp(hNext, -0.95, 0.95);
           gl_FragColor = vec4(encode16(hNext), encode16(hCur));
         }
       `,
@@ -6912,8 +7144,8 @@ window.HorizonWorld = (() => {
     waterMat.uniforms.uWaveSimMap.value = simTargetRead.texture;
     waterMat.uniforms.uSimSize.value = SIM_SIZE;
 
-    const PUDDLE_GRID = 84;
-    const PUDDLE_STEP = 0.42;
+    const PUDDLE_GRID = 92;
+    const PUDDLE_STEP = 0.44;
     const PUDDLE_SIZE = PUDDLE_GRID * PUDDLE_STEP;
     const PUDDLE_VERTS = (PUDDLE_GRID + 1) * (PUDDLE_GRID + 1);
 
@@ -7008,7 +7240,7 @@ window.HorizonWorld = (() => {
           vec4 wp = modelMatrix * vec4(position, 1.0);
 
           vec2 localDist = abs(position.xz);
-          float edgeFade = 1.0 - smoothstep(13.5, 17.4, max(localDist.x, localDist.y));
+          float edgeFade = 1.0 - smoothstep(13.0, 20.0, max(localDist.x, localDist.y));
           vRoadMask = aRoadMask;
           vEdgeFade = edgeFade;
 
@@ -7025,12 +7257,12 @@ window.HorizonWorld = (() => {
             float shD = sampleSimH(simUv - vec2(0.0, e));
             float shU = sampleSimH(simUv + vec2(0.0, e));
 
-            float baseDome = 0.006 + 0.014 * pow(p, 0.55);
-            float windRipple = sin(wp.x * 2.2 + wp.z * 1.6 + uTime * 2.8) * 0.003;
-            float waveDisp = clamp(shC * 0.06, -0.018, 0.048);
+            float baseDome = 0.007 + 0.016 * pow(p, 0.55);
+            float windRipple = sin(wp.x * 2.2 + wp.z * 1.6 + uTime * 2.8) * 0.004;
+            float waveDisp = clamp(shC * 0.145, -0.042, 0.135);
 
             wp.y = 0.046 + max(0.0, (baseDome + windRipple + waveDisp) * p);
-            vec2 grad = vec2(shL - shR, shD - shU) * (1.25 * p);
+            vec2 grad = vec2(shL - shR, shD - shU) * (3.2 * p);
             vNormal3D = normalize(vec3(grad.x, 1.0, grad.y));
           } else {
             wp.y = 0.046;
@@ -7129,15 +7361,15 @@ window.HorizonWorld = (() => {
           float hD = sampleSimH(simUv - vec2(0.0, e));
           float hU = sampleSimH(simUv + vec2(0.0, e));
 
-          vec2 simGrad = vec2(hL - hR, hD - hU) * 2.1;
+          vec2 simGrad = vec2(hL - hR, hD - hU) * 4.4;
           float gradMag = length(simGrad);
           vec3 N = normalize(normalize(vNormal3D) + vec3(simGrad.x, 0.0, simGrad.y));
 
           float NdotV = max(dot(N, V), 0.0);
-          float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 4.4);
+          float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.0);
 
-          float partedMask = 1.0 - smoothstep(-0.14, -0.025, hC);
-          float rippleActivity = clamp(gradMag * 1.9 + abs(hC) * 2.6, 0.0, 1.0);
+          float partedMask = 1.0 - smoothstep(-0.24, -0.04, hC);
+          float rippleActivity = clamp(gradMag * 2.6 + abs(hC) * 3.8, 0.0, 1.0);
 
           vec3 color = vec3(0.03, 0.05, 0.08) * (uAmbientColor * 1.1 + uSunColor * 0.3);
 
@@ -7180,8 +7412,8 @@ window.HorizonWorld = (() => {
             }
           }
 
-          float microFoam = smoothstep(0.16, 0.44, hC + gradMag * 0.22) * 0.24;
-          color = mix(color, clamp(localLight * 1.15, vec3(0.08), vec3(0.85)), microFoam);
+          float microFoam = smoothstep(0.10, 0.36, hC + gradMag * 0.32) * 0.58;
+          color = mix(color, clamp(localLight * 1.45 + vec3(0.16, 0.20, 0.24), vec3(0.18), vec3(0.95)), microFoam);
 
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
           color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -7604,6 +7836,8 @@ window.HorizonWorld = (() => {
       circuitData,
       buildingMaterials,
       glassFacadeMats: [facadeMats.glass, facadeMats.cyber, facadeMats.solara],
+      aiGlassMat,
+      sidewalkMat: sidewalkMatRef,
       sidewalkRects,
       neonMaterials,
       bulbMat,
