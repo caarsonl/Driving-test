@@ -184,13 +184,19 @@
     }
   );
 
-  let cubeRenderTarget = new THREE.WebGLCubeRenderTarget(currentCubeSize, {
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-  });
-  // far = 4200 captures volumetric 3D clouds & sun inside car clearcoat and glass skyscrapers
-  let cubeCamera = new THREE.CubeCamera(0.5, 4200, cubeRenderTarget);
-  scene.add(cubeCamera);
+  function makeCubeRig(size) {
+    const rt = new THREE.WebGLCubeRenderTarget(size, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    const cam = new THREE.CubeCamera(0.5, 4200, rt);
+    scene.add(cam);
+    return { rt, cam };
+  }
+
+  let cubeRigs = [makeCubeRig(currentCubeSize), makeCubeRig(currentCubeSize)];
+  let cubeReadIdx = 0;
+  let cubeRenderTarget = cubeRigs[cubeReadIdx].rt;
 
   // --- Self-Contained FXAA Anti-Aliasing + Dual-Pass Bloom & Filmic Grading ---
   const postProcess = (() => {
@@ -2052,17 +2058,30 @@
     renderer.shadowMap.needsUpdate = true;
   }
 
+  function syncEnvMapTexture(tex) {
+    if (bodyMat.envMap) bodyMat.envMap = tex;
+    if (secondaryWhiteMat.envMap) secondaryWhiteMat.envMap = tex;
+    if (cabinMat.envMap) cabinMat.envMap = tex;
+    if (chromeMat.envMap) chromeMat.envMap = tex;
+    if (world.buildingMaterials) {
+      for (let i = 0; i < world.buildingMaterials.length; i++) {
+        if (world.buildingMaterials[i].envMap) world.buildingMaterials[i].envMap = tex;
+      }
+    }
+    if (world.aiGlassMat && world.aiGlassMat.envMap) world.aiGlassMat.envMap = tex;
+    if (world.sidewalkMat && world.sidewalkMat.envMap) world.sidewalkMat.envMap = tex;
+  }
+
   function rebuildCubeCamera(size) {
     if (!size || size === currentCubeSize) return;
     currentCubeSize = size;
-    if (cubeCamera) scene.remove(cubeCamera);
-    if (cubeRenderTarget) cubeRenderTarget.dispose();
-    cubeRenderTarget = new THREE.WebGLCubeRenderTarget(size, {
-      generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter,
+    cubeRigs.forEach((rig) => {
+      scene.remove(rig.cam);
+      rig.rt.dispose();
     });
-    cubeCamera = new THREE.CubeCamera(0.5, 4200, cubeRenderTarget);
-    scene.add(cubeCamera);
+    cubeRigs = [makeCubeRig(size), makeCubeRig(size)];
+    cubeReadIdx = 0;
+    cubeRenderTarget = cubeRigs[cubeReadIdx].rt;
   }
 
   function applyEnvironment() {
@@ -5015,8 +5034,14 @@
       world.rainLines.visible = false;
       world.rainSplashGroup.visible = false;
 
-      cubeCamera.position.set(car.x, car.y + 1.15, car.z);
-      cubeCamera.update(renderer, scene);
+      const writeIdx = 1 - cubeReadIdx;
+      const writeRig = cubeRigs[writeIdx];
+      writeRig.cam.position.set(car.x, car.y + 1.15, car.z);
+      writeRig.cam.update(renderer, scene);
+      renderer.setRenderTarget(null);
+      cubeReadIdx = writeIdx;
+      cubeRenderTarget = writeRig.rt;
+      syncEnvMapTexture(cubeRenderTarget.texture);
 
       carGroup.visible = true;
       world.roadShadowGroup.visible = rt.shadows;
