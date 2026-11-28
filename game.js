@@ -460,12 +460,11 @@
             col += sunAdd * uSunRayStrength;
           }
 
-          // Soft filmic highlight roll-off preserves golden sunset/sky tones instead of clipping to harsh white
-          col = col / (1.0 + max(col - vec3(0.76), vec3(0.0)) * 0.58);
-
+          // Balanced single-pass tone roll-off + gentle shadow lift (keeps tarmac & shadows rich, never muddy)
+          col = col / (1.0 + max(col - vec3(0.78), vec3(0.0)) * 0.54);
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.12 : 1.06);
-          col = pow(max(col, vec3(0.0)), vec3(1.02));
+          col += (1.0 - smoothstep(0.0, 0.20, luma)) * 0.022;
+          col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.10 : 1.05);
 
           float vig = 1.0 - smoothstep(0.34, 0.94, dist);
           col *= mix(1.0 - uVignette, 1.0, vig);
@@ -2215,6 +2214,11 @@
     }
     if (world.aiGlassMat && world.aiGlassMat.envMap) world.aiGlassMat.envMap = tex;
     if (world.sidewalkMat && world.sidewalkMat.envMap) world.sidewalkMat.envMap = tex;
+    if (world.envReflectiveMats) {
+      for (let i = 0; i < world.envReflectiveMats.length; i++) {
+        if (world.envReflectiveMats[i].envMap) world.envReflectiveMats[i].envMap = tex;
+      }
+    }
   }
 
   function rebuildCubeCamera(size) {
@@ -2286,8 +2290,15 @@
     }
     if (world.aiGlassMat) {
       world.aiGlassMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-      world.aiGlassMat.envMapIntensity = rt.ultraFX ? 2.4 : rt.enabled ? 1.1 : 0.0;
+      world.aiGlassMat.envMapIntensity = rt.ultraFX ? 1.8 : rt.enabled ? 0.95 : 0.0;
       world.aiGlassMat.needsUpdate = true;
+    }
+    if (world.envReflectiveMats) {
+      world.envReflectiveMats.forEach((m) => {
+        m.envMap = rt.enabled && rt.cubeSize > 0 ? cubeRenderTarget.texture : null;
+        m.envMapIntensity = rt.ultraFX ? 1.05 : rt.enabled ? 0.65 : 0.0;
+        m.needsUpdate = true;
+      });
     }
     if (world.sidewalkMat) {
       world.sidewalkMat.envMap = rt.ultraFX ? cubeRenderTarget.texture : null;
@@ -4154,7 +4165,9 @@
       gearStr = String(newGearNum);
       const low = newGearNum === 1 ? 0 : BASE_GEAR_THRESH[newGearNum - 2] * speedScale;
       const high = BASE_GEAR_THRESH[newGearNum - 1] * speedScale;
-      gearRatio = THREE.MathUtils.clamp((kmh - low) / (high - low), 0.14, 1);
+      const bandProg = THREE.MathUtils.clamp((kmh - low) / Math.max(1, high - low), 0, 1);
+      const minRatio = newGearNum === 1 ? 0.12 : 0.56;
+      gearRatio = minRatio + (1.0 - minRatio) * bandProg;
     }
 
     if (newGearNum > car.gearNum && car.gearNum >= 1) {
@@ -5058,8 +5071,8 @@
 
     const targetFov =
       mode === "HOOD"
-        ? 75
-        : 64 + Math.min(22, Math.abs(speed) * 0.21) + (usingNitro ? 6 : 0) + (car.aeroMode === "DRS" ? 3 : 0);
+        ? 74
+        : 60 + Math.min(13, Math.abs(speed) * 0.14) + (usingNitro ? 4 : 0) + (car.aeroMode === "DRS" ? 1.5 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 6 * dt);
     camera.updateProjectionMatrix();
 
@@ -5077,17 +5090,17 @@
         camDirZ /= len;
       }
 
-      const baseDist = activeSpec.isSixWheel ? 13.6 : activeSpec.id === "formula" || activeSpec.id === "lmp" ? 9.4 : 10.2;
-      const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(3.5, Math.abs(speed) * 0.04);
+      const baseDist = activeSpec.isSixWheel ? 12.6 : activeSpec.id === "formula" || activeSpec.id === "lmp" ? 8.6 : 9.1;
+      const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(2.0, Math.abs(speed) * 0.024);
       const heightOff = car.inTunnel
-        ? activeSpec.isSixWheel ? 4.4 : 3.2
+        ? activeSpec.isSixWheel ? 4.2 : 3.0
         : activeSpec.isSixWheel
-        ? 5.5
+        ? 5.1
         : activeSpec.id === "suv"
-        ? 4.45
+        ? 4.1
         : activeSpec.id === "formula" || activeSpec.id === "lmp"
-        ? 3.35
-        : 4.05;
+        ? 3.05
+        : 3.65;
 
       _camDesiredPos.set(car.x - camDirX * dist, car.y + heightOff, car.z - camDirZ * dist);
       _camDesiredLook.set(
@@ -5234,6 +5247,15 @@
       if (world.sidewalkMat && world.sidewalkMat.envMapIntensity > 0) {
         savedEnv.push([world.sidewalkMat, world.sidewalkMat.envMapIntensity]);
         world.sidewalkMat.envMapIntensity = 0;
+      }
+      if (world.envReflectiveMats) {
+        for (let i = 0; i < world.envReflectiveMats.length; i++) {
+          const m = world.envReflectiveMats[i];
+          if (m.envMapIntensity > 0) {
+            savedEnv.push([m, m.envMapIntensity]);
+            m.envMapIntensity = 0;
+          }
+        }
       }
 
       const writeIdx = 1 - cubeReadIdx;

@@ -141,7 +141,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 5px;
   pointer-events: auto;
 }
 
@@ -150,11 +150,11 @@ body {
   backdrop-filter: blur(10px);
   color: #e2e8f0;
   border: 1px solid rgba(148, 163, 184, 0.26);
-  border-radius: 8px;
-  padding: 7px 11px;
-  font-size: 11px;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.55px;
+  letter-spacing: 0.45px;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
