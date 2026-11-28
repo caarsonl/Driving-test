@@ -2149,14 +2149,34 @@ window.HorizonWorld = (() => {
       waterMat.uniforms.uPatchCenter.value.set(snapX, snapZ);
     }
 
+    function createRampRoadTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 1024;
+      const ctx = c.getContext("2d");
+      paintSmoothAsphaltBase(ctx, 512, 1024, "#303743");
+      paintSoftWearBand(ctx, 160, 70, 1024, 0.18);
+      paintSoftWearBand(ctx, 352, 70, 1024, 0.18);
+      ctx.fillStyle = "rgba(241, 245, 249, 0.94)";
+      ctx.fillRect(28, 0, 11, 1024);
+      ctx.fillRect(473, 0, 11, 1024);
+      ctx.fillStyle = "rgba(226, 232, 240, 0.88)";
+      for (let y = 52; y < 1024; y += 256) {
+        ctx.fillRect(251, y, 10, 136);
+      }
+      return configureSmoothTexture(new THREE.CanvasTexture(c));
+    }
+
     const roadTexCity = createRoadTexture();
     const roadTexHighway = createHighwayTexture(false);
     const roadTexBridge = createHighwayTexture(true);
+    const roadTexRamp = createRampRoadTexture();
     const roadTexCircuit = createCircuitTexture();
 
     const roadMatCity = createRealisticRoadMaterial(roadTexCity, reflTarget.texture, drawingBufferSize, false);
     const roadMatHighway = createRealisticRoadMaterial(roadTexHighway, reflTarget.texture, drawingBufferSize, false);
     const roadMatBridge = createRealisticRoadMaterial(roadTexBridge, reflTarget.texture, drawingBufferSize, false);
+    const roadMatRamp = createRealisticRoadMaterial(roadTexRamp, reflTarget.texture, drawingBufferSize, false);
     const roadMatCircuit = createRealisticRoadMaterial(roadTexCircuit, reflTarget.texture, drawingBufferSize, false);
     const roadMatInter = createRealisticRoadMaterial(roadTexCity, reflTarget.texture, drawingBufferSize, true);
 
@@ -2511,7 +2531,7 @@ window.HorizonWorld = (() => {
 
       [-1, 1].forEach((side) => {
         const rz = side * (BRIDGE.halfW + 0.55);
-        if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
+        if (isMergeOpen(mx, rz, my, side)) return;
         pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.05, 0.85, 0, 0, pitch);
         pushOriented(railBatch, mx, my + 1.32, rz, segLen + 0.25, 0.22, 0.24, 0, 0, pitch);
         addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.5, rz + 0.5, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.5, false);
@@ -2735,7 +2755,7 @@ window.HorizonWorld = (() => {
           if (my > 5.0) {
             [-1, 1].forEach((side) => {
               const nz = cfg.coord + side * (cfg.halfW + 0.9);
-              if (!isMergeOpen(mx, nz, my, side) && !isMergeOpen(a.x, nz, a.y, side) && !isMergeOpen(b.x, nz, b.y, side)) {
+              if (!isMergeOpen(mx, nz, my, side)) {
                 pushOriented(skywayNeonBatch, mx, my - 0.65, nz, segLen + 0.2, 0.28, 0.22, 0, 0, pitch);
               }
             });
@@ -2759,7 +2779,7 @@ window.HorizonWorld = (() => {
 
           [-1, 1].forEach((side) => {
             const rz = cfg.coord + side * (cfg.halfW + 0.48);
-            if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
+            if (isMergeOpen(mx, rz, my, side)) return;
             pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.04, 0.78, 0, 0, pitch);
             pushOriented(railBatch, mx, my + 1.24, rz, segLen + 0.25, 0.2, 0.2, 0, 0, pitch);
             addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.45, rz + 0.45, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
@@ -2772,7 +2792,7 @@ window.HorizonWorld = (() => {
           if (my > 5.0) {
             [-1, 1].forEach((side) => {
               const nx = cfg.coord + side * (cfg.halfW + 0.9);
-              if (!isMergeOpen(nx, mz, my, side) && !isMergeOpen(nx, a.z, a.y, side) && !isMergeOpen(nx, b.z, b.y, side)) {
+              if (!isMergeOpen(nx, mz, my, side)) {
                 pushOriented(skywayNeonBatch, nx, my - 0.65, mz, 0.22, 0.28, segLen + 0.2, pitch, 0, 0);
               }
             });
@@ -2796,7 +2816,7 @@ window.HorizonWorld = (() => {
 
           [-1, 1].forEach((side) => {
             const rx = cfg.coord + side * (cfg.halfW + 0.48);
-            if (isMergeOpen(rx, mz, my, side) || isMergeOpen(rx, a.z, a.y, side) || isMergeOpen(rx, b.z, b.y, side)) return;
+            if (isMergeOpen(rx, mz, my, side)) return;
             pushOriented(barrierBatch, rx, my + 0.52, mz, 0.78, 1.04, segLen + 0.25, pitch, 0, 0);
             pushOriented(railBatch, rx, my + 1.24, mz, 0.2, 0.2, segLen + 0.25, pitch, 0, 0);
             addAABB(rx - 0.45, rx + 0.45, Math.min(a.z, b.z), Math.max(a.z, b.z), Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
@@ -3771,6 +3791,7 @@ window.HorizonWorld = (() => {
           roadMatCity,
           roadMatHighway,
           roadMatBridge,
+          roadMatRamp,
           roadShadowMat,
           bridgeDeckUndersideMat,
           jerseyBarrierMat,
@@ -7097,7 +7118,7 @@ window.HorizonWorld = (() => {
       return "GOLDEN BAY STRAIT";
     }
 
-    const allRoadMats = [roadMatCity, roadMatHighway, roadMatBridge, roadMatCircuit, roadMatInter, puddle3DMat];
+    const allRoadMats = [roadMatCity, roadMatHighway, roadMatBridge, roadMatRamp, roadMatCircuit, roadMatInter, puddle3DMat];
 
     function setGrassUniform(name, val) {
       for (let i = 0; i < allGrassMats.length; i++) {
