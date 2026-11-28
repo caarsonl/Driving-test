@@ -20,17 +20,11 @@ window.HorizonRoads = (() => {
 
   // Exact merge openings for world.js skyways & Golden Bay Bridge
   const MERGE_WINDOWS = [
-    // 1) SKYWAY_EW (z=60, south side +1) -> metro_spiral
     { minX: -286, maxX: -195, minZ: 60, maxZ: 74, minY: 9, maxY: 14, side: 1 },
-    // 2) SKYWAY_NS (x=-72, west side -1) <- metro_spiral
     { minX: -86, maxX: -72, minZ: 266, maxZ: 359, minY: 19, maxY: 25, side: -1 },
-    // 3) SKYWAY_NS (x=-72, east side +1) -> transbay_overpass
     { minX: -72, maxX: -58, minZ: 434, maxZ: 524, minY: 19, maxY: 25, side: 1 },
-    // 4) SKYWAY_NS (x=-72, east side +1) -> gp_diversion
     { minX: -72, maxX: -58, minZ: 684, maxZ: 774, minY: 19, maxY: 25, side: 1 },
-    // 5) Golden Bay Bridge (z=0, north side -1) -> palm_diversion
     { minX: 854, maxX: 938, minZ: -16, maxZ: 0, minY: -0.5, maxY: 10, side: -1 },
-    // 6) SKYWAY_SOLARA (z=-1140, south side +1) -> NE Viaduct Y-split
     { minX: 1138, maxX: 1222, minZ: -1158, maxZ: -1115, minY: 8, maxY: 16, side: 1 },
   ];
 
@@ -49,7 +43,7 @@ window.HorizonRoads = (() => {
     return false;
   }
 
-  // All 13 complex corridors — elevated merges attach flush along outer highway edges
+  // All 13 complex corridors — flush outer-edge skyway merges & perpendicular 90-deg grid junctions
   const CORRIDOR_DEFS = [
     {
       id: "metro_spiral",
@@ -91,6 +85,9 @@ window.HorizonRoads = (() => {
       kind: "bridge",
       matKey: "ramp",
       halfW: 5.2,
+      endFlareHalfW: 8.0,
+      endFlareLen: 46,
+      minBarrierY: 0.45,
       segs: 86,
       barriers: true,
       neonIdx: 3,
@@ -100,7 +97,7 @@ window.HorizonRoads = (() => {
         if (d <= 118) return 22.0;
         if (d < 285) return 22.0 + 11.0 * smooth01((d - 118) / 167);
         if (d <= 760) return 33.0;
-        if (d < total - 64) return 33.0 * (1 - smooth01((d - 760) / (total - 824)));
+        if (d < total - 62) return 33.0 * (1 - smooth01((d - 760) / (total - 822)));
         return 0.0;
       },
       pts: [
@@ -115,7 +112,7 @@ window.HorizonRoads = (() => {
         [650.0, 33.0, 425],
         [890.0, 17.0, 322],
         [985.0, 4.5, 268],
-        [1038.0, 0.0, 260],
+        [1036.0, 0.0, 260],
         [1080.0, 0.0, 260],
       ],
       gpsConnectStart: "sky_ns_m",
@@ -127,6 +124,9 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "ramp",
       halfW: 5.0,
+      endFlareHalfW: 7.4,
+      endFlareLen: 32,
+      minBarrierY: 0.45,
       segs: 64,
       barriers: true,
       neonIdx: 1,
@@ -134,8 +134,8 @@ window.HorizonRoads = (() => {
       startMerge: { side: 1, taperLen: 48, parallelLen: 30, axis: "z", edgeCoord: -62.8, dir: 1 },
       analyticDist(d, total) {
         if (d <= 118) return 22.0;
-        if (d >= total - 58) return 0.0;
-        return 22.0 * (1 - smooth01((d - 118) / (total - 176)));
+        if (d >= total - 52) return 0.0;
+        return 22.0 * (1 - smooth01((d - 118) / (total - 170)));
       },
       pts: [
         [-57.8, 22.0, 685],
@@ -144,10 +144,10 @@ window.HorizonRoads = (() => {
         [-56.2, 22.0, 770],
         [-38.0, 22.0, 804],
         [35.0, 17.5, 864],
-        [145.0, 10.5, 886],
-        [245.0, 3.5, 906],
-        [292.0, 0.0, 944],
-        [340.0, 0.0, 950],
+        [145.0, 10.5, 882],
+        [226.0, 3.2, 892],
+        [258.0, 0.0, 916],
+        [260.0, 0.0, 950],
       ],
       gpsConnectStart: "sky_ns_m",
       gpsConnectEnd: "a_e2_950",
@@ -158,6 +158,7 @@ window.HorizonRoads = (() => {
       kind: "bridge",
       matKey: "ramp",
       halfW: 4.8,
+      minBarrierY: 0.45,
       segs: 46,
       barriers: true,
       neonIdx: 4,
@@ -171,9 +172,9 @@ window.HorizonRoads = (() => {
         [900, 3.2, -15.8],
         [923, 1.4, -15.8],
         [934, 0.9, -17.2],
-        [960, 0.0, -32.0],
-        [996, 0.0, -82.0],
-        [1028, 0.0, -124.0],
+        [960, 0.0, -34.0],
+        [988, 0.0, -96.0],
+        [1014, 0.0, -138.0],
         [1048, 0.0, -140.0],
       ],
       gpsConnectStart: "br_e",
@@ -194,18 +195,18 @@ window.HorizonRoads = (() => {
         { z: 120, halfW: 8.4, addDeck: true },
       ],
       analyticY(z) {
-        if (z <= -166 || z >= 212) return 0.04;
-        if (z < -74) return 0.04 - 6.54 * smooth01((z + 166) / 92);
+        if (z <= -166 || z >= 212) return 0.0;
+        if (z < -74) return -6.5 * smooth01((z + 166) / 92);
         if (z <= 132) return -6.5;
-        return -6.5 + 6.54 * smooth01((z - 132) / 80);
+        return -6.5 + 6.5 * smooth01((z - 132) / 80);
       },
       pts: [
-        [165, 0.04, -240],
-        [165, 0.04, -166],
+        [165, 0.0, -240],
+        [165, 0.0, -166],
         [165, -6.5, -74],
         [165, -6.5, 132],
-        [165, 0.04, 212],
-        [165, 0.04, 260],
+        [165, 0.0, 212],
+        [165, 0.0, 260],
       ],
       gpsConnectStart: "m_e_240n",
       gpsConnectEnd: "m_e_260",
@@ -223,19 +224,19 @@ window.HorizonRoads = (() => {
       tubeMinZ: -780,
       tubeMaxZ: -380,
       analyticY(z) {
-        if (z >= -300 || z <= -828) return 0.04;
-        if (z > -395) return 0.04 - 7.54 * smooth01((-300 - z) / 95);
+        if (z >= -300 || z <= -828) return 0.0;
+        if (z > -395) return -7.5 * smooth01((-300 - z) / 95);
         if (z >= -755) return -7.5;
-        return -7.5 + 7.54 * smooth01((-755 - z) / 73);
+        return -7.5 + 7.5 * smooth01((-755 - z) / 73);
       },
       pts: [
-        [1540, 0.04, -280],
-        [1530, 0.04, -298],
+        [1540, 0.0, -280],
+        [1530, 0.0, -298],
         [1530, -7.5, -395],
         [1530, -7.5, -580],
         [1530, -7.5, -755],
-        [1530, 0.04, -830],
-        [1520, 0.04, -844],
+        [1530, 0.0, -830],
+        [1520, 0.0, -844],
       ],
       gpsConnectStart: "p_1540_n",
       gpsConnectEnd: "s_m_s",
@@ -246,12 +247,13 @@ window.HorizonRoads = (() => {
       kind: "city",
       matKey: "city",
       halfW: 7.4,
-      segs: 86,
+      segs: 90,
       barriers: true,
       lowGuardrail: true,
       piers: false,
       pts: [
-        [-300, 0.05, -1020],
+        [-300, 0.0, -1020],
+        [-332, 0.0, -1020],
         [-374, 0.8, -1064],
         [-346, 2.2, -1152],
         [-390, 3.8, -1244],
@@ -260,8 +262,10 @@ window.HorizonRoads = (() => {
         [-286, 3.0, -1418],
         [-118, 1.6, -1390],
         [82, 3.2, -1416],
-        [258, 1.8, -1392],
-        [340, 0.05, -1340],
+        [258, 1.8, -1396],
+        [334, 0.6, -1382],
+        [340, 0.0, -1366],
+        [340, 0.0, -1340],
       ],
       gpsConnectStart: "pc_w_1020",
       gpsConnectEnd: "pc_e_1340",
@@ -271,13 +275,14 @@ window.HorizonRoads = (() => {
       zone: "PALM ISLAND ROUNDABOUT",
       kind: "city",
       matKey: "city",
+      groundRibbonY: 0.036,
       halfW: 7.2,
       segs: 40,
       closed: true,
       barriers: false,
       pts: Array.from({ length: 12 }, (_, k) => {
         const a = (k / 12) * Math.PI * 2;
-        return [1080 + Math.cos(a) * 32, 0.048, -140 + Math.sin(a) * 32];
+        return [1080 + Math.cos(a) * 32, 0.0, -140 + Math.sin(a) * 32];
       }),
       gpsConnectStart: "p_1080_0",
       gpsConnectEnd: "p_1080_n",
@@ -288,13 +293,14 @@ window.HorizonRoads = (() => {
       kind: "city",
       matKey: "city",
       halfW: 7.2,
-      segs: 26,
+      segs: 32,
       barriers: false,
       pts: [
-        [1110, 0.046, -152],
-        [1168, 0.046, -184],
-        [1224, 0.046, -236],
-        [1280, 0.046, -280],
+        [1106, 0.0, -162],
+        [1146, 0.0, -196],
+        [1184, 0.0, -238],
+        [1190, 0.0, -262],
+        [1190, 0.0, -280],
       ],
       gpsConnectStart: "p_1080_n",
       gpsConnectEnd: "p_1280_n",
@@ -304,22 +310,25 @@ window.HorizonRoads = (() => {
       zone: "PALM BEACHFRONT CORNICHE",
       kind: "city",
       matKey: "city",
-      halfW: 7.0,
-      segs: 72,
+      halfW: 7.8,
+      segs: 80,
       barriers: true,
       barrierSides: [1],
-      barrierSkipStartM: 34,
+      barrierSkipStartM: 38,
       lowGuardrail: true,
       pts: [
-        [1080, 0.046, 260],
-        [1146, 0.046, 316],
-        [1315, 0.046, 330],
-        [1530, 0.046, 328],
-        [1618, 0.046, 294],
-        [1630, 0.046, 198],
-        [1620, 0.046, 86],
-        [1586, 0.046, 18],
-        [1540, 0.046, 0],
+        [1080, 0.0, 260],
+        [1080, 0.0, 286],
+        [1106, 0.0, 316],
+        [1170, 0.0, 330],
+        [1340, 0.0, 330],
+        [1530, 0.0, 328],
+        [1616, 0.0, 294],
+        [1628, 0.0, 198],
+        [1618, 0.0, 92],
+        [1584, 0.0, 44],
+        [1540, 0.0, 26],
+        [1540, 0.0, 0],
       ],
       gpsConnectStart: "p_1080_s",
       gpsConnectEnd: "p_1540_0",
@@ -330,20 +339,24 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "city",
       halfW: 7.2,
-      segs: 64,
+      segs: 72,
       barriers: true,
       lowGuardrail: true,
       neonIdx: 2,
       piers: true,
       pts: [
-        [-1080, 0.05, 520],
-        [-1128, 0.05, 375],
-        [-1114, 0.05, 195],
+        [-1080, 0.0, 520],
+        [-1106, 0.0, 520],
+        [-1128, 0.0, 468],
+        [-1128, 0.0, 345],
+        [-1114, 0.0, 195],
         [-1130, 1.6, 28],
         [-1120, 4.2, -84],
         [-1020, 4.6, -118],
-        [-912, 3.0, -108],
-        [-860, 0.05, -60],
+        [-912, 3.0, -114],
+        [-864, 0.8, -94],
+        [-860, 0.0, -82],
+        [-860, 0.0, -60],
       ],
       gpsConnectStart: "k_w_520",
       gpsConnectEnd: "k_m_n",
@@ -354,17 +367,21 @@ window.HorizonRoads = (() => {
       kind: "city",
       matKey: "city",
       halfW: 7.2,
-      segs: 52,
+      segs: 60,
       barriers: true,
       lowGuardrail: true,
       pts: [
-        [1520, 0.046, -1380],
-        [1665, 0.046, -1425],
-        [1814, 0.046, -1392],
-        [1846, 0.046, -1235],
-        [1836, 0.046, -1035],
-        [1818, 0.046, -866],
-        [1760, 0.046, -840],
+        [1520, 0.0, -1380],
+        [1520, 0.0, -1404],
+        [1560, 0.0, -1425],
+        [1685, 0.0, -1425],
+        [1814, 0.0, -1392],
+        [1846, 0.0, -1235],
+        [1836, 0.0, -1035],
+        [1832, 0.0, -882],
+        [1808, 0.0, -844],
+        [1786, 0.0, -840],
+        [1760, 0.0, -840],
       ],
       gpsConnectStart: "s_m_n",
       gpsConnectEnd: "s_e_s",
@@ -378,18 +395,17 @@ window.HorizonRoads = (() => {
       segs: 24,
       barriers: false,
       pts: [
-        [0, 0.046, 282],
-        [38, 0.046, 304],
-        [48, 0.046, 332],
-        [26, 0.046, 352],
-        [0, 0.046, 344],
+        [11, 0.0, 284],
+        [38, 0.0, 304],
+        [48, 0.0, 332],
+        [26, 0.0, 352],
+        [11, 0.0, 344],
       ],
       gpsConnectStart: "m_0_260",
       gpsConnectEnd: "m_0_s",
     },
   ];
 
-  // Sample every corridor spline with exact arc-length elevation + tapered auxiliary merge widths
   const PRE_SAMPLED = CORRIDOR_DEFS.map((cfg) => {
     const vecPts = cfg.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const curve = new THREE.CatmullRomCurve3(vecPts, Boolean(cfg.closed), "centripetal", 0.5);
@@ -419,7 +435,6 @@ window.HorizonRoads = (() => {
       let tx = t.x / horizL;
       let tz = t.z / horizL;
 
-      // Keep parallel merge zones dead-straight (zero Catmull-Rom cubic overshoot onto main skyway!)
       if (cfg.startMerge && d <= cfg.startMerge.taperLen + cfg.startMerge.parallelLen) {
         const sm = cfg.startMerge;
         if (sm.axis === "x") {
@@ -463,7 +478,6 @@ window.HorizonRoads = (() => {
         slope = ((cfg.analyticXZ(px + eps, pz) - cfg.analyticXZ(px - eps, pz)) / (2 * eps)) * tx;
       }
 
-      // Compute tapered left/right edge offsets (matches highway auxiliary merge lane geometry)
       let leftOff = cfg.halfW;
       let rightOff = cfg.halfW;
       let taperSide = 0;
@@ -495,6 +509,17 @@ window.HorizonRoads = (() => {
         }
         if (dEnd <= em.taperLen + em.parallelLen + 11) {
           openSide = em.side;
+        }
+      }
+
+      // Smoothly flare ramp width to match the city street at ground-level touchdowns
+      if (cfg.endFlareHalfW && cfg.endFlareLen) {
+        const dEnd = totalHorizDist - d;
+        if (dEnd < cfg.endFlareLen) {
+          const f = smooth01(1 - dEnd / cfg.endFlareLen);
+          const flared = THREE.MathUtils.lerp(cfg.halfW, cfg.endFlareHalfW, f);
+          leftOff = flared;
+          rightOff = flared;
         }
       }
 
@@ -560,7 +585,6 @@ window.HorizonRoads = (() => {
     return false;
   }
 
-  // Painted white dashed merge-line strip (converts solid highway edge into dashed auxiliary lane line)
   function createMergeLineMaterial() {
     const c = document.createElement("canvas");
     c.width = 64;
@@ -581,7 +605,6 @@ window.HorizonRoads = (() => {
     });
   }
 
-  // Painted white hatched chevron gore triangle texture
   function createGoreChevronMaterial() {
     const c = document.createElement("canvas");
     c.width = 256;
@@ -614,22 +637,14 @@ window.HorizonRoads = (() => {
     });
   }
 
-  // Tapered upward-facing (+Y) ribbon with unstretched shoulder UVs
-  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0, isInsideMainRoad3D = null) {
+  // Upward-facing (+Y) ribbon: ground ends sit at y=0.024 (tucked cleanly under flat streets & intersections)
+  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0, groundRibbonY = 0.024) {
     const positions = [];
     const normals = [];
     const uvs = [];
     const indices = [];
     const count = samples.length;
     const fullW = halfW * 2;
-
-    function computeYOff(vx, sy, vz) {
-      if (sy > 0.5) return 0.04;
-      if (sy < -0.05) return 0.04;
-      const inMain = isInsideMainRoad3D && isInsideMainRoad3D(vx, sy, vz, -0.05);
-      if (inMain) return sy < 0.02 ? 0.022 : 0.0;
-      return sy < 0.02 ? 0.042 : 0.008;
-    }
 
     for (let i = 0; i < count; i++) {
       const s = samples[i];
@@ -638,8 +653,8 @@ window.HorizonRoads = (() => {
       const rx = s.x + s.rx * s.rightOff;
       const rz = s.z + s.rz * s.rightOff;
 
-      const lyOff = computeYOff(lx, s.y, lz);
-      const ryOff = computeYOff(rx, s.y, rz);
+      const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : smooth01(-s.y / 0.5);
+      const yOff = THREE.MathUtils.lerp(groundRibbonY, 0.04, elevBlend);
 
       const curW = Math.max(0.05, s.leftOff + s.rightOff);
       const ratio = THREE.MathUtils.clamp(curW / fullW, 0.01, 1.0);
@@ -659,7 +674,7 @@ window.HorizonRoads = (() => {
         uR = 0.92;
       }
 
-      positions.push(lx, s.y + lyOff, lz, rx, s.y + ryOff, rz);
+      positions.push(lx, s.y + yOff, lz, rx, s.y + yOff, rz);
       normals.push(s.nx, s.ny, s.nz, s.nx, s.ny, s.nz);
       uvs.push(uL, s.dist / tileLen, uR, s.dist / tileLen);
 
@@ -677,7 +692,6 @@ window.HorizonRoads = (() => {
     return new THREE.Mesh(geo, mat);
   }
 
-  // Continuous sloped retaining-wall + top coping ribbon
   function buildContinuousWallMesh(samples, side, innerOff, outerOff, topYs, mat) {
     const positions = [];
     const indices = [];
@@ -761,12 +775,10 @@ window.HorizonRoads = (() => {
     const goreCushionMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.2 });
     const goreQuads = [];
 
-    // Helper: builds dashed merge line + solid 3D chevron gore deck + sealed V-nose divider walls
     function buildMergeMarkings(samples, totalDist, mergeCfg, isStart) {
       const mSide = mergeCfg.side;
       const mergeSpan = mergeCfg.taperLen + mergeCfg.parallelLen;
 
-      // 1) Dashed white merge line along the open highway edge
       const linePos = [];
       const lineUvs = [];
       const lineIdx = [];
@@ -801,7 +813,6 @@ window.HorizonRoads = (() => {
         roadGroup.add(new THREE.Mesh(geo, mergeLineMat));
       }
 
-      // 2) Walk outward from apex to exact ramp barrier start (sealed solid 3D gore deck + floor collision)
       const ordered = isStart ? samples : [...samples].reverse();
       const goreSlices = [];
 
@@ -818,7 +829,6 @@ window.HorizonRoads = (() => {
 
         goreSlices.push({ s, dFromTip, hx, hz, ix, iz, gap });
 
-        // Stop right at the first sample where the ramp's inner barrier begins
         if (dFromTip >= mergeSpan + 11.2 && gap >= 1.1) break;
         if (gap > 4.6) break;
       }
@@ -852,12 +862,10 @@ window.HorizonRoads = (() => {
 
             const db = (i - 1) * 4;
             const dn = i * 4;
-            // Underside slab bottom + back cap faces
             deckIdx.push(db + 2, dn + 2, db + 3, db + 3, dn + 2, dn + 3);
             deckIdx.push(db + 0, db + 2, dn + 0, dn + 0, db + 2, dn + 2);
             deckIdx.push(db + 1, dn + 1, db + 3, db + 3, dn + 1, dn + 3);
 
-            // Register drivable floor quad so cars never fall through the chevron gore
             goreQuads.push({
               ax: p.hx, az: p.hz,
               bx: g.hx, bz: g.hz,
@@ -873,7 +881,6 @@ window.HorizonRoads = (() => {
           }
         }
 
-        // End vertical bulkhead closing the underside of the gore nose
         const lastD = (goreSlices.length - 1) * 4;
         deckIdx.push(lastD + 0, lastD + 1, lastD + 2, lastD + 1, lastD + 3, lastD + 2);
 
@@ -890,7 +897,6 @@ window.HorizonRoads = (() => {
         dGeo.computeVertexNormals();
         bridgeUndersideGroup.add(new THREE.Mesh(dGeo, bridgeDeckUndersideMat));
 
-        // 3) Seal the V-nose gap between the highway wall and the ramp's inner barrier
         const nose = goreSlices[goreSlices.length - 1];
         const outSign = Math.sign(mergeCfg.axis === "x" ? nose.iz - nose.hz : nose.ix - nose.hx) || 1;
         const hwX = mergeCfg.axis === "z" ? mergeCfg.edgeCoord + outSign * 0.48 : nose.hx;
@@ -898,7 +904,6 @@ window.HorizonRoads = (() => {
         const iwX = nose.s.x + nose.s.rx * mSide * (mergeCfg.halfWRef + 0.48);
         const iwZ = nose.s.z + nose.s.rz * mSide * (mergeCfg.halfWRef + 0.48);
 
-        // Transverse concrete bullnose wall sealing the gap between both walls
         const capDx = iwX - hwX;
         const capDz = iwZ - hwZ;
         const capLen = Math.hypot(capDx, capDz);
@@ -910,7 +915,6 @@ window.HorizonRoads = (() => {
           railBatch.push({ x: capMx, y: nose.s.y + 1.24, z: capMz, sx: 0.2, sy: 0.2, sz: capLen + 0.65, rx: 0, ry: capYaw, rz: 0 });
           addOBB(capMx, capMz, 0.45, capLen * 0.5 + 0.3, capYaw, nose.s.y - 1.5, nose.s.y + 3.2);
 
-          // Yellow crash attenuator barrel mounted directly in front of the V-nose
           const awayDir = isStart ? mergeCfg.dir : -mergeCfg.dir;
           const cushX = capMx - (mergeCfg.axis === "x" ? awayDir * 0.75 : 0);
           const cushZ = capMz - (mergeCfg.axis === "z" ? awayDir * 0.75 : 0);
@@ -920,7 +924,6 @@ window.HorizonRoads = (() => {
           addCircleCollider(cushX, cushZ, 0.72, nose.s.y - 1.0, nose.s.y + 2.5, false);
         }
 
-        // Highway-edge filler wall (seals world.js's 9m skyway barrier quantization gap)
         const awayDir = isStart ? mergeCfg.dir : -mergeCfg.dir;
         const fillLen = 10.5;
         const fEndX = hwX + (mergeCfg.axis === "x" ? awayDir * fillLen : 0);
@@ -943,7 +946,6 @@ window.HorizonRoads = (() => {
       }
     }
 
-    // Landscaped center island for Palm Roundabout (1080, -140)
     const rbtCurb = new THREE.Mesh(new THREE.CylinderGeometry(23.5, 24.2, 0.45, 28), jerseyBarrierMat);
     rbtCurb.position.set(1080, 0.22, -140);
     rbtCurb.receiveShadow = true;
@@ -1011,21 +1013,21 @@ window.HorizonRoads = (() => {
 
     PRE_SAMPLED.forEach(({ cfg, samples, totalHorizDist }) => {
       const roadMat = matLookup[cfg.matKey] || roadMatCity;
-      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, isInsideMainRoad3D);
+      const gY = cfg.groundRibbonY !== undefined ? cfg.groundRibbonY : 0.024;
+      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, gY);
       roadGroup.add(ribbon);
 
       if (!cfg.startMerge && !cfg.endMerge && cfg.kind !== "bridge" && cfg.kind !== "viaduct") {
-        const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, isInsideMainRoad3D);
-        shadowRibbon.position.y = 0.016;
+        const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, 0.056);
         shadowRibbon.receiveShadow = true;
         roadShadowGroup.add(shadowRibbon);
       }
 
       if (cfg.startMerge) {
-        buildMergeMarkings(samples, totalHorizDist, { ...cfg.startMerge, halfWRef: cfg.halfW }, true);
+        buildMergeMarkings(samples, totalHorizDist, { ...cfg.startMerge, halfWRef: cfg.halfW, zone: cfg.zone }, true);
       }
       if (cfg.endMerge) {
-        buildMergeMarkings(samples, totalHorizDist, { ...cfg.endMerge, halfWRef: cfg.halfW }, false);
+        buildMergeMarkings(samples, totalHorizDist, { ...cfg.endMerge, halfWRef: cfg.halfW, zone: cfg.zone }, false);
       }
 
       const wallTops = cfg.underpassWalls ? new Array(samples.length).fill(null) : null;
@@ -1069,6 +1071,7 @@ window.HorizonRoads = (() => {
       const mapStep = cfg.segs > 50 ? 2 : 1;
       const activeBarrierSides = cfg.barrierSides || [-1, 1];
       const skipStartM = cfg.barrierSkipStartM || 0;
+      const minBarY = cfg.minBarrierY !== undefined ? cfg.minBarrierY : -999;
 
       for (let i = 0; i < cfg.segs; i++) {
         const a = samples[i];
@@ -1121,7 +1124,6 @@ window.HorizonRoads = (() => {
           roadSegments.push({ x1: a.x, z1: a.z, x2: bMap.x, z2: bMap.z, w: cfg.halfW * 2, kind: cfg.kind });
         }
 
-        // Tapered underside girder + piers (follows actual tapered width, never overhangs main deck)
         const leftMid = (a.leftOff + b.leftOff) * 0.5;
         const rightMid = (a.rightOff + b.rightOff) * 0.5;
         const actualW = leftMid + rightMid;
@@ -1186,8 +1188,7 @@ window.HorizonRoads = (() => {
           }
         }
 
-        // Side barriers — follow exact angled taper edge & stay open across merge seams
-        if (cfg.barriers && distMid >= skipStartM) {
+        if (cfg.barriers && distMid >= skipStartM && my >= minBarY) {
           const bh = cfg.lowGuardrail ? 0.82 : 1.04;
           activeBarrierSides.forEach((side) => {
             if (a.openSide === side || b.openSide === side) return;
@@ -1200,7 +1201,7 @@ window.HorizonRoads = (() => {
             const mxB = (axB + bxB) * 0.5;
             const mzB = (azB + bzB) * 0.5;
 
-            if (overlapsAnyRoad(cfg.id, mxB, my, mzB, 0.35)) return;
+            if (overlapsAnyRoad(cfg.id, mxB, my, mzB, 0.4)) return;
 
             const eDx = bxB - axB;
             const eDz = bzB - azB;
@@ -1215,7 +1216,6 @@ window.HorizonRoads = (() => {
           });
         }
 
-        // Sunken underpass wall colliders + recessed wall LEDs
         if (wallTops && wallTops[i] !== null && wallTops[i + 1] !== null) {
           const topAvg = (wallTops[i] + wallTops[i + 1]) * 0.5;
           const inSubseaTube = Boolean(cfg.isTubeTunnel && mz >= cfg.tubeMinZ && mz <= cfg.tubeMaxZ);
@@ -1449,7 +1449,6 @@ window.HorizonRoads = (() => {
         }
       }
 
-      // Check solid gore chevron decks between main skyways and ramps
       if (!best) {
         for (let i = 0; i < goreQuads.length; i++) {
           const g = goreQuads[i];

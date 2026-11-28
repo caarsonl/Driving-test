@@ -2211,14 +2211,14 @@ window.HorizonWorld = (() => {
 
       if (axis === "z") {
         mesh.position.set(coord, y, mid);
-        shadow.position.set(coord, y + 0.025, mid);
+        shadow.position.set(coord, 0.058, mid);
         flatRoadRects.push({ minX: coord - width * 0.5, maxX: coord + width * 0.5, minZ: minP, maxZ: maxP });
         roadSegments.push({ x1: coord, z1: minP, x2: coord, z2: maxP, w: width, kind: isHighway ? "highway" : "city" });
       } else {
         mesh.rotation.z = Math.PI / 2;
         shadow.rotation.z = Math.PI / 2;
         mesh.position.set(mid, y + 0.008, coord);
-        shadow.position.set(mid, y + 0.032, coord);
+        shadow.position.set(mid, 0.060, coord);
         flatRoadRects.push({ minX: minP, maxX: maxP, minZ: coord - width * 0.5, maxZ: coord + width * 0.5 });
         roadSegments.push({ x1: minP, z1: coord, x2: maxP, z2: coord, w: width, kind: isHighway ? "highway" : "city" });
       }
@@ -2243,7 +2243,7 @@ window.HorizonWorld = (() => {
       const patchD = wZ > 0 ? wZ + 0.4 : size;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(patchW, patchD), roadMatInter);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, 0.068, z);
+      mesh.position.set(x, 0.052, z);
       roadGroup.add(mesh);
     }
 
@@ -2279,7 +2279,7 @@ window.HorizonWorld = (() => {
     [
       [1080, 0, HIGHWAY_WIDTH + 0.6], [1080, -280, ROAD_WIDTH + 0.8], [1080, 260, ROAD_WIDTH + 0.8],
       [1280, 0, HIGHWAY_WIDTH + 0.8], [1280, -280, HIGHWAY_WIDTH + 0.6], [1280, 260, HIGHWAY_WIDTH + 0.6],
-      [1540, 0, HIGHWAY_WIDTH + 0.6], [1540, -280, ROAD_WIDTH + 0.8],
+      [1540, 0, HIGHWAY_WIDTH + 0.6], [1540, -280, ROAD_WIDTH + 0.8], [1190, -280, ROAD_WIDTH + 0.6],
     ].forEach(([ix, iz, sz]) => addIntersection(ix, iz, sz));
 
     // 3) Pinecrest Alpine Streets
@@ -2315,7 +2315,7 @@ window.HorizonWorld = (() => {
       [-160, 720, HIGHWAY_WIDTH + 0.6], [-160, 950, HIGHWAY_WIDTH + 0.6], [-160, 1200, ROAD_WIDTH + 0.8], [-160, 1400, ROAD_WIDTH + 0.8],
       [180, 720, HIGHWAY_WIDTH + 0.6], [180, 950, HIGHWAY_WIDTH + 0.6], [180, 1200, ROAD_WIDTH + 0.8], [180, 1400, ROAD_WIDTH + 0.8],
       [340, 720, HIGHWAY_WIDTH + 0.6], [340, 950, HIGHWAY_WIDTH + 0.6], [340, 1200, ROAD_WIDTH + 0.8], [340, 1400, ROAD_WIDTH + 0.8],
-      [-72, 1200, 19.2],
+      [-72, 1200, 19.2], [260, 950, HIGHWAY_WIDTH + 0.6],
     ].forEach(([ix, iz, sz]) => addIntersection(ix, iz, sz));
 
     // 5) Kuroshio Neon District Streets
