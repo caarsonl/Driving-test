@@ -6,6 +6,13 @@ window.HorizonRoads = (() => {
     return c * c * (3 - 2 * c);
   }
 
+  // Exact match to Golden Bay Bridge elevation (world.js BRIDGE)
+  function evalGoldenBayH(x) {
+    if (x <= 320 || x >= 960) return 0;
+    const t = THREE.MathUtils.clamp((x - 320) / 640, 0, 1);
+    return 24.0 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 1.6);
+  }
+
   // Exact trench cutouts matching the analytic ramp start/end points
   const ISLAND_TRENCH_HOLES = {
     metro: [{ minX: 155.6, maxX: 174.4, minZ: -168, maxZ: 214 }],
@@ -13,7 +20,7 @@ window.HorizonRoads = (() => {
     solara: [{ minX: 1520.2, maxX: 1539.8, minZ: -830, maxZ: -780 }],
   };
 
-  // All 13 complex corridors (matKey resolved inside buildComplexNetwork)
+  // All 13 complex corridors with monotonic analytic height profiles on every elevated merge
   const CORRIDOR_DEFS = [
     {
       id: "metro_spiral",
@@ -21,19 +28,25 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "bridge",
       halfW: 7.4,
-      segs: 48,
+      segs: 52,
       barriers: true,
       mergeCheck: true,
       neonIdx: 0,
       piers: true,
+      analyticU(u) {
+        if (u <= 0.23) return 11.5;
+        if (u >= 0.72) return 22.0;
+        return 11.5 + 10.5 * smooth01((u - 0.23) / 0.49);
+      },
       pts: [
-        [-232, 11.54, 60],
-        [-182, 13.6, 76],
-        [-140, 19.2, 126],
-        [-120, 26.2, 184],
-        [-94, 25.4, 232],
-        [-72, 22.05, 265],
-        [-72, 22.05, 290],
+        [-238, 11.5, 60],
+        [-212, 11.5, 61],
+        [-180, 11.5, 79],
+        [-148, 16.0, 128],
+        [-132, 20.0, 186],
+        [-106, 22.0, 236],
+        [-75, 22.0, 272],
+        [-72, 22.0, 296],
       ],
       gpsConnectStart: "sky_ew_e",
       gpsConnectEnd: "sky_ns_m",
@@ -44,21 +57,29 @@ window.HorizonRoads = (() => {
       kind: "bridge",
       matKey: "bridge",
       halfW: 8.6,
-      segs: 72,
+      segs: 78,
       barriers: true,
       mergeCheck: true,
       neonIdx: 3,
       piers: true,
+      analyticU(u) {
+        if (u <= 0.06) return 22.0;
+        if (u < 0.21) return 22.0 + 11.0 * smooth01((u - 0.06) / 0.15);
+        if (u <= 0.58) return 33.0;
+        if (u < 0.94) return 33.0 * (1 - smooth01((u - 0.58) / 0.36));
+        return 0.0;
+      },
       pts: [
-        [-72, 22.05, 515],
-        [-48, 25.0, 568],
-        [85, 31.5, 582],
-        [350, 33.2, 518],
-        [650, 31.0, 425],
-        [895, 19.5, 336],
-        [1028, 6.8, 282],
-        [1065, 1.4, 266],
-        [1080, 0.05, 260],
+        [-72, 22.0, 500],
+        [-71, 22.0, 522],
+        [-50, 22.0, 566],
+        [85, 31.2, 582],
+        [350, 33.0, 518],
+        [650, 33.0, 425],
+        [890, 17.0, 322],
+        [985, 4.5, 268],
+        [1038, 0.0, 260],
+        [1080, 0.0, 260],
       ],
       gpsConnectStart: "sky_ns_m",
       gpsConnectEnd: "p_1080_s",
@@ -69,19 +90,25 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "bridge",
       halfW: 7.6,
-      segs: 52,
+      segs: 56,
       barriers: true,
       mergeCheck: true,
       neonIdx: 1,
       piers: true,
+      analyticU(u) {
+        if (u <= 0.17) return 22.0;
+        if (u >= 0.89) return 0.0;
+        return 22.0 * (1 - smooth01((u - 0.17) / 0.72));
+      },
       pts: [
-        [-72, 22.05, 748],
-        [-48, 20.0, 812],
-        [35, 15.0, 868],
-        [145, 9.2, 886],
-        [245, 4.2, 898],
-        [310, 0.8, 926],
-        [340, 0.05, 950],
+        [-72, 22.0, 740],
+        [-71, 22.0, 762],
+        [-50, 22.0, 812],
+        [35, 16.5, 868],
+        [145, 9.5, 886],
+        [245, 3.2, 902],
+        [295, 0.0, 942],
+        [340, 0.0, 950],
       ],
       gpsConnectStart: "sky_ns_m",
       gpsConnectEnd: "a_e2_950",
@@ -92,17 +119,21 @@ window.HorizonRoads = (() => {
       kind: "bridge",
       matKey: "bridge",
       halfW: 6.8,
-      segs: 34,
+      segs: 38,
       barriers: true,
       mergeCheck: true,
       neonIdx: 4,
       piers: true,
+      analyticXZ(x) {
+        return x < 960 ? evalGoldenBayH(x) : 0.0;
+      },
       pts: [
-        [885, 4.68, 0],
-        [942, 3.2, -26],
-        [992, 1.3, -84],
-        [1024, 0.18, -124],
-        [1048, 0.05, -140],
+        [896, 3.6, 0],
+        [924, 1.4, -4],
+        [958, 0.0, -24],
+        [996, 0.0, -82],
+        [1028, 0.0, -124],
+        [1048, 0.0, -140],
       ],
       gpsConnectStart: "br_e",
       gpsConnectEnd: "p_1080_0",
@@ -235,6 +266,8 @@ window.HorizonRoads = (() => {
       halfW: 7.0,
       segs: 72,
       barriers: true,
+      barrierSides: [1],
+      barrierSkipStartM: 34,
       lowGuardrail: true,
       pts: [
         [1080, 0.046, 260],
@@ -319,6 +352,7 @@ window.HorizonRoads = (() => {
   const PRE_SAMPLED = CORRIDOR_DEFS.map((cfg) => {
     const vecPts = cfg.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const curve = new THREE.CatmullRomCurve3(vecPts, Boolean(cfg.closed), "centripetal", 0.5);
+    const totalLen = curve.getLength() || 1;
     const samples = [];
     let accum = 0;
 
@@ -338,6 +372,18 @@ window.HorizonRoads = (() => {
         const epsZ = 0.5;
         const dyDz = (cfg.analyticY(p.z + epsZ) - cfg.analyticY(p.z - epsZ)) / (2 * epsZ);
         slope = dyDz * tz;
+      } else if (cfg.analyticU) {
+        yVal = cfg.analyticU(u);
+        const du = 0.002;
+        const u0 = Math.max(0, u - du);
+        const u1 = Math.min(1, u + du);
+        const dyDu = (cfg.analyticU(u1) - cfg.analyticU(u0)) / Math.max(0.0001, u1 - u0);
+        slope = dyDu / totalLen;
+      } else if (cfg.analyticXZ) {
+        yVal = cfg.analyticXZ(p.x, p.z);
+        const eps = 0.5;
+        const dyDx = (cfg.analyticXZ(p.x + eps, p.z) - cfg.analyticXZ(p.x - eps, p.z)) / (2 * eps);
+        slope = dyDx * tx;
       }
 
       if (i > 0) {
@@ -367,7 +413,7 @@ window.HorizonRoads = (() => {
     return { cfg, samples };
   });
 
-  function isPointInCorridorSpline(entry, x, y, z, pad = 0.65, yTol = 4.2) {
+  function isPointInCorridorSpline(entry, x, y, z, pad = 0.65, yTol = 1.8) {
     const samples = entry.samples;
     const limSq = (entry.cfg.halfW + pad) * (entry.cfg.halfW + pad);
     for (let i = 0; i < samples.length - 1; i++) {
@@ -386,18 +432,16 @@ window.HorizonRoads = (() => {
     return false;
   }
 
-  // Exact 3D merge check used by world.js bridges & skyways (opens walls to the exact meter!)
+  // Exact 3D merge check used by world.js bridges & skyways
   function isMergeOpening(x, z, y, side = 0) {
-    // 1) Solara Skyway <-> NE Viaduct Y-split
     if (x >= 1138 && x <= 1222 && z >= -1158 && z <= -1115 && y >= 8 && y <= 16 && (side === 0 || side === 1)) {
       return true;
     }
-    // 2) Exact 3D spline overlap with any elevated merging corridor
-    const pad = side === 0 ? 1.2 : 0.65;
+    const pad = side === 0 ? 1.0 : 0.55;
     for (let i = 0; i < PRE_SAMPLED.length; i++) {
       const entry = PRE_SAMPLED[i];
       if (!entry.cfg.mergeCheck) continue;
-      if (isPointInCorridorSpline(entry, x, y, z, pad, 4.4)) return true;
+      if (isPointInCorridorSpline(entry, x, y, z, pad, 1.8)) return true;
     }
     return false;
   }
@@ -406,18 +450,26 @@ window.HorizonRoads = (() => {
     for (let i = 0; i < PRE_SAMPLED.length; i++) {
       const entry = PRE_SAMPLED[i];
       if (entry.cfg.id === excludeId) continue;
-      if (isPointInCorridorSpline(entry, x, y, z, pad, 3.8)) return true;
+      if (isPointInCorridorSpline(entry, x, y, z, pad, 2.2)) return true;
     }
     return false;
   }
 
-  // Smooth upward-facing (+Y) road ribbon along 3D spline samples
-  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0) {
+  // Upward-facing (+Y) ribbon that tucks 1.8cm under main decks at merges (zero Z-fighting or seams!)
+  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0, isInsideMainRoad3D = null) {
     const positions = [];
     const normals = [];
     const uvs = [];
     const indices = [];
     const count = samples.length;
+
+    function computeYOff(vx, sy, vz) {
+      const inMain = isInsideMainRoad3D && isInsideMainRoad3D(vx, sy, vz, -0.05);
+      if (sy > 0.5) return inMain ? 0.022 : 0.04;
+      if (sy < -0.05) return 0.04;
+      if (inMain) return sy < 0.02 ? 0.022 : 0.0;
+      return sy < 0.02 ? 0.042 : 0.008;
+    }
 
     for (let i = 0; i < count; i++) {
       const s = samples[i];
@@ -426,11 +478,10 @@ window.HorizonRoads = (() => {
       const rx = s.x + s.rx * halfW;
       const rz = s.z + s.rz * halfW;
 
-      // Ground-level ends sit cleanly at y≈0.058 (above flat roads 0.046, tucked under intersections 0.068)
-      const elevBlend = s.y >= 0 ? smooth01((s.y - 0.06) / 0.6) : smooth01((-s.y - 0.05) / 0.4);
-      const yOff = 0.008 + 0.032 * elevBlend;
+      const lyOff = computeYOff(lx, s.y, lz);
+      const ryOff = computeYOff(rx, s.y, rz);
 
-      positions.push(lx, s.y + yOff, lz, rx, s.y + yOff, rz);
+      positions.push(lx, s.y + lyOff, lz, rx, s.y + ryOff, rz);
       normals.push(s.nx, s.ny, s.nz, s.nx, s.ny, s.nz);
       uvs.push(0, s.dist / tileLen, 1, s.dist / tileLen);
 
@@ -593,12 +644,16 @@ window.HorizonRoads = (() => {
 
     PRE_SAMPLED.forEach(({ cfg, samples }) => {
       const roadMat = matLookup[cfg.matKey] || roadMatCity;
-      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0);
+      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, isInsideMainRoad3D);
       roadGroup.add(ribbon);
-      const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0);
-      shadowRibbon.position.y = 0.022;
-      shadowRibbon.receiveShadow = true;
-      roadShadowGroup.add(shadowRibbon);
+
+      // Only add ground shadow receiver for non-elevated roads (prevents shadow bars across skyways)
+      if (!cfg.mergeCheck && cfg.kind !== "bridge" && cfg.kind !== "viaduct") {
+        const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, isInsideMainRoad3D);
+        shadowRibbon.position.y = 0.016;
+        shadowRibbon.receiveShadow = true;
+        roadShadowGroup.add(shadowRibbon);
+      }
 
       const wallTops = cfg.underpassWalls ? new Array(samples.length).fill(null) : null;
       if (wallTops) {
@@ -639,6 +694,9 @@ window.HorizonRoads = (() => {
       }
 
       const mapStep = cfg.segs > 50 ? 2 : 1;
+      const activeBarrierSides = cfg.barrierSides || [-1, 1];
+      const skipStartM = cfg.barrierSkipStartM || 0;
+
       for (let i = 0; i < cfg.segs; i++) {
         const a = samples[i];
         const b = samples[i + 1];
@@ -652,6 +710,7 @@ window.HorizonRoads = (() => {
         const mz = (a.z + b.z) * 0.5;
         const yaw = Math.atan2(dx, dz);
         const pitch = -Math.atan2(dy, horizLen);
+        const distMid = (a.dist + b.dist) * 0.5;
 
         let hasOverpassAbove = false;
         if (cfg.overpassCrossings) {
@@ -685,11 +744,15 @@ window.HorizonRoads = (() => {
           roadSegments.push({ x1: a.x, z1: a.z, x2: bMap.x, z2: bMap.z, w: cfg.halfW * 2, kind: cfg.kind });
         }
 
-        // Elevated underside girder (lowered 0.28m so box edges never poke through crests) + piers
+        // Elevated underside girder + piers (only outside main deck footprints)
         if (my > 1.35) {
-          const girderOverMain = isInsideMainRoad3D && isInsideMainRoad3D(mx, my, mz, -1.5);
+          const girderOverMain =
+            isInsideMainRoad3D &&
+            (isInsideMainRoad3D(mx, my, mz, -1.0) ||
+              isInsideMainRoad3D(a.x, a.y, a.z, -1.0) ||
+              isInsideMainRoad3D(b.x, b.y, b.z, -1.0));
           if (!girderOverMain) {
-            girderBatch.push({ x: mx, y: my - 1.12, z: mz, sx: cfg.halfW * 2 + 1.2, sy: 1.65, sz: segLen3D + 0.4, rx: pitch, ry: yaw, rz: 0 });
+            girderBatch.push({ x: mx, y: my - 1.15, z: mz, sx: cfg.halfW * 2 + 1.0, sy: 1.65, sz: segLen3D + 0.35, rx: pitch, ry: yaw, rz: 0 });
           }
           if (cfg.neonIdx !== undefined && my > 4.0) {
             [-1, 1].forEach((side) => {
@@ -724,11 +787,11 @@ window.HorizonRoads = (() => {
           }
         }
 
-        // Elevated & coastal side barriers — automatically clipped wherever they overlap ANY road or merge!
-        if (cfg.barriers) {
+        // Side barriers — clipped cleanly wherever they overlap ANY road or merge
+        if (cfg.barriers && distMid >= skipStartM) {
           const bh = cfg.lowGuardrail ? 0.82 : 1.04;
           const off = cfg.halfW + 0.48;
-          [-1, 1].forEach((side) => {
+          activeBarrierSides.forEach((side) => {
             const axB = a.x + a.rx * side * off;
             const azB = a.z + a.rz * side * off;
             const bxB = b.x + b.rx * side * off;

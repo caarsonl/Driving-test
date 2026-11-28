@@ -1320,7 +1320,7 @@ window.HorizonWorld = (() => {
           vec2 parallaxShift = (V.xz / max(V.y, 0.28)) * (effectiveDepth * 0.24);
           vec2 refractUV = (waterWaveSlope * 0.020 + meniscusSlope * 0.008) * effectivePuddle;
           vec3 rawAlbedo = uIsIntersection > 0.5
-            ? vec3(0.188, 0.210, 0.252)
+            ? vec3(0.158, 0.178, 0.212)
             : texture2D(uRoadMap, vUv + refractUV).rgb;
 
           vec2 parallaxXZ = vWorldPos.xz - parallaxShift;
