@@ -462,6 +462,8 @@ body {
 }
 
 #minimap {
+  width: 196px;
+  height: 196px;
   border-radius: 10px;
   background: #082f49;
   display: block;

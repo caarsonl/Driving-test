@@ -1301,21 +1301,18 @@ window.HorizonWorld = (() => {
                 wetTrack = max(wetTrack, trackBand);
               }
 
-              if (tm.z > 0.01 && age < 5.5) {
-                float wakeFade = exp(-age * 0.62) * tm.z;
-                puddlePart = max(puddlePart, (1.0 - smoothstep(0.10, 0.56, dtire)) * exp(-age * 0.52) * tm.z * 0.86);
+              if (tm.z > 0.01 && age < 3.6) {
+                float wakeFade = exp(-age * 0.95) * tm.z;
+                puddlePart = max(puddlePart, (1.0 - smoothstep(0.08, 0.44, dtire)) * exp(-age * 0.85) * tm.z * 0.52);
 
-                float waveR1 = 0.26 + age * 2.15;
-                float waveR2 = 0.14 + age * 1.32;
-                float radialMask = 1.0 - smoothstep(0.15, 5.2, dtire);
-                float env1 = exp(-abs(dtire - waveR1) * 1.85) * radialMask;
-                float env2 = exp(-abs(dtire - waveR2) * 2.35) * radialMask * 0.65;
-                float ringSlope = (cos((dtire - waveR1) * 11.5) * env1 + cos((dtire - waveR2) * 15.0) * env2) * wakeFade;
+                float waveR = 0.28 + age * 1.65;
+                float env = exp(-abs(dtire - waveR) * 2.2) * (1.0 - smoothstep(0.2, 3.6, dtire));
+                float ringSlope = sin((dtire - waveR) * 6.5) * env * wakeFade;
 
                 vec2 worldRight = vec2(cH, -sH);
                 vec2 outDir = worldRight * (lr >= 0.0 ? 1.0 : -1.0) * (sideDiff >= 0.0 ? 1.0 : -1.0);
-                wakeGrad += outDir * ringSlope * 1.65;
-                wakeRidge += max(0.0, ringSlope) * 0.55 * wakeFade;
+                wakeGrad += outDir * ringSlope * 0.28;
+                wakeRidge += max(0.0, ringSlope) * 0.08 * wakeFade;
               }
             }
           }
@@ -1453,7 +1450,7 @@ window.HorizonWorld = (() => {
               vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
               vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
 
-              vec2 normalBend = vec2(N.x * mix(0.05, 0.038, effectivePuddle), N.z * mix(0.14, 0.09, effectivePuddle));
+              vec2 normalBend = vec2(N.x * mix(0.032, 0.022, effectivePuddle), N.z * mix(0.072, 0.044, effectivePuddle));
               vec2 rawReflUv = reflUv + normalBend;
               vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
               float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
@@ -2379,7 +2376,7 @@ window.HorizonWorld = (() => {
     const waterMat = createWaterMaterial(reflTarget.texture, drawingBufferSize);
     const waterGroup = new THREE.Group();
     const WATER_NEAR_SIZE = 420;
-    const WATER_NEAR_SEGS = 76;
+    const WATER_NEAR_SEGS = 64;
     const WATER_GRID_STEP = WATER_NEAR_SIZE / WATER_NEAR_SEGS;
 
     const waterNearGeo = new THREE.PlaneGeometry(WATER_NEAR_SIZE, WATER_NEAR_SIZE, WATER_NEAR_SEGS, WATER_NEAR_SEGS);
@@ -4879,8 +4876,8 @@ window.HorizonWorld = (() => {
         emissiveMap,
         emissive: new THREE.Color(isGlass ? 0xdbeafe : 0xfff3cf),
         emissiveIntensity: 0.92,
-        roughness: isGlass ? 0.18 : 0.64,
-        metalness: isGlass ? 0.62 : 0.14,
+        roughness: isGlass ? 0.30 : 0.72,
+        metalness: isGlass ? 0.28 : 0.06,
       });
       facadeMats[st] = mat;
       buildingMaterials.push(mat);
@@ -6107,18 +6104,21 @@ window.HorizonWorld = (() => {
     }
 
     const compiledLoops = [
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 8 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 8 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 4 },
-      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 4 },
-      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 4 },
-      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 8 },
-      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 7 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 12 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 12 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 8 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], true, 3.8), count: 7 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 7 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], true, 3.8), count: 6 },
+      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 7 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], true, 3.8), count: 9 },
+      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 12 },
+      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 9 },
+      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 10 },
     ];
 
     compiledLoops.forEach(({ loop, count }, loopIdx) => {
@@ -6542,7 +6542,7 @@ window.HorizonWorld = (() => {
     }
 
     // =========================================================================
-    // 15B. ANIMATED WALKING PEDESTRIANS (6 CITIES, 5 INSTANCED DRAW CALLS)
+    // 15B. ARTICULATED WALKING PEDESTRIANS (220 CITIZENS, FULL COLLISION)
     // =========================================================================
     const pedGroup = new THREE.Group();
     scene.add(pedGroup);
@@ -6550,23 +6550,25 @@ window.HorizonWorld = (() => {
 
     const pedCandidateSw = sidewalkRects.filter((sw) => {
       const len = Math.max(sw.maxX - sw.minX, sw.maxZ - sw.minZ);
-      return len >= 22;
+      return len >= 18;
     });
 
-    const PED_COUNT = Math.min(110, Math.max(36, Math.floor(pedCandidateSw.length * 0.7)));
+    const PED_COUNT = Math.min(220, Math.max(80, pedCandidateSw.length * 2));
     const pedSkinColors = [0xf6d5b8, 0xe8b896, 0xc68b59, 0x8d5524, 0xf1c27d];
-    const pedTopColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899, 0xf8fafc, 0x0ea5e9, 0x334155, 0xf97316];
-    const pedPantColors = [0x1e293b, 0x334155, 0x1e3a8a, 0x475569, 0x3f3f46];
+    const pedTopColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899, 0xf8fafc, 0x0ea5e9, 0x334155, 0xf97316, 0x14b8a6, 0xe11d48];
+    const pedPantColors = [0x1e293b, 0x334155, 0x1e3a8a, 0x475569, 0x3f3f46, 0x292524];
 
     const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
-    const pedHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 7), pedMat, PED_COUNT);
+    const pedHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.155, 8, 7), pedMat, PED_COUNT);
     const pedTorsoInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.56, 0.22), pedMat, PED_COUNT);
-    const pedLegLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.72, 0.15), pedMat, PED_COUNT);
-    const pedLegRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.72, 0.15), pedMat, PED_COUNT);
+    const pedPelvisInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.16, 0.21), pedMat, PED_COUNT);
+    const pedLegLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.145, 0.74, 0.155), pedMat, PED_COUNT);
+    const pedLegRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.145, 0.74, 0.155), pedMat, PED_COUNT);
     const pedArmLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.52, 0.12), pedMat, PED_COUNT);
     const pedArmRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.52, 0.12), pedMat, PED_COUNT);
 
-    [pedHeadInst, pedTorsoInst, pedLegLInst, pedLegRInst, pedArmLInst, pedArmRInst].forEach((inst) => {
+    const allPedInsts = [pedHeadInst, pedTorsoInst, pedPelvisInst, pedLegLInst, pedLegRInst, pedArmLInst, pedArmRInst];
+    allPedInsts.forEach((inst) => {
       inst.frustumCulled = false;
       inst.castShadow = true;
       inst.receiveShadow = true;
@@ -6575,14 +6577,16 @@ window.HorizonWorld = (() => {
 
     const _pCol = new THREE.Color();
     for (let i = 0; i < PED_COUNT && pedCandidateSw.length > 0; i++) {
-      const sw = pedCandidateSw[(i * 7 + Math.floor(rand() * 5)) % pedCandidateSw.length];
+      const sw = pedCandidateSw[(i * 5 + Math.floor(rand() * 7)) % pedCandidateSw.length];
       const w = sw.maxX - sw.minX;
       const d = sw.maxZ - sw.minZ;
       const isNS = d >= w;
-      const minP = (isNS ? sw.minZ : sw.minX) + 3.0;
-      const maxP = (isNS ? sw.maxZ : sw.maxX) - 3.0;
-      const laneOff = (rand() - 0.5) * 1.1;
-      const fixedCoord = (isNS ? (sw.minX + sw.maxX) * 0.5 : (sw.minZ + sw.maxZ) * 0.5) + laneOff;
+      const minP = (isNS ? sw.minZ : sw.minX) + 2.5;
+      const maxP = (isNS ? sw.maxZ : sw.maxX) - 2.5;
+      const sideMin = (isNS ? sw.minX : sw.minZ) + 0.45;
+      const sideMax = (isNS ? sw.maxX : sw.maxZ) - 0.45;
+      const laneFrac = 0.25 + rand() * 0.5;
+      const fixedCoord = sideMin + (sideMax - sideMin) * laneFrac;
       const startPos = minP + rand() * Math.max(1, maxP - minP);
       const dir = rand() > 0.5 ? 1 : -1;
 
@@ -6590,15 +6594,18 @@ window.HorizonWorld = (() => {
         isNS,
         minP,
         maxP,
-        fixedCoord,
-        pos: startPos,
-        dir,
-        speed: 1.25 + rand() * 0.75,
-        phase: rand() * Math.PI * 2,
-        scale: 0.92 + rand() * 0.16,
+        sideMin,
+        sideMax,
+        baseLane: fixedCoord,
         x: isNS ? fixedCoord : startPos,
         z: isNS ? startPos : fixedCoord,
-        dodgeOff: 0,
+        dir,
+        yaw: isNS ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5),
+        speed: 1.2 + rand() * 0.85,
+        phase: rand() * Math.PI * 2,
+        scale: 0.90 + rand() * 0.18,
+        pauseTimer: 0,
+        nextPause: 4 + rand() * 14,
       });
 
       _pCol.setHex(pedSkinColors[i % pedSkinColors.length]);
@@ -6608,97 +6615,272 @@ window.HorizonWorld = (() => {
       pedArmLInst.setColorAt(i, _pCol);
       pedArmRInst.setColorAt(i, _pCol);
       _pCol.setHex(pedPantColors[Math.floor(rand() * pedPantColors.length)]);
+      pedPelvisInst.setColorAt(i, _pCol);
       pedLegLInst.setColorAt(i, _pCol);
       pedLegRInst.setColorAt(i, _pCol);
     }
 
-    [pedHeadInst, pedTorsoInst, pedLegLInst, pedLegRInst, pedArmLInst, pedArmRInst].forEach((inst) => {
+    allPedInsts.forEach((inst) => {
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     });
 
-    function updatePedestrians(dt, elapsed, playerCar, enabled) {
+    function pushPedOutOfOBB(p, cx, cz, hx, hz, heading, pad) {
+      const cosH = Math.cos(heading);
+      const sinH = Math.sin(heading);
+      const dx = p.x - cx;
+      const dz = p.z - cz;
+      const lx = dx * cosH - dz * sinH;
+      const lz = -dx * sinH - dz * cosH;
+      const limX = hx + pad;
+      const limZ = hz + pad;
+      if (Math.abs(lx) >= limX || Math.abs(lz) >= limZ) return false;
+
+      const penX = limX - Math.abs(lx);
+      const penZ = limZ - Math.abs(lz);
+      let nlx = lx;
+      let nlz = lz;
+      if (penX < penZ) nlx = (lx >= 0 ? 1 : -1) * limX;
+      else nlz = (lz >= 0 ? 1 : -1) * limZ;
+
+      p.x = cx + nlx * cosH - nlz * sinH;
+      p.z = cz - nlx * sinH - nlz * cosH;
+      return true;
+    }
+
+    function resolvePedStaticColliders(p) {
+      const rPed = 0.44;
+      const nearby = getNearbyColliders(p.x, p.z);
+      let hitAny = false;
+
+      for (let k = 0; k < nearby.length; k++) {
+        const c = nearby[k];
+        if (c.minY > 2.0 || c.maxY < 0.0) continue;
+
+        if (c.type === "circle") {
+          const dx = p.x - c.x;
+          const dz = p.z - c.z;
+          const minD = c.r + rPed;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq) || 0.001;
+            p.x = c.x + (dx / d) * minD;
+            p.z = c.z + (dz / d) * minD;
+            hitAny = true;
+          }
+        } else if (c.type === "aabb") {
+          const cx = Math.max(c.minX, Math.min(p.x, c.maxX));
+          const cz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
+          const dx = p.x - cx;
+          const dz = p.z - cz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < rPed * rPed) {
+            if (dSq > 0.00001) {
+              const d = Math.sqrt(dSq);
+              p.x = cx + (dx / d) * rPed;
+              p.z = cz + (dz / d) * rPed;
+            } else {
+              const dl = p.x - c.minX, dr = c.maxX - p.x, dt = p.z - c.minZ, db = c.maxZ - p.z;
+              const m = Math.min(dl, dr, dt, db);
+              if (m === dl) p.x = c.minX - rPed;
+              else if (m === dr) p.x = c.maxX + rPed;
+              else if (m === dt) p.z = c.minZ - rPed;
+              else p.z = c.maxZ + rPed;
+            }
+            hitAny = true;
+          }
+        } else if (c.type === "obb") {
+          const dx = p.x - c.cx;
+          const dz = p.z - c.cz;
+          const lx = dx * c.cosA - dz * c.sinA;
+          const lz = dx * c.sinA + dz * c.cosA;
+          const clx = Math.max(-c.hx, Math.min(lx, c.hx));
+          const clz = Math.max(-c.hz, Math.min(lz, c.hz));
+          const dlx = lx - clx;
+          const dlz = lz - clz;
+          const dSq = dlx * dlx + dlz * dlz;
+          if (dSq < rPed * rPed) {
+            let nlx = lx, nlz = lz;
+            if (dSq > 0.00001) {
+              const d = Math.sqrt(dSq);
+              nlx = clx + (dlx / d) * rPed;
+              nlz = clz + (dlz / d) * rPed;
+            } else {
+              const penX = c.hx - Math.abs(lx);
+              const penZ = c.hz - Math.abs(lz);
+              if (penX < penZ) nlx = (lx >= 0 ? 1 : -1) * (c.hx + rPed);
+              else nlz = (lz >= 0 ? 1 : -1) * (c.hz + rPed);
+            }
+            p.x = c.cx + nlx * c.cosA + nlz * c.sinA;
+            p.z = c.cz - nlx * c.sinA + nlz * c.cosA;
+            hitAny = true;
+          }
+        }
+      }
+      return hitAny;
+    }
+
+    function updatePedestrians(dt, elapsed, playerCar, enabled, playerSpec = null) {
       pedGroup.visible = enabled && pedestrians.length > 0;
       if (!pedGroup.visible) return;
 
       const baseY = 0.16;
+      const carHalfW = (playerSpec ? playerSpec.bodyW * 0.5 : 1.15) + 0.12;
+      const carHalfL = (playerSpec ? playerSpec.bodyLen * 0.5 : 2.35) + 0.12;
+      const carSpd = Math.hypot(playerCar.vx || 0, playerCar.vz || 0);
+
       for (let i = 0; i < pedestrians.length; i++) {
         const p = pedestrians[i];
 
-        // Advance along sidewalk and turn smoothly at ends
-        p.pos += p.dir * p.speed * dt;
-        if (p.pos > p.maxP) {
-          p.pos = p.maxP;
-          p.dir = -1;
-        } else if (p.pos < p.minP) {
-          p.pos = p.minP;
-          p.dir = 1;
-        }
-
-        // Dodge slightly if the player drives onto their sidewalk
-        const rawX = p.isNS ? p.fixedCoord : p.pos;
-        const rawZ = p.isNS ? p.pos : p.fixedCoord;
-        const dxC = rawX - playerCar.x;
-        const dzC = rawZ - playerCar.z;
+        const dxC = p.x - playerCar.x;
+        const dzC = p.z - playerCar.z;
         const distSq = dxC * dxC + dzC * dzC;
 
-        let targetDodge = 0;
-        let spdMult = 1.0;
-        if (distSq < 100 && Math.abs(playerCar.y) < 2.2) {
-          const away = p.isNS ? Math.sign(dxC || 1) : Math.sign(dzC || 1);
-          targetDodge = away * 0.95;
-          spdMult = 1.9;
-        }
-        p.dodgeOff = THREE.MathUtils.lerp(p.dodgeOff, targetDodge, Math.min(1, 7 * dt));
-
-        p.x = p.isNS ? p.fixedCoord + p.dodgeOff : p.pos;
-        p.z = p.isNS ? p.pos : p.fixedCoord + p.dodgeOff;
-
-        // Only compute full limb matrices for pedestrians within 220m of the player
-        if (distSq > 48400) {
+        // Cull far pedestrians (> 210m) cleanly for high FPS
+        if (distSq > 44100) {
+          if (p.isNS) {
+            p.z += p.dir * p.speed * dt;
+            if (p.z > p.maxP) { p.z = p.maxP; p.dir = -1; }
+            else if (p.z < p.minP) { p.z = p.minP; p.dir = 1; }
+          } else {
+            p.x += p.dir * p.speed * dt;
+            if (p.x > p.maxP) { p.x = p.maxP; p.dir = -1; }
+            else if (p.x < p.minP) { p.x = p.minP; p.dir = 1; }
+          }
           dummy.position.set(p.x, -50, p.z);
           dummy.scale.set(0.001, 0.001, 0.001);
           dummy.updateMatrix();
-          pedHeadInst.setMatrixAt(i, dummy.matrix);
-          pedTorsoInst.setMatrixAt(i, dummy.matrix);
-          pedLegLInst.setMatrixAt(i, dummy.matrix);
-          pedLegRInst.setMatrixAt(i, dummy.matrix);
-          pedArmLInst.setMatrixAt(i, dummy.matrix);
-          pedArmRInst.setMatrixAt(i, dummy.matrix);
+          for (let m = 0; m < allPedInsts.length; m++) allPedInsts[m].setMatrixAt(i, dummy.matrix);
           continue;
         }
 
-        const yaw = p.isNS ? (p.dir > 0 ? 0 : Math.PI) : (p.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-        const s = p.scale;
-        const stride = Math.sin(elapsed * p.speed * 4.4 * spdMult + p.phase);
-        const bob = Math.abs(stride) * 0.045 * s;
-        const swing = stride * 0.52;
-        const cosY = Math.cos(yaw);
-        const sinY = Math.sin(yaw);
+        // Natural occasional stroll pauses unless dodging a car
+        const nearCar = distSq < 85 && Math.abs(playerCar.y) < 2.2;
+        let moving = true;
+        let runMult = 1.0;
 
-        const setPart = (inst, lx, ly, lz, pitchX) => {
+        if (nearCar) {
+          p.pauseTimer = 0;
+          runMult = carSpd > 6 ? 2.15 : 1.45;
+        } else if (p.pauseTimer > 0) {
+          p.pauseTimer -= dt;
+          moving = false;
+        } else {
+          p.nextPause -= dt;
+          if (p.nextPause <= 0) {
+            p.pauseTimer = 1.2 + (i % 4) * 0.65;
+            p.nextPause = 10 + (i % 7) * 3.2;
+            moving = false;
+          }
+        }
+
+        const prevX = p.x;
+        const prevZ = p.z;
+
+        if (moving) {
+          const step = p.speed * runMult * dt;
+          if (p.isNS) {
+            p.z += p.dir * step;
+            p.x = THREE.MathUtils.lerp(p.x, p.baseLane, Math.min(1, 1.8 * dt));
+            if (p.z > p.maxP) { p.z = p.maxP; p.dir = -1; }
+            else if (p.z < p.minP) { p.z = p.minP; p.dir = 1; }
+          } else {
+            p.x += p.dir * step;
+            p.z = THREE.MathUtils.lerp(p.z, p.baseLane, Math.min(1, 1.8 * dt));
+            if (p.x > p.maxP) { p.x = p.maxP; p.dir = -1; }
+            else if (p.x < p.minP) { p.x = p.minP; p.dir = 1; }
+          }
+        }
+
+        // Actively sidestep away from approaching player car
+        if (nearCar) {
+          const distC = Math.sqrt(distSq) || 0.01;
+          const fleePush = THREE.MathUtils.clamp((8.5 - distC) / 6.0, 0, 1) * 3.4 * dt;
+          p.x += (dxC / distC) * fleePush;
+          p.z += (dzC / distC) * fleePush;
+        }
+
+        // Hard collision resolution against walls, highway columns, bus stops, benches, planters & vending machines
+        const hitStatic = resolvePedStaticColliders(p);
+        if (hitStatic && moving) {
+          const movedAlong = p.isNS ? Math.abs(p.z - prevZ) : Math.abs(p.x - prevX);
+          if (movedAlong < p.speed * dt * 0.25) {
+            // Sidestep around narrow props instead of getting stuck
+            if (p.isNS) p.x += (p.x > (p.sideMin + p.sideMax) * 0.5 ? -1 : 1) * 1.4 * dt;
+            else p.z += (p.z > (p.sideMin + p.sideMax) * 0.5 ? -1 : 1) * 1.4 * dt;
+          }
+        }
+
+        // Hard OBB collision against player vehicle (pedestrians NEVER clip through your car)
+        if (distSq < 42 && Math.abs(playerCar.y) < 2.2) {
+          pushPedOutOfOBB(p, playerCar.x, playerCar.z, carHalfW, carHalfL, playerCar.heading, 0.42);
+        }
+
+        // Hard OBB collision against nearby AI traffic cars
+        for (let t = 0; t < trafficCars.length; t++) {
+          const ai = trafficCars[t];
+          if (Math.abs(ai.y) > 2.2) continue;
+          const adx = p.x - ai.x;
+          const adz = p.z - ai.z;
+          if (adx * adx + adz * adz < 36) {
+            pushPedOutOfOBB(p, ai.x, ai.z, ai.halfW, ai.halfL, ai.heading, 0.42);
+          }
+        }
+
+        // Keep pedestrians safely within sidewalk bounds (unless pushed briefly by car)
+        if (distSq > 16) {
+          if (p.isNS) p.x = THREE.MathUtils.clamp(p.x, p.sideMin - 0.35, p.sideMax + 0.35);
+          else p.z = THREE.MathUtils.clamp(p.z, p.sideMin - 0.35, p.sideMax + 0.35);
+        }
+
+        const mvX = p.x - prevX;
+        const mvZ = p.z - prevZ;
+        const mvLen = Math.hypot(mvX, mvZ);
+        if (mvLen > 0.002) {
+          const targetYaw = Math.atan2(mvX, mvZ);
+          p.yaw = lerpAngle(p.yaw, targetYaw, Math.min(1, 10 * dt));
+        }
+
+        const s = p.scale;
+        const actualSpd = Math.min(4.2, mvLen / Math.max(dt, 0.001));
+        const animAmp = THREE.MathUtils.clamp(actualSpd / 1.4, 0, 1.25);
+        const stride = Math.sin(elapsed * (3.6 + actualSpd * 1.6) + p.phase);
+        const swing = stride * 0.48 * animAmp;
+        const armSwing = -swing * 0.72;
+        const bob = Math.abs(stride) * 0.032 * animAmp * s;
+
+        const cosY = Math.cos(p.yaw);
+        const sinY = Math.sin(p.yaw);
+
+        const placePart = (inst, lx, ly, lz, pitchX) => {
           const wx = p.x + lx * cosY + lz * sinY;
           const wz = p.z - lx * sinY + lz * cosY;
           dummy.position.set(wx, baseY + ly * s + bob, wz);
-          dummy.rotation.set(pitchX, yaw, 0, "YXZ");
+          dummy.rotation.set(pitchX, p.yaw, 0, "YXZ");
           dummy.scale.set(s, s, s);
           dummy.updateMatrix();
           inst.setMatrixAt(i, dummy.matrix);
         };
 
-        setPart(pedHeadInst, 0, 1.48, 0, 0);
-        setPart(pedTorsoInst, 0, 1.02, 0, 0.04);
-        setPart(pedLegLInst, -0.10, 0.36, Math.sin(swing) * 0.16, swing);
-        setPart(pedLegRInst, 0.10, 0.36, -Math.sin(swing) * 0.16, -swing);
-        setPart(pedArmLInst, -0.25, 0.98, -Math.sin(swing) * 0.12, -swing * 0.75);
-        setPart(pedArmRInst, 0.25, 0.98, Math.sin(swing) * 0.12, swing * 0.75);
+        // True hip-pivoted legs (hip at y = 0.74, leg half-length = 0.37) — 100% connected to pelvis!
+        const hipY = 0.74;
+        const legHalf = 0.37;
+        const shY = 1.28;
+        const armHalf = 0.25;
+
+        placePart(pedHeadInst, 0, 1.52, 0, 0);
+        placePart(pedTorsoInst, 0, 1.08, 0, 0.04 * animAmp);
+        placePart(pedPelvisInst, 0, 0.76, 0, 0);
+
+        placePart(pedLegLInst, -0.095, hipY - Math.cos(swing) * legHalf, Math.sin(swing) * legHalf, -swing);
+        placePart(pedLegRInst, 0.095, hipY - Math.cos(-swing) * legHalf, Math.sin(-swing) * legHalf, swing);
+
+        placePart(pedArmLInst, -0.245, shY - Math.cos(armSwing) * armHalf, Math.sin(armSwing) * armHalf, -armSwing);
+        placePart(pedArmRInst, 0.245, shY - Math.cos(-armSwing) * armHalf, Math.sin(-armSwing) * armHalf, armSwing);
       }
 
-      pedHeadInst.instanceMatrix.needsUpdate = true;
-      pedTorsoInst.instanceMatrix.needsUpdate = true;
-      pedLegLInst.instanceMatrix.needsUpdate = true;
-      pedLegRInst.instanceMatrix.needsUpdate = true;
-      pedArmLInst.instanceMatrix.needsUpdate = true;
-      pedArmRInst.instanceMatrix.needsUpdate = true;
+      for (let m = 0; m < allPedInsts.length; m++) {
+        allPedInsts[m].instanceMatrix.needsUpdate = true;
+      }
     }
 
     function setTrafficLighting(headlightsOn, rtOn) {
@@ -7279,32 +7461,27 @@ window.HorizonWorld = (() => {
         float tireWaterImpulse(vec2 worldXZ, vec2 wheelXZ, vec2 velDir, vec2 sideDir, float speed, float driftLat, float isFront) {
           vec2 d = worldXZ - wheelXZ;
           float dSq = dot(d, d);
-          if (dSq > 3.2) return 0.0;
+          if (dSq > 3.6) return 0.0;
 
-          float spdFactor = clamp(speed / 24.0, 0.0, 1.25);
-          float tread = exp(-dSq * 7.8);
-          float imp = -tread * (0.12 + 0.24 * spdFactor);
+          float spdFactor = clamp(speed / 26.0, 0.0, 1.15);
+          // Smooth Gaussian trough + wide flowing liquid V-wake shoulders (zero jagged spikes)
+          float tread = exp(-dSq * 4.2);
+          float imp = -tread * (0.065 + 0.125 * spdFactor);
 
           float latOff = dot(d, sideDir);
           float fwdOff = dot(d, velDir);
+          float shoulder = exp(-pow(abs(latOff) - 0.58, 2.0) * 4.5 - pow(fwdOff + 0.18, 2.0) * 2.8);
+          imp += shoulder * (0.048 + 0.105 * spdFactor);
 
-          // Pronounced twin V-wake shoulder crests pushed outward by the tire contact patch
-          float shoulder = exp(-pow(abs(latOff) - 0.52, 2.0) * 7.5 - pow(fwdOff + 0.15, 2.0) * 4.2);
-          imp += shoulder * (0.085 + 0.19 * spdFactor);
-
-          // Forward bow-wave crest ahead of fast-moving tires
-          float bowCrest = exp(-pow(fwdOff - 0.48, 2.0) * 8.5 - latOff * latOff * 6.5);
-          imp += bowCrest * (0.045 + 0.11 * spdFactor);
-
-          if (abs(driftLat) > 2.0) {
-            float driftMag = clamp((abs(driftLat) - 2.0) / 12.0, 0.0, 1.2);
-            vec2 slidePos = wheelXZ + velDir * 0.52;
-            imp += exp(-dot(worldXZ - slidePos, worldXZ - slidePos) * 3.2) * 0.22 * driftMag;
+          if (abs(driftLat) > 2.2) {
+            float driftMag = clamp((abs(driftLat) - 2.2) / 14.0, 0.0, 1.0);
+            vec2 slidePos = wheelXZ + velDir * 0.55;
+            imp += exp(-dot(worldXZ - slidePos, worldXZ - slidePos) * 2.2) * 0.11 * driftMag;
           }
 
           if (isFront > 0.5 && uBrakePedal > 0.3 && speed > 4.5) {
             vec2 brkPos = wheelXZ + velDir * 0.65;
-            imp += exp(-dot(worldXZ - brkPos, worldXZ - brkPos) * 4.5) * 0.16 * uBrakePedal * spdFactor;
+            imp += exp(-dot(worldXZ - brkPos, worldXZ - brkPos) * 3.2) * 0.08 * uBrakePedal * spdFactor;
           }
 
           return imp;
@@ -7405,8 +7582,8 @@ window.HorizonWorld = (() => {
     waterMat.uniforms.uWaveSimMap.value = simTargetRead.texture;
     waterMat.uniforms.uSimSize.value = SIM_SIZE;
 
-    const PUDDLE_GRID = 92;
-    const PUDDLE_STEP = 0.44;
+    const PUDDLE_GRID = 64;
+    const PUDDLE_STEP = 0.56;
     const PUDDLE_SIZE = PUDDLE_GRID * PUDDLE_STEP;
     const PUDDLE_VERTS = (PUDDLE_GRID + 1) * (PUDDLE_GRID + 1);
 
@@ -7449,7 +7626,6 @@ window.HorizonWorld = (() => {
         uniform sampler2D uWaveSimMap;
         uniform vec2 uSimOrigin;
         uniform float uSimSize;
-        uniform float uTime;
         uniform float uPuddleLevel;
 
         varying vec3 vWorldPos;
@@ -7501,7 +7677,7 @@ window.HorizonWorld = (() => {
           vec4 wp = modelMatrix * vec4(position, 1.0);
 
           vec2 localDist = abs(position.xz);
-          float edgeFade = 1.0 - smoothstep(13.0, 20.0, max(localDist.x, localDist.y));
+          float edgeFade = 1.0 - smoothstep(11.5, 17.5, max(localDist.x, localDist.y));
           vRoadMask = aRoadMask;
           vEdgeFade = edgeFade;
 
@@ -7518,14 +7694,13 @@ window.HorizonWorld = (() => {
             float shD = sampleSimH(simUv - vec2(0.0, e));
             float shU = sampleSimH(simUv + vec2(0.0, e));
 
-            float baseDome = 0.004 + 0.010 * pow(p, 0.55);
-            float waveDisp = clamp(shC * 0.145, -0.042, 0.135);
-
-            wp.y = 0.046 + max(0.0, (baseDome + waveDisp) * p);
-            vec2 grad = vec2(shL - shR, shD - shU) * (3.2 * p);
+            // Realistic shallow liquid displacement (2.4cm max — zero triangle faceting)
+            float waveDisp = clamp(shC * 0.024, -0.008, 0.024);
+            wp.y = 0.048 + max(0.0, (0.004 + waveDisp) * p);
+            vec2 grad = vec2(shL - shR, shD - shU) * (0.45 * p);
             vNormal3D = normalize(vec3(grad.x, 1.0, grad.y));
           } else {
-            wp.y = 0.046;
+            wp.y = 0.048;
             vNormal3D = vec3(0.0, 1.0, 0.0);
           }
 
@@ -7602,16 +7777,11 @@ window.HorizonWorld = (() => {
         void main() {
           float pNoise = puddleField(vWorldPos.xz);
           float thresh = 0.84 - uPuddleLevel * 0.44;
-          float puddle = smoothstep(thresh - 0.02, thresh + 0.035, pNoise)
+          float puddle = smoothstep(thresh - 0.02, thresh + 0.04, pNoise)
                        * smoothstep(0.02, 0.22, uPuddleLevel)
                        * smoothstep(0.35, 0.85, vRoadMask)
                        * vEdgeFade;
           if (puddle < 0.015) discard;
-
-          vec3 toCam = cameraPosition - vWorldPos;
-          float camDist = length(toCam);
-          vec3 V = toCam / max(camDist, 0.0001);
-          vec3 L = normalize(uSunDir);
 
           vec2 simUv = (vWorldPos.xz - uSimOrigin) / uSimSize + 0.5;
           float e = 1.0 / 128.0;
@@ -7621,66 +7791,66 @@ window.HorizonWorld = (() => {
           float hD = sampleSimH(simUv - vec2(0.0, e));
           float hU = sampleSimH(simUv + vec2(0.0, e));
 
-          vec2 simGrad = vec2(hL - hR, hD - hU) * 4.4;
+          // Only render the 3D flowing liquid wave layer where waves are actually moving (untouched puddles stay clear)
+          vec2 simGrad = vec2(hL - hR, hD - hU) * 1.15;
           float gradMag = length(simGrad);
+          float waveEnergy = clamp(gradMag * 2.2 + abs(hC) * 2.8, 0.0, 1.0);
+          if (waveEnergy < 0.015) discard;
+
+          vec3 toCam = cameraPosition - vWorldPos;
+          float camDist = length(toCam);
+          vec3 V = toCam / max(camDist, 0.0001);
+          vec3 L = normalize(uSunDir);
+
           vec3 N = normalize(normalize(vNormal3D) + vec3(simGrad.x, 0.0, simGrad.y));
-
           float NdotV = max(dot(N, V), 0.0);
-          float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.0);
+          float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 4.6);
 
-          float partedMask = 1.0 - smoothstep(-0.24, -0.04, hC);
-          float rippleActivity = clamp(gradMag * 2.6 + abs(hC) * 3.8, 0.0, 1.0);
-
-          vec3 color = vec3(0.03, 0.05, 0.08) * (uAmbientColor * 1.1 + uSunColor * 0.3);
+          // Transparent liquid tint (no opaque white foam wall!)
+          vec3 color = vec3(0.04, 0.08, 0.12) * (uAmbientColor + uSunColor * 0.35);
 
           if (uRTEnabled > 0.5) {
             vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
             vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
-            reflUv = clamp(reflUv + vec2(N.x * 0.085, N.z * 0.125), vec2(0.002), vec2(0.998));
-            vec3 refl = texture2D(uReflMap, reflUv).rgb * 1.06;
-            color = mix(color, refl, clamp(0.18 + fresnel * 0.78, 0.0, 0.92));
+            // Smooth, unbroken liquid refraction shift (never shatters!)
+            reflUv = clamp(reflUv + vec2(N.x * 0.024, N.z * 0.042), vec2(0.002), vec2(0.998));
+            vec3 refl = texture2D(uReflMap, reflUv).rgb * 1.08;
+            color = mix(color, refl, clamp(0.28 + fresnel * 0.72, 0.0, 0.94));
           }
 
+          // Glossy wet-liquid specular glint along wave slopes
           vec3 H = normalize(L + V);
-          color += uSunColor * pow(max(dot(N, H), 0.0), 220.0) * (1.2 + gradMag * 2.8);
+          float specGlint = pow(max(dot(N, H), 0.0), 180.0) * (0.9 + gradMag * 2.4);
+          float rimSheen = pow(1.0 - NdotV, 3.0) * gradMag * 0.45;
+          color += uSunColor * specGlint + (uAmbientColor + vec3(0.35, 0.48, 0.62)) * rimSheen;
 
           vec3 toFrag = vWorldPos - uCarPos;
           float carDist = length(toFrag.xz);
-          vec3 localLight = uAmbientColor * 1.3 + uSunColor * 0.45;
-
-          if (uHeadlightsOn > 0.5 && carDist < 58.0) {
+          if (uHeadlightsOn > 0.5 && carDist < 54.0) {
             vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
             float cone = dot(dir2, normalize(uCarForward.xz));
-            float beam = smoothstep(0.58, 0.95, cone) * (1.0 - smoothstep(2.0, 58.0, carDist));
+            float beam = smoothstep(0.58, 0.95, cone) * (1.0 - smoothstep(2.0, 54.0, carDist));
             vec3 hL = normalize(vec3(uCarPos.x - vWorldPos.x, 0.95, uCarPos.z - vWorldPos.z));
-            float hSpec = pow(max(dot(N, normalize(hL + V)), 0.0), 90.0);
-            color += vec3(1.0, 0.94, 0.82) * beam * (0.14 + hSpec * 1.85);
-            localLight += vec3(0.95, 0.9, 0.8) * beam * 0.65;
+            float hSpec = pow(max(dot(N, normalize(hL + V)), 0.0), 96.0);
+            color += vec3(1.0, 0.94, 0.84) * beam * hSpec * 1.45;
           }
 
           vec3 rearPos = uCarPos - uCarForward * (uCarHalfL + 0.1);
           float rearDist = length(vWorldPos.xz - rearPos.xz);
           if (rearDist < 14.0) {
             float tFall = 1.0 - smoothstep(0.5, 14.0, rearDist);
-            vec3 tailCol = vec3(1.0, 0.12, 0.08) * tFall * uBrakeIntensity;
-            color += tailCol * (0.28 + rippleActivity * 0.75);
-            localLight += tailCol * 0.8;
+            color += vec3(1.0, 0.14, 0.10) * tFall * uBrakeIntensity * (0.18 + gradMag * 0.9);
             if (uNitroActive > 0.5) {
-              vec3 nitroCol = vec3(0.18, 0.84, 1.0) * tFall;
-              color += nitroCol * (0.35 + rippleActivity * 0.85);
-              localLight += nitroCol * 0.8;
+              color += vec3(0.18, 0.84, 1.0) * tFall * (0.25 + gradMag * 1.0);
             }
           }
-
-          float microFoam = smoothstep(0.10, 0.36, hC + gradMag * 0.32) * 0.58;
-          color = mix(color, clamp(localLight * 1.45 + vec3(0.16, 0.20, 0.24), vec3(0.18), vec3(0.95)), microFoam);
 
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
           color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-          float baseAlpha = puddle * clamp(0.10 + fresnel * 0.68 + rippleActivity * 0.28, 0.0, 0.78);
-          float finalAlpha = baseAlpha * (1.0 - partedMask * 0.82);
-          gl_FragColor = vec4(color, finalAlpha);
+          // Clear translucent liquid alpha so asphalt & crosswalk stripes stay visible underneath
+          float liquidAlpha = puddle * smoothstep(0.015, 0.28, waveEnergy) * clamp(0.14 + fresnel * 0.42 + gradMag * 0.32, 0.0, 0.58);
+          gl_FragColor = vec4(color, liquidAlpha);
           #include <tonemapping_fragment>
         }
       `,

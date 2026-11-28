@@ -49,126 +49,137 @@
       cubeSize: 0,
       cubeInterval: 999,
       shadows: false,
-      shadowMapSize: 1024,
+      shadowMapSize: 512,
       shadowStep: 0,
+      grass: false,
       post: false,
       ultraFX: false,
       godRays: 0.0,
+      bloomMult: 0.0,
       cloudSteps: 3,
       reflBoost: 0.0,
       carEnv: 0.0,
       glassEnv: 0.0,
       allBldgEnv: 0.0,
-      dprCap: 1.15,
+      dprCap: 1.0,
     },
     {
       name: "LOW",
       enabled: true,
-      planarScale: 0.32,
-      planarStep: 2,
-      cubeSize: 128,
-      cubeInterval: 12,
+      planarScale: 0.0, // Reflections via car cubemap + specular only (fast!)
+      planarStep: 0,
+      cubeSize: 64,
+      cubeInterval: 18,
       shadows: true,
       shadowMapSize: 1024,
       shadowStep: 3,
+      grass: false,
       post: true,
       ultraFX: false,
-      godRays: 0.3,
+      godRays: 0.0,
+      bloomMult: 0.45,
       cloudSteps: 4,
-      reflBoost: 0.95,
-      carEnv: 1.7,
-      glassEnv: 0.55,
+      reflBoost: 0.45,
+      carEnv: 1.15,
+      glassEnv: 0.0,
       allBldgEnv: 0.0,
-      dprCap: 1.25,
+      dprCap: 1.15,
     },
     {
       name: "MEDIUM",
       enabled: true,
-      planarScale: 0.48,
+      planarScale: 0.42, // Real-time wet road & ocean planar reflections unlocked!
       planarStep: 2,
+      cubeSize: 128,
+      cubeInterval: 12,
+      shadows: true,
+      shadowMapSize: 2048,
+      shadowStep: 2,
+      grass: true,
+      post: true,
+      ultraFX: false,
+      godRays: 0.35,
+      bloomMult: 0.78,
+      cloudSteps: 7,
+      reflBoost: 0.95,
+      carEnv: 1.8,
+      glassEnv: 0.45,
+      allBldgEnv: 0.0,
+      dprCap: 1.35,
+    },
+    {
+      name: "HIGH",
+      enabled: true,
+      planarScale: 0.58, // Crisp 60fps planar RT + 3D volumetric clouds + god-rays
+      planarStep: 1,
       cubeSize: 192,
       cubeInterval: 8,
       shadows: true,
       shadowMapSize: 2048,
       shadowStep: 2,
+      grass: true,
       post: true,
       ultraFX: false,
-      godRays: 0.58,
-      cloudSteps: 8,
-      reflBoost: 1.28,
-      carEnv: 2.3,
-      glassEnv: 1.0,
+      godRays: 0.78,
+      bloomMult: 1.0,
+      cloudSteps: 10,
+      reflBoost: 1.32,
+      carEnv: 2.35,
+      glassEnv: 0.85,
       allBldgEnv: 0.0,
-      dprCap: 1.45,
+      dprCap: 1.55,
     },
     {
-      name: "HIGH",
+      name: "XHIGH",
       enabled: true,
-      planarScale: 0.65,
+      planarScale: 0.74, // High-res reflections + bright glass skyline + strong golden rays
       planarStep: 1,
       cubeSize: 256,
       cubeInterval: 5,
       shadows: true,
       shadowMapSize: 2048,
-      shadowStep: 2,
-      post: true,
-      ultraFX: false,
-      godRays: 0.85,
-      cloudSteps: 11,
-      reflBoost: 1.55,
-      carEnv: 2.8,
-      glassEnv: 1.45,
-      allBldgEnv: 0.0,
-      dprCap: 1.65,
-    },
-    {
-      name: "XHIGH",
-      enabled: true,
-      planarScale: 0.8,
-      planarStep: 1,
-      cubeSize: 384,
-      cubeInterval: 3,
-      shadows: true,
-      shadowMapSize: 2048,
       shadowStep: 1,
+      grass: true,
       post: true,
       ultraFX: false,
-      godRays: 1.05,
-      cloudSteps: 14,
-      reflBoost: 1.82,
-      carEnv: 3.15,
-      glassEnv: 1.9,
-      allBldgEnv: 0.0,
-      dprCap: 1.8,
+      godRays: 1.12,
+      bloomMult: 1.18,
+      cloudSteps: 13,
+      reflBoost: 1.68,
+      carEnv: 2.85,
+      glassEnv: 1.18,
+      allBldgEnv: 0.15,
+      dprCap: 1.75,
     },
     {
       name: "ULTRA",
       enabled: true,
-      planarScale: 0.95,
+      planarScale: 0.90, // 4K shadows + Depth SSAO + 16-tap anamorphic god-rays + all-surface RT
       planarStep: 1,
-      cubeSize: 512,
-      cubeInterval: 2,
+      cubeSize: 384,
+      cubeInterval: 4,
       shadows: true,
       shadowMapSize: 4096,
       shadowStep: 2,
+      grass: true,
       post: true,
       ultraFX: true,
-      godRays: 1.45,
-      cloudSteps: 18,
-      reflBoost: 2.3,
-      carEnv: 3.9,
-      glassEnv: 2.55,
-      allBldgEnv: 0.55,
-      dprCap: 2.0,
+      godRays: 1.55,
+      bloomMult: 1.32,
+      cloudSteps: 16,
+      reflBoost: 2.05,
+      carEnv: 3.3,
+      glassEnv: 1.45,
+      allBldgEnv: 0.32,
+      dprCap: 1.9,
     },
   ];
 
-  let rtLevelIdx = 2;
-  let currentCubeSize = 256;
+  let rtLevelIdx = 2; // Starts on MEDIUM for smooth 60 FPS out of the box
+  let currentCubeSize = 128;
 
-  // Higher FPS Mode: OFF (fixed native) | AUTO (dynamic 60 FPS scaler) | MAX (aggressive max-FPS boost)
   const FPS_MODES = ["OFF", "AUTO", "MAX"];
-  let fpsModeIdx = 1; // Starts on AUTO so even HIGH/ULTRA stay smooth
+  let fpsModeIdx = 1;
   let dynScale = 1.0;
   let fpsFrames = 0;
   let fpsTimeAccum = 0;
@@ -513,8 +524,13 @@
     };
   })();
 
-  const hemiLight = new THREE.HemisphereLight(0xfdba74, 0x1e293b, 0.7);
+  const hemiLight = new THREE.HemisphereLight(0xfdba74, 0x334155, 0.92);
   scene.add(hemiLight);
+
+  // Soft opposite atmospheric sky-fill light eliminates pitch-black shaded building faces
+  const fillLight = new THREE.DirectionalLight(0x8ab8ff, 0.48);
+  fillLight.position.set(320, 180, 260);
+  scene.add(fillLight);
 
   const sunLight = new THREE.DirectionalLight(0xffa85c, 1.55);
   sunLight.position.set(-360, 102, -280);
@@ -2012,8 +2028,12 @@
     }
 
     hemiLight.color.setHex(t.hemiSky);
-    hemiLight.groundColor.setHex(t.hemiGround);
-    hemiLight.intensity = t.hemiIntensity * (0.65 + 0.35 * w.skyDarken);
+    hemiLight.groundColor.setHex(t.hemiGround).lerp(new THREE.Color(0x334155), 0.35);
+    hemiLight.intensity = (t.hemiIntensity + 0.22) * (0.72 + 0.28 * w.skyDarken);
+
+    fillLight.color.setHex(t.name === "SUNSET" ? 0x93b4f5 : t.name === "NIGHT" ? 0x3b659e : 0xbfe0ff);
+    fillLight.intensity = (t.name === "NIGHT" ? 0.34 : 0.56) * (0.7 + 0.3 * w.skyDarken);
+    fillLight.position.set(-t.sunPos[0] * 0.45, Math.max(120, t.sunPos[1] * 0.55), -t.sunPos[2] * 0.45);
 
     world.bulbMat.emissiveIntensity = headlightsOn ? 2.8 : 0.15;
     headlightMat.emissiveIntensity = headlightsOn ? 3.4 : 0.45;
@@ -2027,7 +2047,8 @@
     world.setRoadUniform("uFogDensity", fogDensity);
     world.setRoadUniform("uHeadlightsOn", headlightsOn ? 1.0 : 0.0);
     world.setRoadUniform("uRainIntensity", w.rainIntensity);
-    world.setRoadUniform("uRTEnabled", rtEnabled ? 1.0 : 0.0);
+    const hasPlanarRT = rtEnabled && RT_PRESETS[rtLevelIdx].planarScale > 0;
+    world.setRoadUniform("uRTEnabled", hasPlanarRT ? 1.0 : 0.0);
 
     _envWaterDeep.setHex(t.waterDeep).multiplyScalar(0.75 + 0.25 * w.skyDarken);
     _envWaterShallow.setHex(t.waterShallow).multiplyScalar(0.75 + 0.25 * w.skyDarken);
@@ -2040,7 +2061,7 @@
     world.setWaterUniform("uHeadlightsOn", headlightsOn ? 1.0 : 0.0);
     world.setWaterUniform("uWaveStrength", w.waveStrength);
     world.setWaterUniform("uRainIntensity", w.rainIntensity);
-    world.setWaterUniform("uRTEnabled", rtEnabled ? 1.0 : 0.0);
+    world.setWaterUniform("uRTEnabled", hasPlanarRT ? 1.0 : 0.0);
   }
 
   let currentShadowSize = 2048;
@@ -2102,14 +2123,19 @@
       world.setWaterUniform("uResolution", drawingBufferSize);
     }
 
-    if (rt.enabled) {
+    if (rt.enabled && rt.planarScale > 0) {
       const pScale = rt.planarScale * (fpsMode === "MAX" ? 0.58 : Math.min(1.0, scaleMult + 0.08));
       const rw = Math.max(192, Math.floor(window.innerWidth * pScale));
       const rh = Math.max(192, Math.floor(window.innerHeight * pScale));
       if (Math.abs(reflTarget.width - rw) > 8 || Math.abs(reflTarget.height - rh) > 8) {
         reflTarget.setSize(rw, rh);
       }
-      rebuildCubeCamera(fpsMode === "MAX" ? Math.min(192, rt.cubeSize) : rt.cubeSize);
+    }
+    if (rt.enabled && rt.cubeSize > 0) {
+      rebuildCubeCamera(fpsMode === "MAX" ? Math.min(128, rt.cubeSize) : rt.cubeSize);
+    }
+    if (world.grassBladesMesh) {
+      world.grassBladesMesh.visible = Boolean(rt.grass) && fpsMode !== "MAX";
     }
     if (rt.shadows) {
       setShadowMapResolution(rt.shadowMapSize || 2048);
@@ -5055,7 +5081,7 @@
     world.skyUniforms.uCloudSteps.value = prevCloudSteps;
     renderer.shadowMap.enabled = prevShadowEnabled;
     if (world.pedGroup) world.pedGroup.visible = prevPedVis;
-    if (world.grassBladesMesh) world.grassBladesMesh.visible = fpsMode !== "MAX" && car.y < 14.0;
+    if (world.grassBladesMesh) world.grassBladesMesh.visible = Boolean(rt.grass) && fpsMode !== "MAX" && car.y < 14.0;
   }
 
   // =========================================================================
@@ -5083,40 +5109,54 @@
 
   const minimapCanvas = document.getElementById("minimap");
   const mapCtx = minimapCanvas.getContext("2d");
+  const MAP_CSS_SIZE = 196;
+  const MAP_DPR = 2;
+  minimapCanvas.width = MAP_CSS_SIZE * MAP_DPR;
+  minimapCanvas.height = MAP_CSS_SIZE * MAP_DPR;
 
   function signalColorHex(state) {
     return state === "GREEN" ? "#22c55e" : state === "YELLOW" ? "#facc15" : "#ef4444";
   }
 
   function drawMinimap() {
-    const w = minimapCanvas.width;
-    const h = minimapCanvas.height;
-    const scale = 0.145;
+    const w = MAP_CSS_SIZE;
+    const h = MAP_CSS_SIZE;
+    const scale = 0.165;
 
+    mapCtx.setTransform(MAP_DPR, 0, 0, MAP_DPR, 0, 0);
     mapCtx.clearRect(0, 0, w, h);
-    mapCtx.fillStyle = "#082f49";
+
+    // Rich ocean gradient backdrop
+    const seaGrad = mapCtx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.72);
+    seaGrad.addColorStop(0, "#0b3b5c");
+    seaGrad.addColorStop(1, "#061e33");
+    mapCtx.fillStyle = seaGrad;
     mapCtx.fillRect(0, 0, w, h);
 
     mapCtx.save();
     mapCtx.translate(w / 2, h / 2);
 
+    // 1) 6 City Islands with crisp coastal outline
     for (let i = 0; i < ISLANDS.length; i++) {
       const isl = ISLANDS[i];
+      const ix = (isl.minX - car.x) * scale;
+      const iz = (isl.minZ - car.z) * scale;
+      const iw = (isl.maxX - isl.minX) * scale;
+      const id = (isl.maxZ - isl.minZ) * scale;
       mapCtx.fillStyle =
-        isl.id === "palm" ? "#1e3a2f"
-          : isl.id === "pinecrest" ? "#152a24"
-          : isl.id === "kuroshio" ? "#1a1430"
-          : isl.id === "solara" ? "#262a20"
-          : isl.id === "apexia" ? "#111c33"
-          : "#0f172a";
-      mapCtx.fillRect(
-        (isl.minX - car.x) * scale,
-        (isl.minZ - car.z) * scale,
-        (isl.maxX - isl.minX) * scale,
-        (isl.maxZ - isl.minZ) * scale
-      );
+        isl.id === "palm" ? "#1c3b30"
+          : isl.id === "pinecrest" ? "#152b24"
+          : isl.id === "kuroshio" ? "#1b1533"
+          : isl.id === "solara" ? "#292d22"
+          : isl.id === "apexia" ? "#121f38"
+          : "#111b2e";
+      mapCtx.fillRect(ix, iz, iw, id);
+      mapCtx.strokeStyle = "rgba(125, 211, 252, 0.25)";
+      mapCtx.lineWidth = 1;
+      mapCtx.strokeRect(ix, iz, iw, id);
+
       if (isl.hole) {
-        mapCtx.fillStyle = "#0369a1";
+        mapCtx.fillStyle = "#063b5c";
         mapCtx.fillRect(
           (isl.hole.minX - car.x) * scale,
           (isl.hole.minZ - car.z) * scale,
@@ -5126,11 +5166,13 @@
       }
     }
 
-    mapCtx.fillStyle = "rgba(71, 85, 105, 0.55)";
+    mapCtx.fillStyle = "rgba(71, 85, 105, 0.52)";
     mapCtx.fillRect((-290 - car.x) * scale, (-870 - car.z) * scale, 580 * scale, 520 * scale);
 
+    // 2) Crisp 2-pass vector roads (dark outer casing + colored asphalt fill)
     mapCtx.lineCap = "round";
     const roadViewRange = (w * 0.65) / scale;
+    const visRoads = [];
     for (let i = 0; i < world.roadSegments.length; i++) {
       const s = world.roadSegments[i];
       if (
@@ -5141,6 +5183,23 @@
       ) {
         continue;
       }
+      visRoads.push(s);
+    }
+
+    // Outer sidewalk/curb border pass
+    mapCtx.strokeStyle = "rgba(203, 213, 225, 0.22)";
+    for (let i = 0; i < visRoads.length; i++) {
+      const s = visRoads[i];
+      mapCtx.lineWidth = Math.max(3.6, s.w * scale + 1.5);
+      mapCtx.beginPath();
+      mapCtx.moveTo((s.x1 - car.x) * scale, (s.z1 - car.z) * scale);
+      mapCtx.lineTo((s.x2 - car.x) * scale, (s.z2 - car.z) * scale);
+      mapCtx.stroke();
+    }
+
+    // Inner road surface pass
+    for (let i = 0; i < visRoads.length; i++) {
+      const s = visRoads[i];
       mapCtx.strokeStyle =
         s.kind === "circuit"
           ? "#ef4444"
@@ -5152,51 +5211,55 @@
           ? "#a855f7"
           : s.kind === "highway"
           ? "#64748b"
-          : "#334155";
-      mapCtx.lineWidth = Math.max(2.2, s.w * scale);
+          : "#3b475c";
+      mapCtx.lineWidth = Math.max(2.1, s.w * scale);
       mapCtx.beginPath();
       mapCtx.moveTo((s.x1 - car.x) * scale, (s.z1 - car.z) * scale);
       mapCtx.lineTo((s.x2 - car.x) * scale, (s.z2 - car.z) * scale);
       mapCtx.stroke();
     }
 
-    mapCtx.fillStyle = "#475569";
-    const viewRange = w / scale;
+    // 3) Crisp buildings
+    mapCtx.fillStyle = "rgba(148, 163, 184, 0.38)";
+    const viewRange = (w * 0.62) / scale;
     for (let i = 0; i < world.minimapBuildings.length; i++) {
       const b = world.minimapBuildings[i];
       if (Math.abs(b.x - car.x) > viewRange || Math.abs(b.z - car.z) > viewRange) continue;
       mapCtx.fillRect((b.minX - car.x) * scale, (b.minZ - car.z) * scale, b.w * scale, b.d * scale);
     }
 
+    // 4) Live traffic signals
     if (world.trafficLights) {
       for (let i = 0; i < world.trafficLights.length; i++) {
         const tl = world.trafficLights[i];
         const lx = (tl.x - car.x) * scale;
         const lz = (tl.z - car.z) * scale;
-        if (Math.abs(lx) > w || Math.abs(lz) > h) continue;
-
+        if (Math.abs(lx) > w * 0.55 || Math.abs(lz) > h * 0.55) continue;
         mapCtx.fillStyle = signalColorHex(tl.nsState);
-        mapCtx.fillRect(lx - 1.2, lz - 4.2, 2.4, 8.4);
-
+        mapCtx.fillRect(lx - 1.1, lz - 3.8, 2.2, 7.6);
         mapCtx.fillStyle = signalColorHex(tl.ewState);
-        mapCtx.fillRect(lx - 4.2, lz - 1.2, 8.4, 2.4);
+        mapCtx.fillRect(lx - 3.8, lz - 1.1, 7.6, 2.2);
       }
     }
 
+    // 5) Stunt ramps
     mapCtx.fillStyle = "#fb923c";
     for (let i = 0; i < world.ramps.length; i++) {
       const r = world.ramps[i];
-      mapCtx.fillRect((r.x - car.x) * scale - 3, (r.z - car.z) * scale - 3, 6, 6);
+      mapCtx.fillRect((r.x - car.x) * scale - 2.5, (r.z - car.z) * scale - 2.5, 5, 5);
     }
 
+    // 6) AI traffic & boats
     if (trafficEnabled) {
-      mapCtx.fillStyle = "#facc15";
+      mapCtx.fillStyle = "#fde047";
       for (let i = 0; i < world.trafficCars.length; i++) {
         const ai = world.trafficCars[i];
         const tx = (ai.x - car.x) * scale;
         const tz = (ai.z - car.z) * scale;
-        if (Math.abs(tx) > w || Math.abs(tz) > h) continue;
-        mapCtx.fillRect(tx - 1.7, tz - 1.7, 3.4, 3.4);
+        if (Math.abs(tx) > w * 0.55 || Math.abs(tz) > h * 0.55) continue;
+        mapCtx.beginPath();
+        mapCtx.arc(tx, tz, 1.8, 0, Math.PI * 2);
+        mapCtx.fill();
       }
 
       mapCtx.fillStyle = "#e0f2fe";
@@ -5204,16 +5267,18 @@
         const b = world.boats[i];
         const bx = (b.x - car.x) * scale;
         const bz = (b.z - car.z) * scale;
-        if (Math.abs(bx) > w || Math.abs(bz) > h) continue;
+        if (Math.abs(bx) > w * 0.55 || Math.abs(bz) > h * 0.55) continue;
         mapCtx.beginPath();
-        mapCtx.arc(bx, bz, b.kind === "ship" ? 3.5 : 2.3, 0, Math.PI * 2);
+        mapCtx.arc(bx, bz, b.kind === "ship" ? 3.2 : 2.1, 0, Math.PI * 2);
         mapCtx.fill();
       }
     }
 
+    // 7) Active GPS route line
     if (gpsDest && gpsPath.length > 0) {
       mapCtx.strokeStyle = "#10b981";
-      mapCtx.lineWidth = 3.2;
+      mapCtx.lineWidth = 3.0;
+      mapCtx.lineJoin = "round";
       mapCtx.beginPath();
       mapCtx.moveTo(0, 0);
       for (let i = 0; i < gpsPath.length; i++) {
@@ -5224,22 +5289,50 @@
       const dx = (gpsDest.x - car.x) * scale;
       const dz = (gpsDest.z - car.z) * scale;
       mapCtx.fillStyle = "#10b981";
+      mapCtx.strokeStyle = "#ffffff";
+      mapCtx.lineWidth = 1.5;
       mapCtx.beginPath();
-      mapCtx.arc(dx, dz, 4.5, 0, Math.PI * 2);
+      mapCtx.arc(dx, dz, 4.2, 0, Math.PI * 2);
       mapCtx.fill();
+      mapCtx.stroke();
     }
 
+    // 8) Player heading cone + crisp outlined arrow
     mapCtx.rotate(-car.heading);
-    mapCtx.fillStyle = "#38bdf8";
+    const coneGrad = mapCtx.createRadialGradient(0, 0, 2, 0, -14, 24);
+    coneGrad.addColorStop(0, "rgba(56, 189, 248, 0.36)");
+    coneGrad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+    mapCtx.fillStyle = coneGrad;
     mapCtx.beginPath();
-    mapCtx.moveTo(0, -8);
-    mapCtx.lineTo(5.5, 6);
-    mapCtx.lineTo(0, 3);
-    mapCtx.lineTo(-5.5, 6);
+    mapCtx.moveTo(0, 0);
+    mapCtx.arc(0, 0, 24, -Math.PI * 0.72, -Math.PI * 0.28);
     mapCtx.closePath();
     mapCtx.fill();
 
+    mapCtx.fillStyle = "#38bdf8";
+    mapCtx.strokeStyle = "#ffffff";
+    mapCtx.lineWidth = 1.4;
+    mapCtx.beginPath();
+    mapCtx.moveTo(0, -8.5);
+    mapCtx.lineTo(5.8, 6);
+    mapCtx.lineTo(0, 3);
+    mapCtx.lineTo(-5.8, 6);
+    mapCtx.closePath();
+    mapCtx.fill();
+    mapCtx.stroke();
+
     mapCtx.restore();
+
+    // Subtle North compass badge
+    mapCtx.fillStyle = "rgba(10, 15, 28, 0.72)";
+    mapCtx.beginPath();
+    mapCtx.arc(w - 14, 14, 9, 0, Math.PI * 2);
+    mapCtx.fill();
+    mapCtx.fillStyle = "#f87171";
+    mapCtx.font = "bold 9px Segoe UI, sans-serif";
+    mapCtx.textAlign = "center";
+    mapCtx.textBaseline = "middle";
+    mapCtx.fillText("N", w - 14, 14.5);
   }
 
   const hudCache = {
@@ -5361,6 +5454,28 @@
   bindButton("btn-map", () => toggleMap());
   bindButton("btn-garage", () => toggleGarage());
   bindButton("btn-siren", toggleSiren);
+  // Auto-create FPS counter & Higher FPS Mode button if index.html didn't include them yet
+  (function ensureFpsHudElements() {
+    const bar = document.querySelector(".controls-bar") || document.querySelector(".toolbar");
+    if (!bar) return;
+    if (!document.getElementById("btn-fps")) {
+      const boostBtn = document.createElement("button");
+      boostBtn.id = "btn-fps";
+      boostBtn.className = "hud-btn active";
+      boostBtn.title = "Higher FPS Mode: OFF / AUTO 60 / MAX [B]";
+      boostBtn.innerHTML = 'BOOST: <span id="fps-mode-label">AUTO</span>';
+      bar.prepend(boostBtn);
+    }
+    if (!document.getElementById("fps-badge")) {
+      const fpsBadge = document.createElement("span");
+      fpsBadge.id = "fps-badge";
+      fpsBadge.className = "hud-btn fps-badge fps-good";
+      fpsBadge.title = "Live Frame Rate";
+      fpsBadge.innerHTML = 'FPS: <span id="fps-value">60</span>';
+      bar.prepend(fpsBadge);
+    }
+  })();
+
   bindButton("btn-fps", cycleFpsMode);
   bindButton("btn-rt", toggleRayTracing);
   bindButton("btn-traffic", toggleTraffic);
@@ -5450,7 +5565,7 @@
     updateRoadMoisture(dt);
     const effectiveRoadWet = Math.max(roadMoisture, puddleLevel * 0.65);
     world.updateTrafficAndBoats(dt, elapsed, car, weather.waveStrength, effectiveRoadWet, trafficEnabled);
-    if (world.updatePedestrians) world.updatePedestrians(dt, elapsed, car, trafficEnabled);
+    if (world.updatePedestrians) world.updatePedestrians(dt, elapsed, car, trafficEnabled, activeSpec);
     const { vLong, usingNitro } = updatePhysics(dt, elapsed);
     updateGPS(dt, elapsed);
     updateCircuitTiming(dt);
@@ -5471,7 +5586,8 @@
     world.setRoadUniform("uHasTrails", elapsed - lastTrailStampTime < 9.0 ? 1.0 : 0.0);
 
     const rt = RT_PRESETS[rtLevelIdx];
-    const bloomStrength = timePreset.name === "NIGHT" ? 0.56 : timePreset.name === "SUNSET" ? 0.52 : 0.36;
+    const baseBloom = timePreset.name === "NIGHT" ? 0.54 : timePreset.name === "SUNSET" ? 0.50 : 0.34;
+    const bloomStrength = baseBloom * (rt.bloomMult !== undefined ? rt.bloomMult : 1.0);
     const speedChroma = usingNitro ? 0.0055 : Math.abs(vLong) > 68 ? ((Math.abs(vLong) - 68) / 50) * 0.0025 : 0;
     const crashChroma = cameraTrauma * cameraTrauma * 0.014;
 
