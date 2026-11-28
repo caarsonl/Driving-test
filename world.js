@@ -1378,11 +1378,12 @@ window.HorizonWorld = (() => {
           float gX = noise2D(vWorldPos.xz * 3.4 + vec2(eA, 0.0)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(eA, 0.0)) * 0.38;
           float gZ = noise2D(vWorldPos.xz * 3.4 + vec2(0.0, eA)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(0.0, eA)) * 0.38;
 
-          // Subtle recessed concrete expansion joints every 6m
+          // Distance-filtered concrete expansion joints every 6m (zero shimmering or sawtooth aliasing)
           vec2 slabF = fract(vWorldPos.xz / 6.0);
-          float seamX = 1.0 - smoothstep(0.0, 0.018, min(slabF.x, 1.0 - slabF.x));
-          float seamZ = 1.0 - smoothstep(0.0, 0.018, min(slabF.y, 1.0 - slabF.y));
-          float concreteSeam = max(seamX, seamZ) * (1.0 - smoothstep(14.0, 75.0, camDist)) * (1.0 - effectivePuddle * 0.85);
+          float seamW = mix(0.014, 0.036, clamp(camDist / 55.0, 0.0, 1.0));
+          float seamX = 1.0 - smoothstep(0.0, seamW, min(slabF.x, 1.0 - slabF.x));
+          float seamZ = 1.0 - smoothstep(0.0, seamW, min(slabF.y, 1.0 - slabF.y));
+          float concreteSeam = max(seamX, seamZ) * (1.0 - smoothstep(10.0, 48.0, camDist)) * (1.0 - effectivePuddle * 0.85);
           vec2 seamSlope = vec2(
             (slabF.x < 0.02 ? 1.0 : (slabF.x > 0.98 ? -1.0 : 0.0)) * seamX,
             (slabF.y < 0.02 ? 1.0 : (slabF.y > 0.98 ? -1.0 : 0.0)) * seamZ

@@ -219,7 +219,14 @@
     const bw = Math.max(128, Math.floor(drawingBufferSize.x * 0.25));
     const bh = Math.max(128, Math.floor(drawingBufferSize.y * 0.25));
 
-    const sceneTarget = new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, rtOpts);
+    // Hardware 4x MSAA inside the post-processing render target (fixes all 3D geometric sawtooth edges!)
+    const useMSAA =
+      renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === "function";
+    const sceneTarget = useMSAA
+      ? new THREE.WebGLMultisampleRenderTarget(drawingBufferSize.x, drawingBufferSize.y, rtOpts)
+      : new THREE.WebGLRenderTarget(drawingBufferSize.x, drawingBufferSize.y, rtOpts);
+    if (useMSAA) sceneTarget.samples = 4;
+
     const bloomTargetA = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
     const bloomTargetB = new THREE.WebGLRenderTarget(bw, bh, rtOpts);
 
@@ -329,10 +336,10 @@
 
         vec3 sampleFXAA(vec2 uv) {
           vec3 lumaW = vec3(0.299, 0.587, 0.114);
-          vec3 rgbNW = texture2D(tScene, uv + vec2(-1.0, -1.0) * uInvRes).rgb;
-          vec3 rgbNE = texture2D(tScene, uv + vec2( 1.0, -1.0) * uInvRes).rgb;
-          vec3 rgbSW = texture2D(tScene, uv + vec2(-1.0,  1.0) * uInvRes).rgb;
-          vec3 rgbSE = texture2D(tScene, uv + vec2( 1.0,  1.0) * uInvRes).rgb;
+          vec3 rgbNW = texture2D(tScene, clamp(uv + vec2(-1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
+          vec3 rgbNE = texture2D(tScene, clamp(uv + vec2( 1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
+          vec3 rgbSW = texture2D(tScene, clamp(uv + vec2(-1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
+          vec3 rgbSE = texture2D(tScene, clamp(uv + vec2( 1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
           vec3 rgbM  = texture2D(tScene, uv).rgb;
 
           float lumaNW = dot(rgbNW, lumaW);
@@ -344,7 +351,8 @@
           float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
           float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
 
-          if (lumaMax - lumaMin < max(0.035, lumaMax * 0.1)) {
+          // Tighter edge detection catches subtle diagonal road lines, cables & window frames
+          if (lumaMax - lumaMin < max(0.020, lumaMax * 0.0625)) {
             return rgbM;
           }
 
@@ -393,8 +401,8 @@
             vec3 minC = min(col, min(min(cN, cS), min(cE, cW)));
             vec3 maxC = max(col, max(max(cN, cS), max(cE, cW)));
             float contrast = clamp(length(maxC - minC), 0.0, 1.0);
-            float sharpAmt = mix(0.28, 0.08, contrast);
-            col = clamp(col + (col - avg) * sharpAmt, minC * 0.92, maxC * 1.04);
+            float sharpAmt = smoothstep(0.22, 0.04, contrast) * 0.16;
+            col = clamp(col + (col - avg) * sharpAmt, minC * 0.96, maxC * 1.02);
           }
 
           vec3 bloom = texture2D(tBloom, vUv).rgb;
@@ -2206,8 +2214,8 @@
     rtEnabled = rt.enabled;
 
     const fpsMode = FPS_MODES[fpsModeIdx];
-    const scaleMult = fpsMode === "MAX" ? 0.72 : fpsMode === "AUTO" ? dynScale : 1.0;
-    const dpr = Math.max(0.65, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
+    const scaleMult = fpsMode === "MAX" ? 0.82 : fpsMode === "AUTO" ? dynScale : 1.0;
+    const dpr = Math.max(0.85, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.03) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -5705,9 +5713,9 @@
 
     if (FPS_MODES[fpsModeIdx] === "AUTO") {
       let nextScale = dynScale;
-      if (liveFps < 48) nextScale = Math.max(0.66, dynScale - 0.08);
-      else if (liveFps < 55) nextScale = Math.max(0.72, dynScale - 0.04);
-      else if (liveFps >= 59 && dynScale < 1.0) nextScale = Math.min(1.0, dynScale + 0.04);
+      if (liveFps < 44) nextScale = Math.max(0.84, dynScale - 0.06);
+      else if (liveFps < 53) nextScale = Math.max(0.88, dynScale - 0.03);
+      else if (liveFps >= 58 && dynScale < 1.0) nextScale = Math.min(1.0, dynScale + 0.04);
       if (Math.abs(nextScale - dynScale) >= 0.03) {
         dynScale = nextScale;
         applyEnvironment();
