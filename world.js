@@ -1320,7 +1320,7 @@ window.HorizonWorld = (() => {
           vec2 parallaxShift = (V.xz / max(V.y, 0.28)) * (effectiveDepth * 0.24);
           vec2 refractUV = (waterWaveSlope * 0.020 + meniscusSlope * 0.008) * effectivePuddle;
           vec3 rawAlbedo = uIsIntersection > 0.5
-            ? vec3(0.215, 0.235, 0.275)
+            ? vec3(0.188, 0.210, 0.252)
             : texture2D(uRoadMap, vUv + refractUV).rgb;
 
           vec2 parallaxXZ = vWorldPos.xz - parallaxShift;
@@ -2208,9 +2208,22 @@ window.HorizonWorld = (() => {
     }
 
     function addIntersection(x, z, size = HIGHWAY_WIDTH + 0.6) {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), roadMatInter);
+      let wX = 0;
+      let wZ = 0;
+      for (let i = 0; i < flatRoadRects.length; i++) {
+        const r = flatRoadRects[i];
+        if (x >= r.minX - 2 && x <= r.maxX + 2 && z >= r.minZ - 2 && z <= r.maxZ + 2) {
+          const rw = r.maxX - r.minX;
+          const rd = r.maxZ - r.minZ;
+          if (rd > rw) wX = Math.max(wX, rw);
+          else wZ = Math.max(wZ, rd);
+        }
+      }
+      const patchW = wX > 0 ? wX + 0.4 : size;
+      const patchD = wZ > 0 ? wZ + 0.4 : size;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(patchW, patchD), roadMatInter);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, 0.056, z);
+      mesh.position.set(x, 0.068, z);
       roadGroup.add(mesh);
     }
 
@@ -2481,7 +2494,7 @@ window.HorizonWorld = (() => {
       const segLen = Math.hypot(b.x - a.x, b.y - a.y);
       const pitch = Math.atan2(b.y - a.y, b.x - a.x);
 
-      pushOriented(girderBatch, mx, my - 1.15, 0, segLen + 0.4, 2.3, HIGHWAY_WIDTH + 2.2, 0, 0, pitch);
+      pushOriented(girderBatch, mx, my - 1.42, 0, segLen + 0.4, 2.3, HIGHWAY_WIDTH + 2.2, 0, 0, pitch);
 
       catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: 0 });
       catsEyeWhiteBatch.push({ x: mx, y: my + 0.08, z: -(BRIDGE.halfW - 0.8) });
@@ -2498,7 +2511,7 @@ window.HorizonWorld = (() => {
 
       [-1, 1].forEach((side) => {
         const rz = side * (BRIDGE.halfW + 0.55);
-        if (isMergeOpen(mx, rz, my, side)) return;
+        if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
         pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.05, 0.85, 0, 0, pitch);
         pushOriented(railBatch, mx, my + 1.32, rz, segLen + 0.25, 0.22, 0.24, 0, 0, pitch);
         addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.5, rz + 0.5, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.5, false);
@@ -2582,16 +2595,17 @@ window.HorizonWorld = (() => {
         const segLen = Math.hypot(b.z - a.z, b.y - a.y);
         const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
 
-        pushOriented(girderBatch, cfg.x, my - 0.95, mz, cfg.halfW * 2 + 1.8, 1.9, segLen + 0.4, pitch, 0, 0);
+        pushOriented(girderBatch, cfg.x, my - 1.24, mz, cfg.halfW * 2 + 1.8, 1.9, segLen + 0.4, pitch, 0, 0);
 
         catsEyeAmberBatch.push({ x: cfg.x, y: my + 0.08, z: mz });
         catsEyeWhiteBatch.push({ x: cfg.x - (cfg.halfW - 0.8), y: my + 0.08, z: mz });
         catsEyeWhiteBatch.push({ x: cfg.x + (cfg.halfW - 0.8), y: my + 0.08, z: mz });
 
         if (i % 3 === 1) {
-          if (my > 2.5) {
-            pushOriented(pierBatch, cfg.x, (my - 4) * 0.5, mz, 2.2, my + 4, 2.2);
-            addCircleCollider(cfg.x, mz, 1.4, -2, my, false);
+          const pierTop = Math.min(a.y, b.y) - 1.35;
+          if (pierTop > 1.0) {
+            pushOriented(pierBatch, cfg.x, (pierTop - 4) * 0.5, mz, 2.2, pierTop + 4, 2.2);
+            addCircleCollider(cfg.x, mz, 1.4, -2, pierTop, false);
           }
           highwayLampBatch.push({ x: cfg.x + (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
           highwayLampBatch.push({ x: cfg.x - (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
@@ -2660,10 +2674,11 @@ window.HorizonWorld = (() => {
         const segLen = Math.hypot(b.x - a.x, b.y - a.y);
         const pitch = Math.atan2(b.y - a.y, b.x - a.x);
 
-        pushOriented(girderBatch, mx, my - 0.9, cfg.z, segLen + 0.35, 1.8, cfg.halfW * 2 + 1.8, 0, 0, pitch);
-        if (i % 4 === 2 && my > 2.5) {
-          pushOriented(pierBatch, mx, (my - 4) * 0.5, cfg.z, 2.0, my + 4, 2.0);
-          addCircleCollider(mx, cfg.z, 1.3, -2, my, false);
+        pushOriented(girderBatch, mx, my - 1.18, cfg.z, segLen + 0.35, 1.8, cfg.halfW * 2 + 1.8, 0, 0, pitch);
+        const wPierTop = Math.min(a.y, b.y) - 1.35;
+        if (i % 4 === 2 && wPierTop > 1.0) {
+          pushOriented(pierBatch, mx, (wPierTop - 4) * 0.5, cfg.z, 2.0, wPierTop + 4, 2.0);
+          addCircleCollider(mx, cfg.z, 1.3, -2, wPierTop, false);
         }
         if (i % 3 === 1) {
           highwayLampBatch.push({ x: mx, y: my, z: cfg.z - (cfg.halfW + 0.8), rotY: 0 });
@@ -2683,7 +2698,7 @@ window.HorizonWorld = (() => {
     // =========================================================================
     function buildUrbanSkyway(cfg) {
       const totalSpan = cfg.rampDownEnd - cfg.rampUpStart;
-      const segs = Math.max(24, Math.round(totalSpan / 18));
+      const segs = Math.max(40, Math.round(totalSpan / 9));
       const samples = [];
 
       for (let i = 0; i <= segs; i++) {
@@ -2710,39 +2725,41 @@ window.HorizonWorld = (() => {
         const mx = (a.x + b.x) * 0.5;
         const my = (a.y + b.y) * 0.5;
         const mz = (a.z + b.z) * 0.5;
+        const pierTop = Math.min(a.y, b.y) - 1.35;
 
         if (cfg.axis === "x") {
           const segLen = Math.hypot(b.x - a.x, b.y - a.y);
           const pitch = Math.atan2(b.y - a.y, b.x - a.x);
 
-          pushOriented(girderBatch, mx, my - 0.85, cfg.coord, segLen + 0.35, 1.7, cfg.halfW * 2 + 1.6, 0, 0, pitch);
+          pushOriented(girderBatch, mx, my - 1.12, cfg.coord, segLen + 0.35, 1.7, cfg.halfW * 2 + 1.6, 0, 0, pitch);
           if (my > 5.0) {
             [-1, 1].forEach((side) => {
-              if (!isMergeOpen(mx, cfg.coord, my, side)) {
-                pushOriented(skywayNeonBatch, mx, my - 0.65, cfg.coord + side * (cfg.halfW + 0.9), segLen + 0.2, 0.28, 0.22, 0, 0, pitch);
+              const nz = cfg.coord + side * (cfg.halfW + 0.9);
+              if (!isMergeOpen(mx, nz, my, side) && !isMergeOpen(a.x, nz, a.y, side) && !isMergeOpen(b.x, nz, b.y, side)) {
+                pushOriented(skywayNeonBatch, mx, my - 0.65, nz, segLen + 0.2, 0.28, 0.22, 0, 0, pitch);
               }
             });
           }
 
-          catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: cfg.coord });
-          if (i % 3 === 1) {
-            if (!isMergeOpen(mx, cfg.coord, my, 0)) {
-              highwayLampBatch.push({ x: mx, y: my, z: cfg.coord - (cfg.halfW + 0.78), rotY: 0 });
+          if (i % 2 === 0) catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: cfg.coord });
+          if (i % 6 === 2) {
+            const lampZ = cfg.coord - (cfg.halfW + 0.78);
+            if (!isMergeOpen(mx, lampZ, my, 0)) {
+              highwayLampBatch.push({ x: mx, y: my, z: lampZ, rotY: 0 });
             }
-            if (my > 5.5) {
+            if (pierTop > 4.0) {
               [-1, 1].forEach((side) => {
-                if (isMergeOpen(mx, cfg.coord, my, side)) return;
                 const pz = cfg.coord + side * (cfg.halfW + 0.85);
-                if (isOnFlatRoad(mx, pz)) return;
-                pushOriented(pierBatch, mx, (my - 3.0) * 0.5, pz, 1.1, my + 2.0, 1.1);
-                addCircleCollider(mx, pz, 0.7, -2, my, false);
+                if (isMergeOpen(mx, pz, my, 0) || isOnFlatRoad(mx, pz)) return;
+                pushOriented(pierBatch, mx, (pierTop - 3.0) * 0.5, pz, 1.1, pierTop + 3.0, 1.1);
+                addCircleCollider(mx, pz, 0.7, -2, pierTop, false);
               });
             }
           }
 
           [-1, 1].forEach((side) => {
-            if (isMergeOpen(mx, cfg.coord, my, side)) return;
             const rz = cfg.coord + side * (cfg.halfW + 0.48);
+            if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
             pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.04, 0.78, 0, 0, pitch);
             pushOriented(railBatch, mx, my + 1.24, rz, segLen + 0.25, 0.2, 0.2, 0, 0, pitch);
             addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.45, rz + 0.45, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
@@ -2751,34 +2768,35 @@ window.HorizonWorld = (() => {
           const segLen = Math.hypot(b.z - a.z, b.y - a.y);
           const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
 
-          pushOriented(girderBatch, cfg.coord, my - 0.85, mz, cfg.halfW * 2 + 1.6, 1.7, segLen + 0.35, pitch, 0, 0);
+          pushOriented(girderBatch, cfg.coord, my - 1.12, mz, cfg.halfW * 2 + 1.6, 1.7, segLen + 0.35, pitch, 0, 0);
           if (my > 5.0) {
             [-1, 1].forEach((side) => {
-              if (!isMergeOpen(cfg.coord, mz, my, side)) {
-                pushOriented(skywayNeonBatch, cfg.coord + side * (cfg.halfW + 0.9), my - 0.65, mz, 0.22, 0.28, segLen + 0.2, pitch, 0, 0);
+              const nx = cfg.coord + side * (cfg.halfW + 0.9);
+              if (!isMergeOpen(nx, mz, my, side) && !isMergeOpen(nx, a.z, a.y, side) && !isMergeOpen(nx, b.z, b.y, side)) {
+                pushOriented(skywayNeonBatch, nx, my - 0.65, mz, 0.22, 0.28, segLen + 0.2, pitch, 0, 0);
               }
             });
           }
 
-          catsEyeAmberBatch.push({ x: cfg.coord, y: my + 0.08, z: mz });
-          if (i % 3 === 1) {
-            if (!isMergeOpen(cfg.coord, mz, my, 0)) {
-              highwayLampBatch.push({ x: cfg.coord + (cfg.halfW + 0.78), y: my, z: mz, rotY: Math.PI / 2 });
+          if (i % 2 === 0) catsEyeAmberBatch.push({ x: cfg.coord, y: my + 0.08, z: mz });
+          if (i % 6 === 2) {
+            const lampX = cfg.coord + (cfg.halfW + 0.78);
+            if (!isMergeOpen(lampX, mz, my, 0)) {
+              highwayLampBatch.push({ x: lampX, y: my, z: mz, rotY: Math.PI / 2 });
             }
-            if (my > 5.5 && Math.abs(mz - SKYWAY_EW.coord) > 18) {
+            if (pierTop > 4.0 && Math.abs(mz - SKYWAY_EW.coord) > 18) {
               [-1, 1].forEach((side) => {
-                if (isMergeOpen(cfg.coord, mz, my, side)) return;
                 const px = cfg.coord + side * (cfg.halfW + 0.85);
-                if (isOnFlatRoad(px, mz)) return;
-                pushOriented(pierBatch, px, (my - 3.0) * 0.5, mz, 1.1, my + 2.0, 1.1);
-                addCircleCollider(px, mz, 0.7, -2, my, false);
+                if (isMergeOpen(px, mz, my, 0) || isOnFlatRoad(px, mz)) return;
+                pushOriented(pierBatch, px, (pierTop - 3.0) * 0.5, mz, 1.1, pierTop + 3.0, 1.1);
+                addCircleCollider(px, mz, 0.7, -2, pierTop, false);
               });
             }
           }
 
           [-1, 1].forEach((side) => {
-            if (isMergeOpen(cfg.coord, mz, my, side)) return;
             const rx = cfg.coord + side * (cfg.halfW + 0.48);
+            if (isMergeOpen(rx, mz, my, side) || isMergeOpen(rx, a.z, a.y, side) || isMergeOpen(rx, b.z, b.y, side)) return;
             pushOriented(barrierBatch, rx, my + 0.52, mz, 0.78, 1.04, segLen + 0.25, pitch, 0, 0);
             pushOriented(railBatch, rx, my + 1.24, mz, 0.2, 0.2, segLen + 0.25, pitch, 0, 0);
             addAABB(rx - 0.45, rx + 0.45, Math.min(a.z, b.z), Math.max(a.z, b.z), Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
@@ -2946,15 +2964,16 @@ window.HorizonWorld = (() => {
       const segLen = Math.hypot(b.x - a.x, b.y - a.y);
       const pitch = Math.atan2(b.y - a.y, b.x - a.x);
 
-      pushOriented(girderBatch, mx, my - 0.92, -1140, segLen + 0.4, 1.8, HIGHWAY_WIDTH + 1.8, 0, 0, pitch);
+      pushOriented(girderBatch, mx, my - 1.2, -1140, segLen + 0.4, 1.8, HIGHWAY_WIDTH + 1.8, 0, 0, pitch);
       catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: -1140 });
       catsEyeWhiteBatch.push({ x: mx, y: my + 0.08, z: -1140 - (VIADUCT.halfW - 0.8) });
       catsEyeWhiteBatch.push({ x: mx, y: my + 0.08, z: -1140 + (VIADUCT.halfW - 0.8) });
 
       if (i % 3 === 1) {
-        if (my > 3) {
-          pushOriented(pierBatch, mx, (my - 4) * 0.5, -1140, 2.4, my + 4, 2.4);
-          addCircleCollider(mx, -1140, 1.5, -2, my, false);
+        const ePierTop = Math.min(a.y, b.y) - 1.35;
+        if (ePierTop > 1.5) {
+          pushOriented(pierBatch, mx, (ePierTop - 4) * 0.5, -1140, 2.4, ePierTop + 4, 2.4);
+          addCircleCollider(mx, -1140, 1.5, -2, ePierTop, false);
         }
         highwayLampBatch.push({ x: mx, y: my, z: -1140 - (VIADUCT.halfW + 0.8), rotY: 0 });
       }
@@ -2988,7 +3007,7 @@ window.HorizonWorld = (() => {
       const yaw = Math.atan2(dx, dz);
 
       roadSegments.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z, w: HIGHWAY_WIDTH, kind: "viaduct" });
-      pushOriented(girderBatch, mx, VIADUCT.deckH - 0.92, mz, HIGHWAY_WIDTH + 1.8, 1.8, segLen + 0.8, 0, yaw, 0);
+      pushOriented(girderBatch, mx, VIADUCT.deckH - 1.2, mz, HIGHWAY_WIDTH + 1.8, 1.8, segLen + 0.8, 0, yaw, 0);
 
       const midAng = -Math.PI * 0.5 + ((i + 0.5) / curveSegs) * (Math.PI * 0.5);
       catsEyeAmberBatch.push({ x: mx, y: VIADUCT.deckH + 0.08, z: mz });
@@ -2999,8 +3018,9 @@ window.HorizonWorld = (() => {
       });
 
       if (i % 3 === 1) {
-        pushOriented(pierBatch, mx, (VIADUCT.deckH - 4) * 0.5, mz, 2.4, VIADUCT.deckH + 4, 2.4);
-        addCircleCollider(mx, mz, 1.5, -2, VIADUCT.deckH, false);
+        const cPierTop = VIADUCT.deckH - 1.35;
+        pushOriented(pierBatch, mx, (cPierTop - 4) * 0.5, mz, 2.4, cPierTop + 4, 2.4);
+        addCircleCollider(mx, mz, 1.5, -2, cPierTop, false);
         if (i >= 7) {
           const outerR = VIADUCT.curveR + VIADUCT.halfW + 0.8;
           highwayLampBatch.push({
@@ -3044,23 +3064,131 @@ window.HorizonWorld = (() => {
       const segLen = Math.hypot(b.z - a.z, b.y - a.y);
       const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
 
-      pushOriented(girderBatch, 1280, my - 0.92, mz, HIGHWAY_WIDTH + 1.8, 1.8, segLen + 0.4, pitch, 0, 0);
+      pushOriented(girderBatch, 1280, my - 1.2, mz, HIGHWAY_WIDTH + 1.8, 1.8, segLen + 0.4, pitch, 0, 0);
       catsEyeAmberBatch.push({ x: 1280, y: my + 0.08, z: mz });
       catsEyeWhiteBatch.push({ x: 1280 - (VIADUCT.halfW - 0.8), y: my + 0.08, z: mz });
       catsEyeWhiteBatch.push({ x: 1280 + (VIADUCT.halfW - 0.8), y: my + 0.08, z: mz });
 
       if (i % 3 === 1) {
+        const sPierTop = Math.min(a.y, b.y) - 1.35;
         const inSolaraCross = Math.abs(mz + 960) < 16 || Math.abs(mz + 840) < 13;
-        if (my > 3 && mz < -780 && !inSolaraCross) {
+        if (sPierTop > 1.5 && mz < -780 && !inSolaraCross) {
           [-1, 1].forEach((side) => {
             const px = 1280 + side * (VIADUCT.halfW + 0.9);
-            pushOriented(pierBatch, px, (my - 3) * 0.5, mz, 1.2, my + 2, 1.2);
-            addCircleCollider(px, mz, 0.85, -2, my, false);
+            pushOriented(pierBatch, px, (sPierTop - 3) * 0.5, mz, 1.2, sPierTop + 3, 1.2);
+            addCircleCollider(px, mz, 0.85, -2, sPierTop, false);
           });
-        } else if (my > 3 && mz >= -780) {
-          pushOriented(pierBatch, 1280, (my - 4) * 0.5, mz, 2.4, my + 4, 2.4);
-          addCircleCollider(1280, mz, 1.5, -2, my, false);
+        } else if (sPierTop > 1.5 && mz >= -780) {
+          pushOriented(pierBatch, 1280, (sPierTop - 4) * 0.5, mz, 2.4, sPierTop + 4, 2.4);
+          addCircleCollider(1280, mz, 1.5, -2, sPierTop, false);
+        }function buildUrbanSkyway(cfg) {
+      const totalSpan = cfg.rampDownEnd - cfg.rampUpStart;
+      const segs = Math.max(40, Math.round(totalSpan / 9));
+      const samples = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const c = cfg.rampUpStart + (i / segs) * totalSpan;
+        const { h, slope } = evalSkywayDeck(c, cfg);
+        const nLen = Math.hypot(slope, 1);
+        if (cfg.axis === "x") {
+          samples.push({ x: c, y: h, z: cfg.coord, rx: 0, rz: 1, nx: -slope / nLen, ny: 1 / nLen, nz: 0 });
+        } else {
+          samples.push({ x: cfg.coord, y: h, z: c, rx: -1, rz: 0, nx: 0, ny: 1 / nLen, nz: -slope / nLen });
         }
+      }
+
+      roadGroup.add(buildElevatedRibbon(samples, cfg.halfW, roadMatBridge));
+      if (cfg.axis === "x") {
+        roadSegments.push({ x1: cfg.rampUpStart, z1: cfg.coord, x2: cfg.rampDownEnd, z2: cfg.coord, w: cfg.halfW * 2, kind: "viaduct" });
+      } else {
+        roadSegments.push({ x1: cfg.coord, z1: cfg.rampUpStart, x2: cfg.coord, z2: cfg.rampDownEnd, w: cfg.halfW * 2, kind: "viaduct" });
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const a = samples[i];
+        const b = samples[i + 1];
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        const pierTop = Math.min(a.y, b.y) - 1.35;
+
+        if (cfg.axis === "x") {
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          const pitch = Math.atan2(b.y - a.y, b.x - a.x);
+
+          pushOriented(girderBatch, mx, my - 1.12, cfg.coord, segLen + 0.35, 1.7, cfg.halfW * 2 + 1.6, 0, 0, pitch);
+          if (my > 5.0) {
+            [-1, 1].forEach((side) => {
+              const nz = cfg.coord + side * (cfg.halfW + 0.9);
+              if (!isMergeOpen(mx, nz, my, side) && !isMergeOpen(a.x, nz, a.y, side) && !isMergeOpen(b.x, nz, b.y, side)) {
+                pushOriented(skywayNeonBatch, mx, my - 0.65, nz, segLen + 0.2, 0.28, 0.22, 0, 0, pitch);
+              }
+            });
+          }
+
+          if (i % 2 === 0) catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: cfg.coord });
+          if (i % 6 === 2) {
+            const lampZ = cfg.coord - (cfg.halfW + 0.78);
+            if (!isMergeOpen(mx, lampZ, my, 0)) {
+              highwayLampBatch.push({ x: mx, y: my, z: lampZ, rotY: 0 });
+            }
+            if (pierTop > 4.0) {
+              [-1, 1].forEach((side) => {
+                const pz = cfg.coord + side * (cfg.halfW + 0.85);
+                if (isMergeOpen(mx, pz, my, 0) || isOnFlatRoad(mx, pz)) return;
+                pushOriented(pierBatch, mx, (pierTop - 3.0) * 0.5, pz, 1.1, pierTop + 3.0, 1.1);
+                addCircleCollider(mx, pz, 0.7, -2, pierTop, false);
+              });
+            }
+          }
+
+          [-1, 1].forEach((side) => {
+            const rz = cfg.coord + side * (cfg.halfW + 0.48);
+            if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
+            pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.04, 0.78, 0, 0, pitch);
+            pushOriented(railBatch, mx, my + 1.24, rz, segLen + 0.25, 0.2, 0.2, 0, 0, pitch);
+            addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.45, rz + 0.45, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
+          });
+        } else {
+          const segLen = Math.hypot(b.z - a.z, b.y - a.y);
+          const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
+
+          pushOriented(girderBatch, cfg.coord, my - 1.12, mz, cfg.halfW * 2 + 1.6, 1.7, segLen + 0.35, pitch, 0, 0);
+          if (my > 5.0) {
+            [-1, 1].forEach((side) => {
+              const nx = cfg.coord + side * (cfg.halfW + 0.9);
+              if (!isMergeOpen(nx, mz, my, side) && !isMergeOpen(nx, a.z, a.y, side) && !isMergeOpen(nx, b.z, b.y, side)) {
+                pushOriented(skywayNeonBatch, nx, my - 0.65, mz, 0.22, 0.28, segLen + 0.2, pitch, 0, 0);
+              }
+            });
+          }
+
+          if (i % 2 === 0) catsEyeAmberBatch.push({ x: cfg.coord, y: my + 0.08, z: mz });
+          if (i % 6 === 2) {
+            const lampX = cfg.coord + (cfg.halfW + 0.78);
+            if (!isMergeOpen(lampX, mz, my, 0)) {
+              highwayLampBatch.push({ x: lampX, y: my, z: mz, rotY: Math.PI / 2 });
+            }
+            if (pierTop > 4.0 && Math.abs(mz - SKYWAY_EW.coord) > 18) {
+              [-1, 1].forEach((side) => {
+                const px = cfg.coord + side * (cfg.halfW + 0.85);
+                if (isMergeOpen(px, mz, my, 0) || isOnFlatRoad(px, mz)) return;
+                pushOriented(pierBatch, px, (pierTop - 3.0) * 0.5, mz, 1.1, pierTop + 3.0, 1.1);
+                addCircleCollider(px, mz, 0.7, -2, pierTop, false);
+              });
+            }
+          }
+
+          [-1, 1].forEach((side) => {
+            const rx = cfg.coord + side * (cfg.halfW + 0.48);
+            if (isMergeOpen(rx, mz, my, side) || isMergeOpen(rx, a.z, a.y, side) || isMergeOpen(rx, b.z, b.y, side)) return;
+            pushOriented(barrierBatch, rx, my + 0.52, mz, 0.78, 1.04, segLen + 0.25, pitch, 0, 0);
+            pushOriented(railBatch, rx, my + 1.24, mz, 0.2, 0.2, segLen + 0.25, pitch, 0, 0);
+            addAABB(rx - 0.45, rx + 0.45, Math.min(a.z, b.z), Math.max(a.z, b.z), Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
+          });
+        }
+      }
+    }
         highwayLampBatch.push({ x: 1280 + (VIADUCT.halfW + 0.8), y: my, z: mz, rotY: Math.PI / 2 });
       }
 
@@ -3601,6 +3729,39 @@ window.HorizonWorld = (() => {
 
     // Build all 13 complex corridors (Level -1 Underway & Subsea Tunnel, Level 0 Touge/Roundabout/U-Turns,
     // Level 3 Spiral Flyover & Level 4 Trans-Bay Overpass) BEFORE cities so buildings stay 100% clear!
+    function isInsideMainRoad3D(x, y, z, pad = 0.85) {
+      if (y > -1.5 && y < 3.6) {
+        for (let i = 0; i < flatRoadRects.length; i++) {
+          const r = flatRoadRects[i];
+          if (x >= r.minX - pad && x <= r.maxX + pad && z >= r.minZ - pad && z <= r.maxZ + pad) {
+            return true;
+          }
+        }
+      }
+      if (z >= SKYWAY_NS.rampUpStart - 2 && z <= SKYWAY_NS.rampDownEnd + 2 && Math.abs(x - SKYWAY_NS.coord) <= SKYWAY_NS.halfW + pad) {
+        if (Math.abs(y - evalSkywayDeck(z, SKYWAY_NS).h) < 4.2) return true;
+      }
+      if (x >= SKYWAY_EW.rampUpStart - 2 && x <= SKYWAY_EW.rampDownEnd + 2 && Math.abs(z - SKYWAY_EW.coord) <= SKYWAY_EW.halfW + pad) {
+        if (Math.abs(y - evalSkywayDeck(x, SKYWAY_EW).h) < 4.2) return true;
+      }
+      if (x >= SKYWAY_SOLARA.rampUpStart - 2 && x <= SKYWAY_SOLARA.rampDownEnd + 2 && Math.abs(z - SKYWAY_SOLARA.coord) <= SKYWAY_SOLARA.halfW + pad) {
+        if (Math.abs(y - evalSkywayDeck(x, SKYWAY_SOLARA).h) < 4.2) return true;
+      }
+      if (x >= BRIDGE.startX - 2 && x <= BRIDGE.endX + 2 && Math.abs(z - BRIDGE.z) <= BRIDGE.halfW + pad) {
+        if (Math.abs(y - evalBridge(x).h) < 4.2) return true;
+      }
+      if (z >= SOUTH_WEST_BRIDGE.startZ - 2 && z <= SOUTH_WEST_BRIDGE.endZ + 2 && Math.abs(x - SOUTH_WEST_BRIDGE.x) <= SOUTH_WEST_BRIDGE.halfW + pad) {
+        if (Math.abs(y - evalSpanBridgeZ(z, SOUTH_WEST_BRIDGE).h) < 4.2) return true;
+      }
+      if (z >= SOUTH_EAST_BRIDGE.startZ - 2 && z <= SOUTH_EAST_BRIDGE.endZ + 2 && Math.abs(x - SOUTH_EAST_BRIDGE.x) <= SOUTH_EAST_BRIDGE.halfW + pad) {
+        if (Math.abs(y - evalSpanBridgeZ(z, SOUTH_EAST_BRIDGE).h) < 4.2) return true;
+      }
+      if (x >= WEST_APEXIA_BRIDGE.startX - 2 && x <= WEST_APEXIA_BRIDGE.endX + 2 && Math.abs(z - WEST_APEXIA_BRIDGE.z) <= WEST_APEXIA_BRIDGE.halfW + pad) {
+        if (Math.abs(y - evalSpanBridgeX(x, WEST_APEXIA_BRIDGE).h) < 4.2) return true;
+      }
+      return false;
+    }
+
     const customRoads = window.HorizonRoads
       ? window.HorizonRoads.buildComplexNetwork({
           scene,
@@ -3622,6 +3783,7 @@ window.HorizonWorld = (() => {
           addGpsNode,
           linkGps,
           isOnFlatRoad,
+          isInsideMainRoad3D,
         })
       : null;
 
