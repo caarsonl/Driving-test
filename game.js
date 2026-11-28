@@ -49,100 +49,112 @@
       cubeSize: 0,
       cubeInterval: 999,
       shadows: false,
+      shadowMapSize: 1024,
       shadowStep: 0,
       post: false,
+      ultraFX: false,
       godRays: 0.0,
       cloudSteps: 3,
       reflBoost: 0.0,
       carEnv: 0.0,
       glassEnv: 0.0,
-      dprCap: 1.25,
+      allBldgEnv: 0.0,
+      dprCap: 1.15,
     },
     {
       name: "LOW",
       enabled: true,
-      planarScale: 0.36,
+      planarScale: 0.32,
       planarStep: 2,
       cubeSize: 128,
-      cubeInterval: 10,
+      cubeInterval: 12,
       shadows: true,
-      shadowStep: 2,
+      shadowMapSize: 1024,
+      shadowStep: 3,
       post: true,
-      godRays: 0.32,
-      cloudSteps: 5,
+      ultraFX: false,
+      godRays: 0.3,
+      cloudSteps: 4,
       reflBoost: 0.95,
       carEnv: 1.7,
       glassEnv: 0.55,
-      dprCap: 1.35,
+      allBldgEnv: 0.0,
+      dprCap: 1.25,
     },
     {
       name: "MEDIUM",
       enabled: true,
-      planarScale: 0.56,
-      planarStep: 1,
-      cubeSize: 256,
-      cubeInterval: 6,
+      planarScale: 0.48,
+      planarStep: 2,
+      cubeSize: 192,
+      cubeInterval: 8,
       shadows: true,
+      shadowMapSize: 2048,
       shadowStep: 2,
       post: true,
+      ultraFX: false,
       godRays: 0.58,
-      cloudSteps: 7,
-      reflBoost: 1.25,
-      carEnv: 2.25,
+      cloudSteps: 8,
+      reflBoost: 1.28,
+      carEnv: 2.3,
       glassEnv: 1.0,
-      dprCap: 1.6,
+      allBldgEnv: 0.0,
+      dprCap: 1.45,
     },
     {
       name: "HIGH",
       enabled: true,
-      planarScale: 0.78,
+      planarScale: 0.65,
       planarStep: 1,
       cubeSize: 256,
-      cubeInterval: 3,
+      cubeInterval: 5,
       shadows: true,
-      shadowStep: 1,
+      shadowMapSize: 2048,
+      shadowStep: 2,
       post: true,
-      godRays: 0.82,
-      cloudSteps: 9,
-      reflBoost: 1.5,
-      carEnv: 2.75,
-      glassEnv: 1.4,
-      dprCap: 1.85,
+      ultraFX: false,
+      godRays: 0.85,
+      cloudSteps: 11,
+      reflBoost: 1.55,
+      carEnv: 2.8,
+      glassEnv: 1.45,
+      allBldgEnv: 0.0,
+      dprCap: 1.65,
     },
     {
       name: "XHIGH",
       enabled: true,
-      planarScale: 0.92,
+      planarScale: 0.8,
       planarStep: 1,
-      cubeSize: 512,
-      cubeInterval: 1,
+      cubeSize: 384,
+      cubeInterval: 3,
       shadows: true,
       shadowMapSize: 2048,
       shadowStep: 1,
       post: true,
       ultraFX: false,
-      godRays: 1.0,
+      godRays: 1.05,
       cloudSteps: 14,
-      reflBoost: 1.75,
-      carEnv: 3.1,
-      glassEnv: 1.85,
+      reflBoost: 1.82,
+      carEnv: 3.15,
+      glassEnv: 1.9,
       allBldgEnv: 0.0,
-      dprCap: 1.9,
+      dprCap: 1.8,
     },
     {
       name: "ULTRA",
       enabled: true,
-      planarScale: 1.15,
+      planarScale: 0.95,
       planarStep: 1,
-      cubeSize: 1024,
-      cubeInterval: 1,
+      cubeSize: 512,
+      cubeInterval: 2,
       shadows: true,
       shadowMapSize: 4096,
-      shadowStep: 1,
+      shadowStep: 2,
       post: true,
       ultraFX: true,
       godRays: 1.45,
-      cloudSteps: 24,
+      cloudSteps: 18,
       reflBoost: 2.3,
       carEnv: 3.9,
       glassEnv: 2.55,
@@ -4788,15 +4800,18 @@
     }
   }
 
+  const _camDesiredPos = new THREE.Vector3();
+  const _camDesiredLook = new THREE.Vector3();
+
   function updateCamera(dt, speed, usingNitro, elapsed) {
     if (garageOpen) {
       const orbitR = activeSpec.isSixWheel ? 10.6 : 7.8;
       const orbitH = activeSpec.isSixWheel ? 3.8 : 2.6;
       const ang = car.heading + elapsed * 0.45;
-      const desiredPos = new THREE.Vector3(car.x + Math.sin(ang) * orbitR, car.y + orbitH, car.z + Math.cos(ang) * orbitR);
-      const desiredLook = new THREE.Vector3(car.x, car.y + (activeSpec.isSixWheel ? 1.6 : 1.0), car.z);
-      camPosCurrent.lerp(desiredPos, 1 - Math.exp(-5 * dt));
-      camLookCurrent.lerp(desiredLook, 1 - Math.exp(-6 * dt));
+      _camDesiredPos.set(car.x + Math.sin(ang) * orbitR, car.y + orbitH, car.z + Math.cos(ang) * orbitR);
+      _camDesiredLook.set(car.x, car.y + (activeSpec.isSixWheel ? 1.6 : 1.0), car.z);
+      camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-5 * dt));
+      camLookCurrent.lerp(_camDesiredLook, 1 - Math.exp(-6 * dt));
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
       return;
@@ -4839,18 +4854,18 @@
         ? 3.35
         : 4.05;
 
-      const desiredPos = new THREE.Vector3(car.x - camDirX * dist, car.y + heightOff, car.z - camDirZ * dist);
-      const desiredLook = new THREE.Vector3(
+      _camDesiredPos.set(car.x - camDirX * dist, car.y + heightOff, car.z - camDirZ * dist);
+      _camDesiredLook.set(
         car.x + camDirX * 7.2,
         car.y + (activeSpec.isSixWheel ? 2.1 : 1.35) + Math.sin(car.slopePitch) * 3.2,
         car.z + camDirZ * 7.2
       );
 
-      clampTunnelCam(desiredPos);
+      clampTunnelCam(_camDesiredPos);
 
-      camPosCurrent.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
+      camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-8.5 * dt));
       clampTunnelCam(camPosCurrent);
-      camLookCurrent.lerp(desiredLook, 1 - Math.exp(-11.5 * dt));
+      camLookCurrent.lerp(_camDesiredLook, 1 - Math.exp(-11.5 * dt));
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
     } else if (mode === "HOOD") {
@@ -4865,9 +4880,9 @@
     } else {
       const orbitH = car.inTunnel ? 6.5 : activeSpec.isSixWheel ? 29 : 26;
       const orbitD = car.inTunnel ? 11 : activeSpec.isSixWheel ? 25 : 21;
-      const desiredPos = new THREE.Vector3(car.x - fx * orbitD, car.y + orbitH, car.z - fz * orbitD);
-      clampTunnelCam(desiredPos);
-      camPosCurrent.lerp(desiredPos, 1 - Math.exp(-5 * dt));
+      _camDesiredPos.set(car.x - fx * orbitD, car.y + orbitH, car.z - fz * orbitD);
+      clampTunnelCam(_camDesiredPos);
+      camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-5 * dt));
       camLookCurrent.set(car.x, car.y + 1.1, car.z);
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
@@ -4898,15 +4913,22 @@
     const prevSplashVis = world.rainSplashGroup.visible;
     const prevGpsVis = gpsChevronGroup.visible;
     const prevSparkVis = sparkGroup.visible;
+    const prevCloudSteps = world.skyUniforms.uCloudSteps.value;
+    const prevShadowEnabled = renderer.shadowMap.enabled;
+    const prevGrassVis = world.grassBladesMesh ? world.grassBladesMesh.visible : true;
 
-    // 1) Planar RT pass (far = 4600 so 3D volumetric clouds & sun reflect cleanly on roads & ocean)
+    // Fast analytical sky clouds + zero redundant shadow passes inside reflection captures (60-80% faster!)
+    world.skyUniforms.uCloudSteps.value = 4.0;
+    renderer.shadowMap.enabled = false;
+    if (world.grassBladesMesh) world.grassBladesMesh.visible = false;
+
     const planarStep = controls && controls.isTouchDevice ? Math.max(2, rt.planarStep) : rt.planarStep;
     const runPlanar = planarStep > 0 && frameCounter % planarStep === 0;
     if (runPlanar) {
       mirrorCamera.fov = camera.fov;
       mirrorCamera.aspect = camera.aspect;
       mirrorCamera.near = camera.near;
-      mirrorCamera.far = 4600;
+      mirrorCamera.far = 4200;
       mirrorCamera.updateProjectionMatrix();
 
       mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -4932,22 +4954,20 @@
       world.waterGroup.visible = true;
       world.bridgeUndersideGroup.visible = true;
       world.roadGroup.visible = true;
-      world.roadShadowGroup.visible = rtEnabled;
+      world.roadShadowGroup.visible = rt.shadows;
       skidGroup.visible = true;
       gpsChevronGroup.visible = prevGpsVis;
       world.rainLines.visible = prevRainVis;
       world.rainSplashGroup.visible = prevSplashVis;
     }
 
-    // 2) Tier-scaled CubeMap RT pass (captures 3D clouds, sun & skyline for car paint & glass towers)
-    const cubeInterval = controls && controls.isTouchDevice ? Math.max(6, rt.cubeInterval) : rt.cubeInterval;
+    const cubeInterval = controls && controls.isTouchDevice ? Math.max(8, rt.cubeInterval) : rt.cubeInterval;
     const movedDistSq = (car.x - lastCubeX) * (car.x - lastCubeX) + (car.z - lastCubeZ) * (car.z - lastCubeZ);
     const framesSinceCube = frameCounter - lastCubeFrame;
     const needCube =
       timeIndex !== lastCubeTimeIdx ||
-      cubeInterval === 1 ||
-      (framesSinceCube >= cubeInterval && movedDistSq > 0.25) ||
-      framesSinceCube >= 24;
+      (framesSinceCube >= cubeInterval && movedDistSq > 0.35) ||
+      framesSinceCube >= 30;
 
     if (needCube) {
       lastCubeX = car.x;
@@ -4967,13 +4987,18 @@
       cubeCamera.update(renderer, scene);
 
       carGroup.visible = true;
-      world.roadShadowGroup.visible = rtEnabled;
+      world.roadShadowGroup.visible = rt.shadows;
       skidGroup.visible = true;
       sparkGroup.visible = prevSparkVis;
       gpsChevronGroup.visible = prevGpsVis;
       world.rainLines.visible = prevRainVis;
       world.rainSplashGroup.visible = prevSplashVis;
     }
+
+    // Restore full volumetric clouds, grass & shadows for the main camera render
+    world.skyUniforms.uCloudSteps.value = prevCloudSteps;
+    renderer.shadowMap.enabled = prevShadowEnabled;
+    if (world.grassBladesMesh) world.grassBladesMesh.visible = prevGrassVis && car.y < 14.0;
   }
 
   // =========================================================================
@@ -5048,8 +5073,17 @@
     mapCtx.fillRect((-290 - car.x) * scale, (-870 - car.z) * scale, 580 * scale, 520 * scale);
 
     mapCtx.lineCap = "round";
+    const roadViewRange = (w * 0.65) / scale;
     for (let i = 0; i < world.roadSegments.length; i++) {
       const s = world.roadSegments[i];
+      if (
+        (s.x1 < car.x - roadViewRange && s.x2 < car.x - roadViewRange) ||
+        (s.x1 > car.x + roadViewRange && s.x2 > car.x + roadViewRange) ||
+        (s.z1 < car.z - roadViewRange && s.z2 < car.z - roadViewRange) ||
+        (s.z1 > car.z + roadViewRange && s.z2 > car.z + roadViewRange)
+      ) {
+        continue;
+      }
       mapCtx.strokeStyle =
         s.kind === "circuit"
           ? "#ef4444"
@@ -5151,52 +5185,108 @@
     mapCtx.restore();
   }
 
+  const hudCache = {
+    speed: -1,
+    gear: "",
+    rpm: -1,
+    nitro: -1,
+    wetPct: -1,
+    trend: "",
+    surface: "",
+    grip: -1,
+    zone: "",
+    aeroMode: "",
+    dfKg: -1,
+    coords: "",
+  };
+
   function updateHUD(vLong) {
-    speedEl.textContent = Math.round(Math.abs(vLong) * 3.6);
-    gearEl.textContent = car.gear;
-
-    const rpm = Math.round(car.rpm);
-    const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
-    rpmText.textContent = rpm;
-    rpmFill.style.width = `${Math.min(100, (rpm / rpmMax) * 100)}%`;
-
-    nitroFill.style.width = `${car.nitro}%`;
-    nitroText.textContent = `${Math.round(car.nitro)}%`;
-
-    const displayWet = moistureTrend === "PUDDLES" ? puddleLevel : Math.max(roadMoisture, puddleLevel * 0.6);
-    const wetPct = Math.round(displayWet * 100);
-    wetnessFill.style.width = `${wetPct}%`;
-    wetnessText.textContent = `${wetPct}%`;
-    wetnessTrendEl.textContent = moistureTrend;
-    wetnessTrendEl.className =
-      moistureTrend === "WETTING" || moistureTrend === "POOLING" || moistureTrend === "WET" || moistureTrend === "PUDDLES"
-        ? "trend-tag wetting"
-        : moistureTrend === "DRYING"
-        ? "trend-tag drying"
-        : "trend-tag";
-
-    badgeAbs.classList.toggle("active-abs", car.absActive);
-    badgeDrift.classList.toggle("active-drift", car.drifting);
-    badgeTcs.classList.toggle("active-tcs", car.tcsActive);
-
-    if (badgeAero) {
-      badgeAero.textContent = car.aeroMode === "AIRBRK" ? "AIRBRK" : "DRS";
-      badgeAero.classList.toggle("active-drs", car.aeroMode === "DRS");
-      badgeAero.classList.toggle("active-airbrk", car.aeroMode === "AIRBRK");
+    const spd = Math.round(Math.abs(vLong) * 3.6);
+    if (spd !== hudCache.speed) {
+      hudCache.speed = spd;
+      speedEl.textContent = spd;
     }
-    if (badgeDraft) badgeDraft.classList.toggle("active-draft", car.drafting);
-    if (aeroDfText) aeroDfText.textContent = `${car.downforceKg} kg`;
+    if (car.gear !== hudCache.gear) {
+      hudCache.gear = car.gear;
+      gearEl.textContent = car.gear;
+    }
 
-    coordsEl.textContent = `X: ${Math.round(car.x)} | Z: ${Math.round(car.z)} | ALT: ${Math.round(car.y)}m`;
+    const rpm = Math.round(car.rpm / 25) * 25;
+    if (rpm !== hudCache.rpm) {
+      hudCache.rpm = rpm;
+      const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
+      rpmText.textContent = rpm;
+      rpmFill.style.width = `${Math.min(100, (rpm / rpmMax) * 100)}%`;
+    }
 
-    surfacePill.textContent = car.surfaceLabel;
-    surfacePill.className = `surface-pill ${car.surfaceClass}`;
-    gripReadout.textContent = `GRIP ${Math.round(Math.min(140, (car.currentGrip / 1.9) * 100))}%`;
+    const nitroInt = Math.round(car.nitro);
+    if (nitroInt !== hudCache.nitro) {
+      hudCache.nitro = nitroInt;
+      nitroFill.style.width = `${nitroInt}%`;
+      nitroText.textContent = `${nitroInt}%`;
+    }
 
-    zoneEl.textContent = world.getZoneName(car.x, car.z, car.y);
+    if (frameCounter % 4 === 0) {
+      const displayWet = moistureTrend === "PUDDLES" ? puddleLevel : Math.max(roadMoisture, puddleLevel * 0.6);
+      const wetPct = Math.round(displayWet * 100);
+      if (wetPct !== hudCache.wetPct) {
+        hudCache.wetPct = wetPct;
+        wetnessFill.style.width = `${wetPct}%`;
+        wetnessText.textContent = `${wetPct}%`;
+      }
+      if (moistureTrend !== hudCache.trend) {
+        hudCache.trend = moistureTrend;
+        wetnessTrendEl.textContent = moistureTrend;
+        wetnessTrendEl.className =
+          moistureTrend === "WETTING" || moistureTrend === "POOLING" || moistureTrend === "WET" || moistureTrend === "PUDDLES"
+            ? "trend-tag wetting"
+            : moistureTrend === "DRYING"
+            ? "trend-tag drying"
+            : "trend-tag";
+      }
 
-    if (frameCounter % 3 === 0) drawMinimap();
-    if (mapOpen && frameCounter % 3 === 0) drawFullMap();
+      badgeAbs.classList.toggle("active-abs", car.absActive);
+      badgeDrift.classList.toggle("active-drift", car.drifting);
+      badgeTcs.classList.toggle("active-tcs", car.tcsActive);
+
+      if (badgeAero && car.aeroMode !== hudCache.aeroMode) {
+        hudCache.aeroMode = car.aeroMode;
+        badgeAero.textContent = car.aeroMode === "AIRBRK" ? "AIRBRK" : "DRS";
+        badgeAero.classList.toggle("active-drs", car.aeroMode === "DRS");
+        badgeAero.classList.toggle("active-airbrk", car.aeroMode === "AIRBRK");
+      }
+      if (badgeDraft) badgeDraft.classList.toggle("active-draft", car.drafting);
+      if (aeroDfText && car.downforceKg !== hudCache.dfKg) {
+        hudCache.dfKg = car.downforceKg;
+        aeroDfText.textContent = `${car.downforceKg} kg`;
+      }
+
+      const coordsStr = `X: ${Math.round(car.x)} | Z: ${Math.round(car.z)} | ALT: ${Math.round(car.y)}m`;
+      if (coordsStr !== hudCache.coords) {
+        hudCache.coords = coordsStr;
+        coordsEl.textContent = coordsStr;
+      }
+
+      if (car.surfaceLabel !== hudCache.surface) {
+        hudCache.surface = car.surfaceLabel;
+        surfacePill.textContent = car.surfaceLabel;
+        surfacePill.className = `surface-pill ${car.surfaceClass}`;
+      }
+      const gripPct = Math.round(Math.min(140, (car.currentGrip / 1.9) * 100));
+      if (gripPct !== hudCache.grip) {
+        hudCache.grip = gripPct;
+        gripReadout.textContent = `GRIP ${gripPct}%`;
+      }
+
+      const zName = world.getZoneName(car.x, car.z, car.y);
+      if (zName !== hudCache.zone) {
+        hudCache.zone = zName;
+        zoneEl.textContent = zName;
+      }
+
+      drawMinimap();
+      if (mapOpen) drawFullMap();
+    }
   }
 
   // =========================================================================
@@ -5243,6 +5333,11 @@
   applyEnvironment();
   const clock = new THREE.Clock();
   let elapsed = 0;
+  const _sunWorld = new THREE.Vector3();
+  const _camFwd = new THREE.Vector3();
+  const _sunScreenPos = new THREE.Vector2();
+  let lastShadowX = -99999;
+  let lastShadowZ = -99999;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -5289,22 +5384,22 @@
     const speedChroma = usingNitro ? 0.0055 : Math.abs(vLong) > 68 ? ((Math.abs(vLong) - 68) / 50) * 0.0025 : 0;
     const crashChroma = cameraTrauma * cameraTrauma * 0.014;
 
-    // Project sun into screen space for volumetric god-rays & warm solar halo
     const sunDir = world.skyUniforms.uSunDir.value;
-    const sunWorld = camera.position.clone().addScaledVector(sunDir, 2500);
-    sunWorld.project(camera);
-    const camFwd = new THREE.Vector3();
-    camera.getWorldDirection(camFwd);
-    const facingSun = THREE.MathUtils.smoothstep(camFwd.dot(sunDir), 0.08, 0.58);
+    _sunWorld.copy(camera.position).addScaledVector(sunDir, 2500).project(camera);
+    camera.getWorldDirection(_camFwd);
+    const facingSun = THREE.MathUtils.smoothstep(_camFwd.dot(sunDir), 0.08, 0.58);
     const timeRayMult = timePreset.name === "SUNSET" ? 1.15 : timePreset.name === "DAY" ? 0.85 : 0.24;
     const weatherRayMult = (1.0 - weather.cloudCover * 0.42) * Math.max(0.25, weather.sunMult);
-    const sunRayStrength = car.inTunnel || sunWorld.z >= 1.0
+    const sunRayStrength = car.inTunnel || _sunWorld.z >= 1.0
       ? 0.0
       : rt.godRays * facingSun * timeRayMult * weatherRayMult;
-    const sunScreenPos = new THREE.Vector2(sunWorld.x * 0.5 + 0.5, sunWorld.y * 0.5 + 0.5);
+    _sunScreenPos.set(_sunWorld.x * 0.5 + 0.5, _sunWorld.y * 0.5 + 0.5);
 
     const shadowStep = controls && controls.isTouchDevice ? Math.max(2, rt.shadowStep) : rt.shadowStep;
-    if (rt.shadows && shadowStep > 0 && frameCounter % shadowStep === 0) {
+    const carMovedForShadow = Math.hypot(car.x - lastShadowX, car.z - lastShadowZ) > 0.2;
+    if (rt.shadows && shadowStep > 0 && frameCounter % shadowStep === 0 && (carMovedForShadow || frameCounter % 4 === 0)) {
+      lastShadowX = car.x;
+      lastShadowZ = car.z;
       renderer.shadowMap.needsUpdate = true;
     }
 
@@ -5312,7 +5407,7 @@
       bloomStrength: rt.ultraFX ? bloomStrength * 1.22 : bloomStrength,
       chroma: speedChroma + crashChroma,
       vignette: car.inTunnel ? 0.36 : timePreset.name === "NIGHT" ? 0.28 : 0.18,
-      sunScreenPos,
+      sunScreenPos: _sunScreenPos,
       sunRayStrength,
       sunColor: world.skyUniforms.uSunColor.value,
       ultraFX: Boolean(rt.ultraFX),

@@ -1479,6 +1479,7 @@ window.HorizonWorld = (() => {
         uWaveSimMap: { value: null },
         uSimOrigin: { value: new THREE.Vector2(0, 0) },
         uSimSize: { value: 35.84 },
+        uSimActive: { value: 0.0 },
         uResolution: { value: resolution.clone() },
         uPatchCenter: { value: new THREE.Vector2(0, 0) },
         uTime: { value: 0.0 },
@@ -1501,6 +1502,7 @@ window.HorizonWorld = (() => {
         uniform sampler2D uWaveSimMap;
         uniform vec2 uSimOrigin;
         uniform float uSimSize;
+        uniform float uSimActive;
         uniform vec2 uPatchCenter;
         uniform float uTime;
         uniform float uWaveStrength;
@@ -1534,6 +1536,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
+          if (p.x < -1220.0 || p.x > 1940.0 || p.y < -1520.0 || p.y > 1540.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -1569,11 +1572,11 @@ window.HorizonWorld = (() => {
           vec4 wp = modelMatrix * vec4(position, 1.0);
 
           vec2 relPatch = abs(wp.xz - uPatchCenter);
-          float patchFade = 1.0 - smoothstep(152.0, 206.0, max(relPatch.x, relPatch.y));
+          float patchFade = 1.0 - smoothstep(150.0, 206.0, max(relPatch.x, relPatch.y));
 
           float landDist = signedWaterDist(wp.xz);
           float openWaterMask = smoothstep(0.0, 5.0, landDist);
-          float shoreCalm = (0.15 + 0.85 * smoothstep(2.0, 26.0, max(0.0, landDist))) * openWaterMask;
+          float shoreCalm = (0.14 + 0.86 * smoothstep(2.0, 32.0, max(0.0, landDist))) * openWaterMask;
 
           wp.y -= 3.0 * (1.0 - openWaterMask);
 
@@ -1582,32 +1585,37 @@ window.HorizonWorld = (() => {
           vec3 tX = vec3(1.0, 0.0, 0.0);
           vec3 tZ = vec3(0.0, 0.0, 1.0);
 
+          // 6 non-collinear ocean swells with natural deep-water dispersion (zero geometric grid)
           if (ampScale > 0.002) {
-            addGerstner(wp.xz, vec2( 0.85,  0.52), 0.11, 0.24 * ampScale,  1.65, 0.55, disp, tX, tZ);
-            addGerstner(wp.xz, vec2(-0.62,  0.78), 0.16, 0.17 * ampScale,  2.05, 0.50, disp, tX, tZ);
-            addGerstner(wp.xz, vec2( 0.35, -0.94), 0.24, 0.10 * ampScale, -2.55, 0.45, disp, tX, tZ);
-            addGerstner(wp.xz, vec2(-0.92, -0.38), 0.36, 0.055 * ampScale, 3.10, 0.40, disp, tX, tZ);
+            addGerstner(wp.xz, vec2( 0.89,  0.45), 0.056, 0.34 * ampScale,  1.18, 0.62, disp, tX, tZ);
+            addGerstner(wp.xz, vec2( 0.42,  0.91), 0.089, 0.24 * ampScale,  1.48, 0.58, disp, tX, tZ);
+            addGerstner(wp.xz, vec2(-0.74,  0.67), 0.138, 0.16 * ampScale,  1.86, 0.52, disp, tX, tZ);
+            addGerstner(wp.xz, vec2( 0.28, -0.96), 0.215, 0.10 * ampScale, -2.30, 0.46, disp, tX, tZ);
+            addGerstner(wp.xz, vec2(-0.95, -0.31), 0.320, 0.055 * ampScale, 2.82, 0.40, disp, tX, tZ);
+            addGerstner(wp.xz, vec2(-0.18,  0.98), 0.465, 0.032 * ampScale, 3.45, 0.34, disp, tX, tZ);
           }
 
           float simFoam = 0.0;
-          vec2 simUv = (wp.xz - uSimOrigin) / uSimSize + 0.5;
-          if (openWaterMask > 0.05 && simUv.x > 0.04 && simUv.x < 0.96 && simUv.y > 0.04 && simUv.y < 0.96) {
-            float simEdge = smoothstep(0.04, 0.14, simUv.x) * (1.0 - smoothstep(0.86, 0.96, simUv.x))
-                          * smoothstep(0.04, 0.14, simUv.y) * (1.0 - smoothstep(0.86, 0.96, simUv.y));
-            float sh = sampleSimH(simUv) * simEdge * openWaterMask;
-            float epsUv = 1.0 / 128.0;
-            float shX = sampleSimH(simUv + vec2(epsUv, 0.0)) * simEdge * openWaterMask;
-            float shZ = sampleSimH(simUv + vec2(0.0, epsUv)) * simEdge * openWaterMask;
-            disp.y += sh * 0.52;
-            tX.y += (shX - sh) * 2.0;
-            tZ.y += (shZ - sh) * 2.0;
-            simFoam = clamp(abs(sh) * 1.4 + max(0.0, sh) * 0.85, 0.0, 0.78);
+          if (uSimActive > 0.5 && openWaterMask > 0.05) {
+            vec2 simUv = (wp.xz - uSimOrigin) / uSimSize + 0.5;
+            if (simUv.x > 0.04 && simUv.x < 0.96 && simUv.y > 0.04 && simUv.y < 0.96) {
+              float simEdge = smoothstep(0.04, 0.14, simUv.x) * (1.0 - smoothstep(0.86, 0.96, simUv.x))
+                            * smoothstep(0.04, 0.14, simUv.y) * (1.0 - smoothstep(0.86, 0.96, simUv.y));
+              float sh = sampleSimH(simUv) * simEdge * openWaterMask;
+              float epsUv = 1.0 / 128.0;
+              float shX = sampleSimH(simUv + vec2(epsUv, 0.0)) * simEdge * openWaterMask;
+              float shZ = sampleSimH(simUv + vec2(0.0, epsUv)) * simEdge * openWaterMask;
+              disp.y += sh * 0.65;
+              tX.y += (shX - sh) * 2.4;
+              tZ.y += (shZ - sh) * 2.4;
+              simFoam = clamp(abs(sh) * 1.6 + max(0.0, sh) * 0.95, 0.0, 0.85);
+            }
           }
 
           wp.xyz += disp;
           vWorldPos = wp.xyz;
           vGeoNormal = normalize(cross(tZ, tX));
-          vWaveCrest = disp.y / max(0.25, uWaveStrength * 0.55);
+          vWaveCrest = disp.y / max(0.28, uWaveStrength * 0.72);
           vSimFoam = simFoam;
 
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -1618,6 +1626,7 @@ window.HorizonWorld = (() => {
         uniform sampler2D uWaveSimMap;
         uniform vec2 uSimOrigin;
         uniform float uSimSize;
+        uniform float uSimActive;
         uniform vec2 uResolution;
         uniform float uTime;
         uniform float uRTEnabled;
@@ -1662,25 +1671,51 @@ window.HorizonWorld = (() => {
           return fract(p.x * p.y);
         }
 
-        float noise2D(vec2 p) {
+        // Exact analytical 2D value-noise + gradient (organic wind chop, zero stripe/waffle artifacts)
+        vec3 noise2DGrad(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          vec2 du = 6.0 * f * (1.0 - f);
           float a = hash21(i);
           float b = hash21(i + vec2(1.0, 0.0));
           float c = hash21(i + vec2(0.0, 1.0));
           float d = hash21(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          float k1 = b - a;
+          float k2 = c - a;
+          float k3 = a - b - c + d;
+          return vec3(a + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
         }
 
-        vec2 fineWaveGradient(vec2 p, float t) {
-          vec2 g = vec2(0.0);
-          g += vec2(0.42, 0.28) * cos(p.x * 0.42 + p.y * 0.28 + t * 2.45) * 0.16;
-          g += vec2(-0.34, 0.52) * cos(p.x * -0.34 + p.y * 0.52 - t * 2.85) * 0.14;
-          g += vec2(0.76, -0.58) * cos(p.x * 0.76 - p.y * 0.58 + t * 3.55) * 0.09;
-          g += vec2(-0.92, -0.78) * cos(p.x * -0.92 - p.y * 0.78 + t * 4.25) * 0.065;
-          g += vec2(1.45, 0.88) * cos(p.x * 1.45 + p.y * 0.88 - t * 5.1) * 0.038;
-          return g;
+        // Multi-scale domain-warped organic ocean ripples (returns vec3(height, gradX, gradZ))
+        vec3 organicWaveDetail(vec2 p, float t, float detailFade) {
+          mat2 r1 = mat2( 0.84, -0.54, 0.54,  0.84);
+          mat2 r2 = mat2(-0.42,  0.91, -0.91, -0.42);
+          mat2 r3 = mat2( 0.62,  0.78, -0.78,  0.62);
+
+          // Layer 1: Rolling medium-scale wind chop
+          vec2 p1 = r1 * (p * 0.14) + vec2(t * 0.42, t * 0.24);
+          vec3 n1 = noise2DGrad(p1);
+          vec2 g1 = transpose(r1) * n1.yz * 0.14;
+
+          // Layer 2: Cross-swells warped by Layer 1
+          vec2 p2 = r2 * (p * 0.34 + n1.yz * 1.15) + vec2(-t * 0.68, t * 0.52);
+          vec3 n2 = noise2DGrad(p2);
+          vec2 g2 = transpose(r2) * n2.yz * 0.34;
+
+          float h = n1.x * 0.55 + n2.x * 0.32;
+          vec2 grad = g1 * 1.25 + g2 * 0.68;
+
+          // Layer 3: Crisp near-camera capillary sparkle ripples (fades out cleanly toward horizon)
+          if (detailFade > 0.04) {
+            vec2 p3 = r3 * (p * 0.92 + n2.yz * 0.55) + vec2(t * 1.15, -t * 0.88);
+            vec3 n3 = noise2DGrad(p3);
+            vec2 g3 = transpose(r3) * n3.yz * 0.92;
+            h += n3.x * 0.13 * detailFade;
+            grad += g3 * 0.24 * detailFade;
+          }
+
+          return vec3(h, grad);
         }
 
         vec2 waterRainSlope(vec2 pos, float t) {
@@ -1713,6 +1748,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
+          if (p.x < -1220.0 || p.x > 1940.0 || p.y < -1520.0 || p.y > 1540.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -1736,47 +1772,69 @@ window.HorizonWorld = (() => {
           vec3 V = toCam / max(camDist, 0.0001);
           vec3 L = normalize(uSunDir);
 
-          float distAtten = 1.0 - smoothstep(35.0, 850.0, camDist);
-          vec2 fineG = fineWaveGradient(vWorldPos.xz, uTime) * (0.45 + uWaveStrength * 0.55) * (0.28 + 0.72 * distAtten);
+          float distAtten = 1.0 - smoothstep(28.0, 720.0, camDist);
+          float microFade = 1.0 - smoothstep(18.0, 240.0, camDist);
+
+          vec3 detail = organicWaveDetail(vWorldPos.xz, uTime, microFade);
+          vec2 fineG = detail.yz * (0.48 + uWaveStrength * 0.56) * (0.24 + 0.76 * distAtten);
 
           vec2 simSlope = vec2(0.0);
-          vec2 simUv = (vWorldPos.xz - uSimOrigin) / uSimSize + 0.5;
-          if (simUv.x > 0.04 && simUv.x < 0.96 && simUv.y > 0.04 && simUv.y < 0.96) {
-            float e = 1.0 / 128.0;
-            float hL = sampleSimH(simUv - vec2(e, 0.0));
-            float hR = sampleSimH(simUv + vec2(e, 0.0));
-            float hD = sampleSimH(simUv - vec2(0.0, e));
-            float hU = sampleSimH(simUv + vec2(0.0, e));
-            simSlope = vec2(hL - hR, hD - hU) * 1.35;
+          if (uSimActive > 0.5) {
+            vec2 simUv = (vWorldPos.xz - uSimOrigin) / uSimSize + 0.5;
+            if (simUv.x > 0.04 && simUv.x < 0.96 && simUv.y > 0.04 && simUv.y < 0.96) {
+              float e = 1.0 / 128.0;
+              float hL = sampleSimH(simUv - vec2(e, 0.0));
+              float hR = sampleSimH(simUv + vec2(e, 0.0));
+              float hD = sampleSimH(simUv - vec2(0.0, e));
+              float hU = sampleSimH(simUv + vec2(0.0, e));
+              simSlope = vec2(hL - hR, hD - hU) * 1.75;
+            }
           }
 
-          vec2 rainG = uRainIntensity > 0.05
-            ? waterRainSlope(vWorldPos.xz * 0.55, uTime) * uRainIntensity * distAtten * 0.34
+          vec2 rainG = uRainIntensity > 0.05 && microFade > 0.05
+            ? waterRainSlope(vWorldPos.xz * 0.55, uTime) * uRainIntensity * microFade * 0.34
             : vec2(0.0);
 
           vec3 N = normalize(normalize(vGeoNormal) + vec3(fineG.x + rainG.x + simSlope.x, 0.0, fineG.y + rainG.y + simSlope.y));
           float edgeDist = max(0.0, rawLandDist);
 
-          float foamNoise = noise2D(vWorldPos.xz * 0.42 + vec2(uTime * 0.28, -uTime * 0.22));
-          float shoreWave = 0.5 + 0.5 * sin(edgeDist * 1.4 - uTime * 2.2);
-          float shoreFoam = (1.0 - smoothstep(0.15, 4.2, edgeDist)) * smoothstep(0.26, 0.72, foamNoise + shoreWave * 0.3);
+          // Physically-based Beer-Lambert water color absorption (translucent shallows -> rich deep indigo)
+          float depthEst = edgeDist * 0.11;
+          vec3 absorption = exp(-depthEst * vec3(0.46, 0.14, 0.07));
+          vec3 waterBase = mix(uDeepColor, uShallowColor, clamp(absorption.g * 0.85, 0.0, 1.0));
 
-          float crestFoamNoise = noise2D(vWorldPos.xz * 0.35 + vec2(uTime * 0.4, -uTime * 0.3));
-          float whitecap = smoothstep(0.32, 0.85, vWaveCrest * (0.65 + uWaveStrength * 0.35) + crestFoamNoise * 0.35)
-                         * smoothstep(0.45, 1.3, uWaveStrength) * distAtten * 0.52;
+          // Animated refracted seabed caustics in shallow coastal water
+          if (edgeDist < 38.0 && microFade > 0.02) {
+            float shallowMask = (1.0 - smoothstep(1.5, 38.0, edgeDist)) * microFade;
+            vec2 caustXZ = vWorldPos.xz - (V.xz / max(V.y, 0.35)) * 0.75 + N.xz * 1.25;
+            float cA = noise2DGrad(caustXZ * 0.52 + vec2(uTime * 0.55, uTime * 0.34)).x;
+            float cB = noise2DGrad(caustXZ * 0.78 - vec2(uTime * 0.42, -uTime * 0.48)).x;
+            float caustics = pow(max(0.0, 1.0 - abs(cA - cB) * 2.4), 3.0);
+            waterBase += uShallowColor * caustics * shallowMask * 0.75;
+          }
 
-          float shallowMix = 1.0 - smoothstep(2.0, 46.0, edgeDist);
-          vec2 caustXZ = vWorldPos.xz - (V.xz / max(V.y, 0.35)) * (1.2 - shallowMix * 0.7) + N.xz * 1.4;
-          float caustics = noise2D(caustXZ * 0.55 + vec2(uTime * 0.65, uTime * 0.42))
-                         * noise2D(caustXZ * 0.74 - vec2(uTime * 0.48, -uTime * 0.55));
-          vec3 waterBase = mix(uDeepColor, uShallowColor, shallowMix);
-          waterBase += uShallowColor * pow(caustics, 1.8) * shallowMix * 0.68;
-
+          // Sunlit emerald-turquoise subsurface scattering glowing through lifted wave crests
           float NdotL = max(dot(N, L), 0.0);
-          float troughShade = clamp(0.76 + vWaveCrest * 0.28 + NdotL * 0.35, 0.58, 1.28);
+          float crestHeight = clamp(vWaveCrest * 0.65 + (detail.x - 0.5) * 0.55, -0.5, 1.0);
+          float troughShade = clamp(0.74 + crestHeight * 0.28 + NdotL * 0.34, 0.54, 1.28);
           waterBase *= troughShade;
-          float sss = smoothstep(-0.1, 0.75, vWaveCrest) * (0.28 + 0.72 * pow(max(dot(V, -L), 0.0), 2.8));
-          waterBase += mix(uShallowColor, vec3(0.14, 0.68, 0.68), 0.45) * sss * 0.62;
+
+          float backScatter = pow(max(dot(V, -L + N * 0.35), 0.0), 3.2);
+          float sss = smoothstep(-0.08, 0.78, crestHeight) * (0.24 + 0.76 * backScatter);
+          waterBase += mix(uShallowColor, vec3(0.08, 0.78, 0.72), 0.55) * sss * (0.55 + 0.45 * max(uSunColor.r, 0.2));
+
+          // Rolling shore-break foam + laced open-ocean whitecaps
+          float foamCell = noise2DGrad(vWorldPos.xz * 0.58 + N.xz * 1.6 + vec2(uTime * 0.34, -uTime * 0.26)).x;
+          float foamFine = noise2DGrad(vWorldPos.xz * 1.65 - vec2(uTime * 0.48, uTime * 0.32)).x;
+          float foamLace = smoothstep(0.32, 0.74, foamCell * 0.65 + foamFine * 0.35);
+
+          float breakerWave = pow(0.5 + 0.5 * sin(edgeDist * 1.15 - uTime * 2.4 + foamCell * 2.6), 2.0);
+          float shoreEdge = 1.0 - smoothstep(0.1, 4.8, edgeDist);
+          float breakerBand = (1.0 - smoothstep(0.8, 12.0, edgeDist)) * breakerWave * 0.55;
+          float shoreFoam = clamp((shoreEdge + breakerBand) * foamLace * 1.35, 0.0, 0.88);
+
+          float whitecap = smoothstep(0.36, 0.82, crestHeight * (0.72 + uWaveStrength * 0.35) + foamLace * 0.32)
+                         * smoothstep(0.42, 1.25, uWaveStrength) * distAtten * foamLace * 0.62;
 
           vec3 toFrag = vWorldPos - uCarPos;
           float carDist = length(toFrag.xz);
@@ -1785,26 +1843,26 @@ window.HorizonWorld = (() => {
           if (uRTEnabled > 0.5) {
             vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
             vec2 rawReflUv = vec2(screenUv.x, 1.0 - screenUv.y)
-              + vec2(N.x * 0.042, N.z * 0.082) * (0.5 + uWaveStrength * 0.38) * (0.3 + 0.7 * distAtten);
-            vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
-            float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
+              + vec2(N.x * 0.048, N.z * 0.092) * (0.45 + uWaveStrength * 0.42) * (0.28 + 0.72 * distAtten);
+            vec2 edgeUV = min(rawReflUv, 1.0 - rawReflUv);
+            float edgeMask = smoothstep(0.0, 0.08, min(edgeUV.x, edgeUV.y));
             vec2 reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-            float reflBlur = 0.0018 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.001;
+            float reflBlur = 0.0016 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.0009;
             vec3 rtSample = sampleWaterRT(reflUv, reflBlur) * 1.12;
             vec3 Rdir = reflect(-V, N);
             vec3 skyFallback = mix(uFogColor * 0.92, uFogColor * 1.18 + uSunColor * 0.25, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
             vec3 reflColor = mix(skyFallback, rtSample, edgeMask);
 
             float NdotV = max(dot(N, V), 0.0);
-            float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.2);
-            color = mix(waterBase, reflColor * (0.96 + 0.16 * min(1.5, uReflBoost)), clamp(fresnel * (0.95 + 0.22 * uReflBoost), 0.16, 0.97));
+            float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.4);
+            color = mix(waterBase, reflColor * (0.96 + 0.14 * min(1.5, uReflBoost)), clamp(fresnel * (0.94 + 0.20 * uReflBoost), 0.14, 0.97));
 
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
-            float glitter = pow(NdotH, 540.0) * 5.2;
-            float midSpec = pow(NdotH, 68.0) * 0.72;
-            float broadSheen = pow(NdotH, 14.0) * 0.14;
+            float glitter = pow(NdotH, 620.0) * 5.8 * (0.45 + 0.55 * microFade);
+            float midSpec = pow(NdotH, 76.0) * 0.68;
+            float broadSheen = pow(NdotH, 16.0) * 0.12;
             color += uSunColor * (glitter + midSpec + broadSheen);
 
             if (uHeadlightsOn > 0.5 && carDist < 72.0 && abs(toFrag.y) < 12.0) {
@@ -1817,11 +1875,14 @@ window.HorizonWorld = (() => {
               color += vec3(0.15, 0.8, 1.0) * (1.0 - smoothstep(1.0, 18.0, carDist)) * 0.75;
             }
           } else {
-            color = waterBase * (0.72 + NdotL * 0.62);
+            vec3 H = normalize(L + V);
+            float NdotH = max(dot(N, H), 0.0);
+            color = waterBase * (0.74 + NdotL * 0.62) + uSunColor * (pow(NdotH, 240.0) * 1.8 + pow(NdotH, 32.0) * 0.28);
           }
 
-          float totalFoam = clamp(shoreFoam * 0.55 + whitecap + vSimFoam * 0.62, 0.0, 0.82);
-          color = mix(color, vec3(0.84, 0.92, 0.98) * (0.45 + 0.55 * max(uSunColor.r, 0.35)), totalFoam);
+          float totalFoam = clamp(shoreFoam + whitecap + vSimFoam * 0.68, 0.0, 0.88);
+          vec3 foamLit = vec3(0.88, 0.94, 0.99) * (0.42 + 0.58 * max(uSunColor.r, 0.35));
+          color = mix(color, foamLit, totalFoam);
 
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
           color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -2300,7 +2361,7 @@ window.HorizonWorld = (() => {
     const waterMat = createWaterMaterial(reflTarget.texture, drawingBufferSize);
     const waterGroup = new THREE.Group();
     const WATER_NEAR_SIZE = 420;
-    const WATER_NEAR_SEGS = 104;
+    const WATER_NEAR_SEGS = 76;
     const WATER_GRID_STEP = WATER_NEAR_SIZE / WATER_NEAR_SEGS;
 
     const waterNearGeo = new THREE.PlaneGeometry(WATER_NEAR_SIZE, WATER_NEAR_SIZE, WATER_NEAR_SEGS, WATER_NEAR_SEGS);
@@ -6103,10 +6164,10 @@ window.HorizonWorld = (() => {
     const wakeMatBase = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
 
     function sampleGerstnerWaveHeight(x, z, t, waveStrength) {
-      const w1 = Math.sin((0.85 * x + 0.52 * z) * 0.11 + t * 1.65) * 0.24;
-      const w2 = Math.sin((-0.62 * x + 0.78 * z) * 0.16 + t * 2.05) * 0.17;
-      const w3 = Math.sin((0.35 * x - 0.94 * z) * 0.24 - t * 2.55) * 0.1;
-      return (w1 + w2 + w3) * waveStrength * 0.85;
+      const w1 = Math.sin((0.89 * x + 0.45 * z) * 0.056 + t * 1.18) * 0.34;
+      const w2 = Math.sin((0.42 * x + 0.91 * z) * 0.089 + t * 1.48) * 0.24;
+      const w3 = Math.sin((-0.74 * x + 0.67 * z) * 0.138 + t * 1.86) * 0.16;
+      return (w1 + w2 + w3) * waveStrength * 0.82;
     }
 
     function createBoat(kind, accentHex) {
@@ -6527,9 +6588,9 @@ window.HorizonWorld = (() => {
     // =========================================================================
     // 16B. TOROIDAL 1-DRAW-CALL 3D GRASS FIELD (ZERO OVERLAP WITH ROADS & RAMPS)
     // =========================================================================
-    const GRASS_GRID = 64;
+    const GRASS_GRID = 52;
     const GRASS_HALF = GRASS_GRID >> 1;
-    const GRASS_STEP = 1.65;
+    const GRASS_STEP = 1.85;
     const GRASS_COUNT = GRASS_GRID * GRASS_GRID;
 
     function createGrassTuftGeometry() {
@@ -7461,6 +7522,7 @@ window.HorizonWorld = (() => {
 
     function stepWaterSim(renderer, dt, elapsed, carState, spec, rainIntensity, impactPulse = 0) {
       if (!renderer) return;
+      waterMat.uniforms.uSimActive.value = carState.inWater ? 1.0 : 0.0;
       if (!simInitialized) resetWaterSim(renderer, carState.x, carState.z);
 
       const pLvl = puddle3DMat.uniforms.uPuddleLevel.value;
@@ -7817,6 +7879,7 @@ window.HorizonWorld = (() => {
       skyDome,
       skyUniforms,
       groundGroup,
+      grassBladesMesh,
       waterGroup,
       roadGroup,
       roadShadowGroup,
