@@ -97,12 +97,12 @@ window.HorizonRoads = (() => {
 
   // Merge-gap zones where existing skyway/bridge barriers & poles open cleanly for diversions
   const MERGE_OPENINGS = [
-    { minX: 1130, maxX: 1255, minZ: -1158, maxZ: -1115, minY: 8, maxY: 16, side: 1 },
-    { minX: -255, maxX: -195, minZ: 45, maxZ: 76, minY: 8, maxY: 16, side: 1 },
-    { minX: -88, maxX: -56, minZ: 225, maxZ: 300, minY: 18, maxY: 26, side: -1 },
-    { minX: -88, maxX: -56, minZ: 485, maxZ: 560, minY: 18, maxY: 26, side: 1 },
-    { minX: -88, maxX: -56, minZ: 720, maxZ: 795, minY: 18, maxY: 26, side: 1 },
-    { minX: 860, maxX: 925, minZ: -16, maxZ: 16, minY: 1, maxY: 10, side: -1 },
+    { minX: 1138, maxX: 1218, minZ: -1158, maxZ: -1115, minY: 8, maxY: 16, side: 1 },
+    { minX: -234, maxX: -190, minZ: 45, maxZ: 76, minY: 8, maxY: 16, side: 1 },
+    { minX: -88, maxX: -56, minZ: 242, maxZ: 294, minY: 18, maxY: 26, side: -1 },
+    { minX: -88, maxX: -56, minZ: 512, maxZ: 562, minY: 18, maxY: 26, side: 1 },
+    { minX: -88, maxX: -56, minZ: 745, maxZ: 806, minY: 18, maxY: 26, side: 1 },
+    { minX: 882, maxX: 938, minZ: -16, maxZ: 16, minY: 0.5, maxY: 10, side: -1 },
   ];
 
   function isMergeOpening(x, z, y, side = 0) {
@@ -393,7 +393,10 @@ window.HorizonRoads = (() => {
         mat: roadMatCity,
         halfW: 7.0,
         segs: 72,
-        barriers: false,
+        barriers: true,
+        lowGuardrail: true,
+        openStartM: 14,
+        openEndM: 14,
         pts: [
           [1080, 0.046, 260],
           [1146, 0.046, 316],
@@ -711,16 +714,25 @@ window.HorizonRoads = (() => {
           }
           if (cfg.piers && my > 5.2 && i % 5 === 2) {
             const onStreet = isOnFlatRoad && isOnFlatRoad(mx, mz);
-            if (!onStreet) {
+            const onLowerBridge =
+              (Math.abs(mx) < 16 && mz > 370 && mz < 650) ||
+              (Math.abs(mx - 1280) < 16 && mz > 350 && mz < 650) ||
+              (Math.abs(mz) < 16 && mx > 310 && mx < 970) ||
+              (Math.abs(mx + 72) < 14 && mz > -230 && mz < 1190) ||
+              (Math.abs(mz - 60) < 14 && mx > -965 && mx < 205);
+            if (!onStreet && !onLowerBridge) {
               pierBatch.push({ x: mx, y: (my - 3.0) * 0.5, z: mz, sx: 1.6, sy: my + 2.0, sz: 1.6, rx: 0, ry: 0, rz: 0 });
               addCircleCollider(mx, mz, 1.1, -2, my - 1.5, false);
             }
           }
         }
 
-        // Elevated side concrete barriers & rails
-        const openEnd = cfg.openEnds || 0;
-        if (cfg.barriers && uMid > openEnd && uMid < 1.0 - openEnd) {
+        // Elevated & coastal side concrete barriers (meter-based merge openings instead of %)
+        const totalCorridorLen = samples[cfg.segs].dist || 1;
+        const distMid = (a.dist + b.dist) * 0.5;
+        const openStartM = cfg.openStartM !== undefined ? cfg.openStartM : 18;
+        const openEndM = cfg.openEndM !== undefined ? cfg.openEndM : 18;
+        if (cfg.barriers && distMid > openStartM && distMid < totalCorridorLen - openEndM) {
           [-1, 1].forEach((side) => {
             const bx = mx + a.rx * side * (cfg.halfW + 0.48);
             const bz = mz + a.rz * side * (cfg.halfW + 0.48);
@@ -947,8 +959,34 @@ window.HorizonRoads = (() => {
       return best;
     }
 
+    function querySegmentsInRadius(x, z, radius) {
+      const minCX = Math.floor((x - radius) / SEG_CELL);
+      const maxCX = Math.floor((x + radius) / SEG_CELL);
+      const minCZ = Math.floor((z - radius) / SEG_CELL);
+      const maxCZ = Math.floor((z + radius) / SEG_CELL);
+      if (minCX === maxCX && minCZ === maxCZ) {
+        return segGrid.get(`${minCX},${minCZ}`) || null;
+      }
+      const out = [];
+      const seen = new Set();
+      for (let gx = minCX; gx <= maxCX; gx++) {
+        for (let gz = minCZ; gz <= maxCZ; gz++) {
+          const list = segGrid.get(`${gx},${gz}`);
+          if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (!seen.has(s)) {
+              seen.add(s);
+              out.push(s);
+            }
+          }
+        }
+      }
+      return out.length ? out : null;
+    }
+
     function isPointOnRoad(x, z, pad = 1.4, maxHeight = 3.2) {
-      const list = querySegmentsNear(x, z);
+      const list = querySegmentsInRadius(x, z, pad + 12);
       if (!list) return false;
       for (let i = 0; i < list.length; i++) {
         const s = list[i];
@@ -964,7 +1002,7 @@ window.HorizonRoads = (() => {
     }
 
     function isNearAnyCorridor(x, z, pad = 6.0) {
-      const list = querySegmentsNear(x, z);
+      const list = querySegmentsInRadius(x, z, pad + 12);
       if (!list) return false;
       for (let i = 0; i < list.length; i++) {
         const s = list[i];

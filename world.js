@@ -2406,9 +2406,8 @@ window.HorizonWorld = (() => {
       return Boolean(window.HorizonRoads && window.HorizonRoads.isMergeOpening(x, z, y, side));
     }
 
-    function addHighwayGantry(x, z, rotY, title, subtitle, arrow = "↑", yBase = 0) {
+    function addHighwayGantry(x, z, rotY, title, subtitle, arrow = "↑", yBase = 0, spanHalf = 13.0) {
       const g = new THREE.Group();
-      const spanHalf = 13.0;
 
       [-spanHalf, spanHalf].forEach((lx) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.45, 11.2, 8), gantrySteelMat);
@@ -2455,14 +2454,13 @@ window.HorizonWorld = (() => {
     addHighwayGantry(0, -905, Math.PI, "ALPINE RIDGE TUNNEL", "METRO BAY CITY");
     addHighwayGantry(435, -1140, Math.PI / 2, "COASTAL VIADUCT", "SOLARA MESA · PALM");
     addHighwayGantry(1280, -355, 0, "COASTAL VIADUCT", "PINECREST · SOLARA");
-    addHighwayGantry(0, 352, Math.PI, "APEXIA SKYWAY BRIDGE", "APEXIA METROPOLIS & GP");
+    addHighwayGantry(0, 368, Math.PI, "APEXIA SKYWAY BRIDGE", "APEXIA METROPOLIS & GP");
     addHighwayGantry(1280, 336, Math.PI, "GRAND PRIX BRIDGE", "APEXIA GP CIRCUIT");
     addHighwayGantry(-565, 720, Math.PI / 2, "KUROSHIO HARBOR LINK", "APEXIA METROPOLIS");
     addHighwayGantry(-395, 720, -Math.PI / 2, "KUROSHIO HARBOR LINK", "KUROSHIO NEON DISTRICT");
-    addHighwayGantry(-72, 185, 0, "METRO-APEXIA SKYWAY", "UPPER LEVEL +22M", "↑", 22.0);
-    addHighwayGantry(-310, 60, -Math.PI / 2, "KUROSHIO SKYWAY", "NEON EXPRESSWAY", "↑", 11.5);
-    addHighwayGantry(1350, -1140, Math.PI / 2, "SOLARA SKYWAY", "TECH TERRACE CITY", "↑", 12.04);
-
+    addHighwayGantry(-72, 185, 0, "METRO-APEXIA SKYWAY", "UPPER LEVEL +22M", "↑", 22.0, 9.6);
+    addHighwayGantry(-310, 60, -Math.PI / 2, "KUROSHIO SKYWAY", "NEON EXPRESSWAY", "↑", 11.5, 9.6);
+    addHighwayGantry(1350, -1140, Math.PI / 2, "SOLARA SKYWAY", "TECH TERRACE CITY", "↑", 12.04, 10.2);
     // 7A) Golden Bay Suspension Bridge (X = 320 -> 960, Z = 0)
     const bridgeSegs = 48;
     const bridgeSamples = [];
@@ -2591,7 +2589,10 @@ window.HorizonWorld = (() => {
         catsEyeWhiteBatch.push({ x: cfg.x + (cfg.halfW - 0.8), y: my + 0.08, z: mz });
 
         if (i % 3 === 1) {
-          if (my > 2.5) pushOriented(pierBatch, cfg.x, (my - 4) * 0.5, mz, 2.2, my + 4, 2.2);
+          if (my > 2.5) {
+            pushOriented(pierBatch, cfg.x, (my - 4) * 0.5, mz, 2.2, my + 4, 2.2);
+            addCircleCollider(cfg.x, mz, 1.4, -2, my, false);
+          }
           highwayLampBatch.push({ x: cfg.x + (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
           highwayLampBatch.push({ x: cfg.x - (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
         }
@@ -2660,7 +2661,10 @@ window.HorizonWorld = (() => {
         const pitch = Math.atan2(b.y - a.y, b.x - a.x);
 
         pushOriented(girderBatch, mx, my - 0.9, cfg.z, segLen + 0.35, 1.8, cfg.halfW * 2 + 1.8, 0, 0, pitch);
-        if (i % 4 === 2 && my > 2.5) pushOriented(pierBatch, mx, (my - 4) * 0.5, cfg.z, 2.0, my + 4, 2.0);
+        if (i % 4 === 2 && my > 2.5) {
+          pushOriented(pierBatch, mx, (my - 4) * 0.5, cfg.z, 2.0, my + 4, 2.0);
+          addCircleCollider(mx, cfg.z, 1.3, -2, my, false);
+        }
         if (i % 3 === 1) {
           highwayLampBatch.push({ x: mx, y: my, z: cfg.z - (cfg.halfW + 0.8), rotY: 0 });
           highwayLampBatch.push({ x: mx, y: my, z: cfg.z + (cfg.halfW + 0.8), rotY: Math.PI });
@@ -2881,6 +2885,7 @@ window.HorizonWorld = (() => {
       const flank = new THREE.Mesh(new THREE.BoxGeometry(120, 48, tunnelLen - 6), rockMat);
       flank.position.set(cx, 22, tunnelMidZ);
       scene.add(flank);
+      addAABB(cx - 60, cx + 60, TUNNEL.endZ + 3, TUNNEL.startZ - 3, -2, 46, false);
     });
 
     const peakData = [
@@ -2947,7 +2952,10 @@ window.HorizonWorld = (() => {
       catsEyeWhiteBatch.push({ x: mx, y: my + 0.08, z: -1140 + (VIADUCT.halfW - 0.8) });
 
       if (i % 3 === 1) {
-        if (my > 3) pushOriented(pierBatch, mx, (my - 4) * 0.5, -1140, 2.4, my + 4, 2.4);
+        if (my > 3) {
+          pushOriented(pierBatch, mx, (my - 4) * 0.5, -1140, 2.4, my + 4, 2.4);
+          addCircleCollider(mx, -1140, 1.5, -2, my, false);
+        }
         highwayLampBatch.push({ x: mx, y: my, z: -1140 - (VIADUCT.halfW + 0.8), rotY: 0 });
       }
 
@@ -2992,6 +3000,7 @@ window.HorizonWorld = (() => {
 
       if (i % 3 === 1) {
         pushOriented(pierBatch, mx, (VIADUCT.deckH - 4) * 0.5, mz, 2.4, VIADUCT.deckH + 4, 2.4);
+        addCircleCollider(mx, mz, 1.5, -2, VIADUCT.deckH, false);
         if (i >= 7) {
           const outerR = VIADUCT.curveR + VIADUCT.halfW + 0.8;
           highwayLampBatch.push({
@@ -3041,10 +3050,16 @@ window.HorizonWorld = (() => {
       catsEyeWhiteBatch.push({ x: 1280 + (VIADUCT.halfW - 0.8), y: my + 0.08, z: mz });
 
       if (i % 3 === 1) {
-        if (my > 3 && mz < -780) {
-          [-1, 1].forEach((side) => pushOriented(pierBatch, 1280 + side * (VIADUCT.halfW + 0.9), (my - 3) * 0.5, mz, 1.2, my + 2, 1.2));
-        } else if (my > 3) {
+        const inSolaraCross = Math.abs(mz + 960) < 16 || Math.abs(mz + 840) < 13;
+        if (my > 3 && mz < -780 && !inSolaraCross) {
+          [-1, 1].forEach((side) => {
+            const px = 1280 + side * (VIADUCT.halfW + 0.9);
+            pushOriented(pierBatch, px, (my - 3) * 0.5, mz, 1.2, my + 2, 1.2);
+            addCircleCollider(px, mz, 0.85, -2, my, false);
+          });
+        } else if (my > 3 && mz >= -780) {
           pushOriented(pierBatch, 1280, (my - 4) * 0.5, mz, 2.4, my + 4, 2.4);
+          addCircleCollider(1280, mz, 1.5, -2, my, false);
         }
         highwayLampBatch.push({ x: 1280 + (VIADUCT.halfW + 0.8), y: my, z: mz, rotY: Math.PI / 2 });
       }
@@ -3324,6 +3339,14 @@ window.HorizonWorld = (() => {
       arch.position.set(sample.x, 0, sample.z);
       arch.rotation.y = yaw;
       scene.add(arch);
+
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      [-span, span].forEach((lx) => {
+        const wx = sample.x + lx * cosY;
+        const wz = sample.z - lx * sinY;
+        addCircleCollider(wx, wz, 0.85, -2, 11, false);
+      });
     }
 
     buildCircuitArch(circuitSamples[startIdx], "APEXIA GRAND PRIX", 0xef4444, true);
@@ -3724,7 +3747,7 @@ window.HorizonWorld = (() => {
       { x: 0, z: 720, halfW: 12.2, phaseIdx: 0 },
       { x: 0, z: 950, halfW: 12.2, phaseIdx: 1 },
       { x: 0, z: 1200, halfW: 12.2, phaseIdx: 2 },
-      { x: 340, z: 950, halfW: 11.8, phaseIdx: 0 },
+      { x: 340, z: 950, halfW: 11.8, phaseIdx: 0, flipCorners: true },
       { x: -860, z: 280, halfW: 12.2, phaseIdx: 0 },
       { x: -860, z: 720, halfW: 12.2, phaseIdx: 1 },
       { x: 1520, z: -960, halfW: 12.2, phaseIdx: 2 },
@@ -3739,10 +3762,17 @@ window.HorizonWorld = (() => {
       const d = cfg.halfW;
       const poleH = 8.4;
 
-      [
-        { px: d, pz: d, armDirX: -1, armDirZ: -1 },
-        { px: -d, pz: -d, armDirX: 1, armDirZ: 1 },
-      ].forEach(({ px, pz, armDirX, armDirZ }) => {
+      const corners = cfg.flipCorners
+        ? [
+            { px: d, pz: -d, armDirX: -1, armDirZ: 1 },
+            { px: -d, pz: d, armDirX: 1, armDirZ: -1 },
+          ]
+        : [
+            { px: d, pz: d, armDirX: -1, armDirZ: -1 },
+            { px: -d, pz: -d, armDirX: 1, armDirZ: 1 },
+          ];
+
+      corners.forEach(({ px, pz, armDirX, armDirZ }) => {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, poleH, 7), tlPoleMat);
         pole.position.set(px, poleH * 0.5, pz);
         g.add(pole);
@@ -4370,6 +4400,13 @@ window.HorizonWorld = (() => {
     const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 });
     const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 });
 
+    const validTrees = treeBatch.filter((t) => isClearOfRoadsAndWater(t.x, t.z, 2.2, 2.2));
+    treeBatch.length = 0;
+    validTrees.forEach((t) => {
+      treeBatch.push(t);
+      addCircleCollider(t.x, t.z, 0.55 * t.s, -2, 8 * t.s, false);
+    });
+
     if (treeBatch.length) {
       const nTrees = treeBatch.length;
       const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.58, 3.8, 7), trunkMat, nTrees);
@@ -4452,6 +4489,7 @@ window.HorizonWorld = (() => {
         dummy.position.set(l.x, 8.6, l.z);
         dummy.updateMatrix();
         bulbInst.setMatrixAt(i, dummy.matrix);
+        addCircleCollider(l.x, l.z, 0.35, -2, 9, false);
       });
       poleInst.instanceMatrix.needsUpdate = true;
       bulbInst.instanceMatrix.needsUpdate = true;
