@@ -1326,3 +1326,22 @@ body.touch-mode .sectors-row {
 .hud-btn.rt-ultra span {
   color: #fde047;
 }
+.fps-badge {
+  cursor: default;
+  pointer-events: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.fps-badge.fps-good span { color: #4ade80; }
+.fps-badge.fps-mid  span { color: #facc15; }
+.fps-badge.fps-low  span { color: #f87171; }
+
+#btn-fps.fps-max {
+  border-color: #22d3ee;
+  background: rgba(8, 145, 178, 0.35);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+}
+
+#btn-fps.fps-max span {
+  color: #67e8f9;
+}

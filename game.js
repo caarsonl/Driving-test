@@ -163,8 +163,16 @@
     },
   ];
 
-  let rtLevelIdx = 2; // Starts on MEDIUM (smooth 60 FPS with rich RT, press [T] to cycle OFF -> XHIGH)
+  let rtLevelIdx = 2;
   let currentCubeSize = 256;
+
+  // Higher FPS Mode: OFF (fixed native) | AUTO (dynamic 60 FPS scaler) | MAX (aggressive max-FPS boost)
+  const FPS_MODES = ["OFF", "AUTO", "MAX"];
+  let fpsModeIdx = 1; // Starts on AUTO so even HIGH/ULTRA stay smooth
+  let dynScale = 1.0;
+  let fpsFrames = 0;
+  let fpsTimeAccum = 0;
+  let liveFps = 60;
 
   const reflTarget = new THREE.WebGLRenderTarget(
     Math.max(256, Math.floor(window.innerWidth * RT_PRESETS[rtLevelIdx].planarScale)),
@@ -2063,9 +2071,10 @@
     const rt = RT_PRESETS[rtLevelIdx];
     rtEnabled = rt.enabled;
 
-    // Dynamically adjust DPR, planar reflection RT, and CubeMap resolution for the active RT tier
-    const dpr = Math.min(window.devicePixelRatio, rt.dprCap);
-    if (Math.abs(renderer.getPixelRatio() - dpr) > 0.01) {
+    const fpsMode = FPS_MODES[fpsModeIdx];
+    const scaleMult = fpsMode === "MAX" ? 0.72 : fpsMode === "AUTO" ? dynScale : 1.0;
+    const dpr = Math.max(0.65, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
+    if (Math.abs(renderer.getPixelRatio() - dpr) > 0.03) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.getDrawingBufferSize(drawingBufferSize);
@@ -2075,12 +2084,13 @@
     }
 
     if (rt.enabled) {
-      const rw = Math.max(256, Math.floor(window.innerWidth * rt.planarScale));
-      const rh = Math.max(256, Math.floor(window.innerHeight * rt.planarScale));
-      if (reflTarget.width !== rw || reflTarget.height !== rh) {
+      const pScale = rt.planarScale * (fpsMode === "MAX" ? 0.58 : Math.min(1.0, scaleMult + 0.08));
+      const rw = Math.max(192, Math.floor(window.innerWidth * pScale));
+      const rh = Math.max(192, Math.floor(window.innerHeight * pScale));
+      if (Math.abs(reflTarget.width - rw) > 8 || Math.abs(reflTarget.height - rh) > 8) {
         reflTarget.setSize(rw, rh);
       }
-      rebuildCubeCamera(rt.cubeSize);
+      rebuildCubeCamera(fpsMode === "MAX" ? Math.min(192, rt.cubeSize) : rt.cubeSize);
     }
     if (rt.shadows) {
       setShadowMapResolution(rt.shadowMapSize || 2048);
@@ -2112,10 +2122,20 @@
     }
     if (world.sidewalkMat) {
       world.sidewalkMat.envMap = rt.ultraFX ? cubeRenderTarget.texture : null;
-      world.sidewalkMat.envMapIntensity = rt.ultraFX ? 0.55 : 0.0;
-      world.sidewalkMat.roughness = rt.ultraFX ? 0.64 : 0.86;
+      world.sidewalkMat.envMapIntensity = rt.ultraFX ? 0.22 : 0.0;
+      world.sidewalkMat.roughness = rt.ultraFX ? 0.80 : 0.88;
       world.sidewalkMat.needsUpdate = true;
     }
+
+    const fpsBtn = document.getElementById("btn-fps");
+    const fpsModeLbl = document.getElementById("fps-mode-label");
+    if (fpsModeLbl) fpsModeLbl.textContent = fpsMode;
+    if (fpsBtn) {
+      fpsBtn.classList.toggle("active", fpsMode !== "OFF");
+      fpsBtn.classList.toggle("fps-max", fpsMode === "MAX");
+    }
+
+    world.skyUniforms.uCloudSteps.value = fpsMode === "MAX" ? Math.min(5, rt.cloudSteps) : rt.cloudSteps;
 
     bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
     bodyMat.envMapIntensity = rt.carEnv;
@@ -2222,9 +2242,18 @@
   function toggleRayTracing() {
     rtLevelIdx = (rtLevelIdx + 1) % RT_PRESETS.length;
     lastCubeFrame = -999;
+    dynScale = 1.0;
     applyEnvironment();
     if (RT_PRESETS[rtLevelIdx].shadows) renderer.shadowMap.needsUpdate = true;
     showBanner(`RAY TRACING: ${RT_PRESETS[rtLevelIdx].name}`);
+  }
+
+  function cycleFpsMode() {
+    fpsModeIdx = (fpsModeIdx + 1) % FPS_MODES.length;
+    dynScale = 1.0;
+    applyEnvironment();
+    const m = FPS_MODES[fpsModeIdx];
+    showBanner(m === "MAX" ? "FPS BOOST: MAX PERFORMANCE" : m === "AUTO" ? "FPS BOOST: AUTO 60 FPS" : "FPS BOOST: OFF (NATIVE)");
   }
 
   function toggleTraffic() {
@@ -2299,6 +2328,7 @@
     if (garageOpen || mapOpen) return;
 
     if (code === "KeyL") toggleSiren();
+    if (code === "KeyB") cycleFpsMode();
     if (code === "KeyT") toggleRayTracing();
     if (code === "KeyP") toggleTraffic();
     if (code === "KeyV") cycleWeather();
@@ -4913,16 +4943,18 @@
     const prevSplashVis = world.rainSplashGroup.visible;
     const prevGpsVis = gpsChevronGroup.visible;
     const prevSparkVis = sparkGroup.visible;
+    const prevPedVis = world.pedGroup ? world.pedGroup.visible : false;
     const prevCloudSteps = world.skyUniforms.uCloudSteps.value;
     const prevShadowEnabled = renderer.shadowMap.enabled;
-    const prevGrassVis = world.grassBladesMesh ? world.grassBladesMesh.visible : true;
+    const fpsMode = FPS_MODES[fpsModeIdx];
 
-    // Fast analytical sky clouds + zero redundant shadow passes inside reflection captures (60-80% faster!)
     world.skyUniforms.uCloudSteps.value = 4.0;
     renderer.shadowMap.enabled = false;
     if (world.grassBladesMesh) world.grassBladesMesh.visible = false;
+    if (world.pedGroup) world.pedGroup.visible = false;
 
-    const planarStep = controls && controls.isTouchDevice ? Math.max(2, rt.planarStep) : rt.planarStep;
+    const basePlanarStep = fpsMode === "MAX" ? Math.max(2, rt.planarStep + 1) : rt.planarStep;
+    const planarStep = controls && controls.isTouchDevice ? Math.max(2, basePlanarStep) : basePlanarStep;
     const runPlanar = planarStep > 0 && frameCounter % planarStep === 0;
     if (runPlanar) {
       mirrorCamera.fov = camera.fov;
@@ -4995,10 +5027,10 @@
       world.rainSplashGroup.visible = prevSplashVis;
     }
 
-    // Restore full volumetric clouds, grass & shadows for the main camera render
     world.skyUniforms.uCloudSteps.value = prevCloudSteps;
     renderer.shadowMap.enabled = prevShadowEnabled;
-    if (world.grassBladesMesh) world.grassBladesMesh.visible = prevGrassVis && car.y < 14.0;
+    if (world.pedGroup) world.pedGroup.visible = prevPedVis;
+    if (world.grassBladesMesh) world.grassBladesMesh.visible = fpsMode !== "MAX" && car.y < 14.0;
   }
 
   // =========================================================================
@@ -5304,6 +5336,7 @@
   bindButton("btn-map", () => toggleMap());
   bindButton("btn-garage", () => toggleGarage());
   bindButton("btn-siren", toggleSiren);
+  bindButton("btn-fps", cycleFpsMode);
   bindButton("btn-rt", toggleRayTracing);
   bindButton("btn-traffic", toggleTraffic);
   bindButton("btn-weather", cycleWeather);
@@ -5338,12 +5371,44 @@
   const _sunScreenPos = new THREE.Vector2();
   let lastShadowX = -99999;
   let lastShadowZ = -99999;
+  const fpsBadgeEl = document.getElementById("fps-badge");
+  const fpsValEl = document.getElementById("fps-value");
+
+  function updateFpsAndScaler(rawDt) {
+    fpsFrames++;
+    fpsTimeAccum += rawDt;
+    if (fpsTimeAccum < 0.4) return;
+
+    liveFps = Math.round(fpsFrames / fpsTimeAccum);
+    fpsFrames = 0;
+    fpsTimeAccum = 0;
+
+    if (fpsValEl) fpsValEl.textContent = liveFps;
+    if (fpsBadgeEl) {
+      fpsBadgeEl.classList.toggle("fps-good", liveFps >= 52);
+      fpsBadgeEl.classList.toggle("fps-mid", liveFps >= 32 && liveFps < 52);
+      fpsBadgeEl.classList.toggle("fps-low", liveFps < 32);
+    }
+
+    if (FPS_MODES[fpsModeIdx] === "AUTO") {
+      let nextScale = dynScale;
+      if (liveFps < 48) nextScale = Math.max(0.66, dynScale - 0.08);
+      else if (liveFps < 55) nextScale = Math.max(0.72, dynScale - 0.04);
+      else if (liveFps >= 59 && dynScale < 1.0) nextScale = Math.min(1.0, dynScale + 0.04);
+      if (Math.abs(nextScale - dynScale) >= 0.03) {
+        dynScale = nextScale;
+        applyEnvironment();
+      }
+    }
+  }
 
   function animate() {
     requestAnimationFrame(animate);
     frameCounter++;
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     elapsed += dt;
+    updateFpsAndScaler(Math.max(0.001, rawDt));
 
     if (controls) controls.poll(dt);
 
@@ -5360,6 +5425,7 @@
     updateRoadMoisture(dt);
     const effectiveRoadWet = Math.max(roadMoisture, puddleLevel * 0.65);
     world.updateTrafficAndBoats(dt, elapsed, car, weather.waveStrength, effectiveRoadWet, trafficEnabled);
+    if (world.updatePedestrians) world.updatePedestrians(dt, elapsed, car, trafficEnabled);
     const { vLong, usingNitro } = updatePhysics(dt, elapsed);
     updateGPS(dt, elapsed);
     updateCircuitTiming(dt);
@@ -5380,7 +5446,7 @@
     world.setRoadUniform("uHasTrails", elapsed - lastTrailStampTime < 9.0 ? 1.0 : 0.0);
 
     const rt = RT_PRESETS[rtLevelIdx];
-    const bloomStrength = timePreset.name === "NIGHT" ? 0.76 : timePreset.name === "SUNSET" ? 0.58 : 0.38;
+    const bloomStrength = timePreset.name === "NIGHT" ? 0.56 : timePreset.name === "SUNSET" ? 0.52 : 0.36;
     const speedChroma = usingNitro ? 0.0055 : Math.abs(vLong) > 68 ? ((Math.abs(vLong) - 68) / 50) * 0.0025 : 0;
     const crashChroma = cameraTrauma * cameraTrauma * 0.014;
 
