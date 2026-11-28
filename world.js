@@ -1416,31 +1416,42 @@ window.HorizonWorld = (() => {
 
           if (uRTEnabled > 0.5) {
             float NdotV = max(dot(N, V), 0.0);
-            float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 3.8);
-            float drySheen = (1.0 - inTunnel) * 0.035 * fresnel;
+            float f0 = mix(0.04, 0.02, effectivePuddle);
+            float fresnel = f0 + (1.0 - f0) * pow(1.0 - NdotV, 4.5);
+            float drySheen = (1.0 - inTunnel) * 0.045 * fresnel;
             float flatRoadMask = 1.0 - smoothstep(0.14, 1.35, abs(vWorldPos.y));
+
+            vec3 Rdir = reflect(-V, N);
+            float sunRefl = pow(max(dot(Rdir, L), 0.0), mix(18.0, 120.0, effectivePuddle)) * (1.0 - inTunnel);
+            vec3 skyFallback = mix(uAmbientColor * 1.05, uFogColor * 1.15, clamp(Rdir.y * 1.8 + 0.25, 0.0, 1.0))
+                             + uSunColor * sunRefl * mix(0.35, 1.35, effectivePuddle);
 
             if (flatRoadMask > 0.01 && (localMoisture > 0.03 || effectivePuddle > 0.01 || drySheen > 0.01)) {
               vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
               vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
 
-              vec2 normalBend = vec2(N.x * 0.075, N.z * 0.115);
-              reflUv = clamp(reflUv + normalBend, vec2(0.002), vec2(0.998));
+              // Vertically stretched wet-asphalt reflections vs razor-sharp mirror puddles
+              vec2 normalBend = vec2(N.x * mix(0.055, 0.042, effectivePuddle), N.z * mix(0.145, 0.095, effectivePuddle));
+              vec2 rawReflUv = reflUv + normalBend;
+              vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
+              float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
+              reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-              float blurRad = mix(0.012, 0.0007, effectivePuddle);
-              vec3 reflSample = sampleGlossyRT(reflUv, blurRad);
-              reflSample *= 1.0 + rippleRelief * effectivePuddle * 0.38;
+              float blurRad = mix(0.011, 0.0006, effectivePuddle);
+              vec3 rtTex = sampleGlossyRT(reflUv, blurRad);
+              vec3 reflSample = mix(skyFallback, rtTex, edgeMask);
+              reflSample *= (1.0 + rippleRelief * effectivePuddle * 0.34) * mix(vec3(1.0), vec3(0.90, 0.95, 1.0), effectivePuddle * 0.4);
 
-              float dampRefl = localMoisture * 0.24 * (0.14 + fresnel * 0.86);
-              float puddleRefl = effectivePuddle * (0.28 + fresnel * 0.64);
-              float reflFactor = clamp(max(max(dampRefl, puddleRefl), drySheen), 0.0, 0.92)
-                               * (1.0 - isMarking * (0.36 - effectivePuddle * 0.22))
+              float dampRefl = localMoisture * (0.12 + fresnel * 0.56);
+              float puddleRefl = effectivePuddle * (0.22 + fresnel * 0.74);
+              float reflFactor = clamp(max(max(dampRefl, puddleRefl), drySheen), 0.0, 0.94)
+                               * (1.0 - isMarking * (0.38 - effectivePuddle * 0.24))
                                * flatRoadMask;
-              color = mix(color, reflSample * 1.12 * mix(0.42, 1.0, contactAO), reflFactor);
+              color = mix(color, reflSample * 1.08 * mix(0.28, 1.0, contactAO), reflFactor);
             }
             if (flatRoadMask < 0.99 && (localMoisture > 0.04 || effectivePuddle > 0.02)) {
-              float deckSheen = clamp((localMoisture * 0.24 + effectivePuddle * 0.45) * (0.25 + fresnel * 0.75), 0.0, 0.58) * (1.0 - flatRoadMask);
-              color = mix(color, (uFogColor * 1.12 + uSunColor * 0.34 + lampGlow * 0.9) * (1.0 + rippleRelief * 0.25), deckSheen);
+              float deckSheen = clamp((localMoisture * 0.22 + effectivePuddle * 0.52) * (0.22 + fresnel * 0.78), 0.0, 0.64) * (1.0 - flatRoadMask);
+              color = mix(color, (skyFallback + lampGlow * 0.85) * (1.0 + rippleRelief * 0.22) * mix(0.35, 1.0, contactAO), deckSheen);
             }
           }
 
@@ -1767,22 +1778,28 @@ window.HorizonWorld = (() => {
           vec3 color;
           if (uRTEnabled > 0.5) {
             vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
-            vec2 reflUv = vec2(screenUv.x, 1.0 - screenUv.y);
-            vec2 uvShift = vec2(N.x * 0.045, N.z * 0.078) * (0.5 + uWaveStrength * 0.4) * (0.3 + 0.7 * distAtten);
-            reflUv = clamp(reflUv + uvShift, vec2(0.002), vec2(0.998));
+            vec2 rawReflUv = vec2(screenUv.x, 1.0 - screenUv.y)
+              + vec2(N.x * 0.042, N.z * 0.082) * (0.5 + uWaveStrength * 0.38) * (0.3 + 0.7 * distAtten);
+            vec2 edgeDist = min(rawReflUv, 1.0 - rawReflUv);
+            float edgeMask = smoothstep(0.0, 0.08, min(edgeDist.x, edgeDist.y));
+            vec2 reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-            float reflBlur = 0.002 + (1.0 - distAtten) * 0.0025 + uWaveStrength * 0.0012;
-            vec3 reflColor = sampleWaterRT(reflUv, reflBlur) * 1.2;
+            float reflBlur = 0.0018 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.001;
+            vec3 rtSample = sampleWaterRT(reflUv, reflBlur) * 1.12;
+            vec3 Rdir = reflect(-V, N);
+            vec3 skyFallback = mix(uFogColor * 0.92, uFogColor * 1.18 + uSunColor * 0.25, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
+            vec3 reflColor = mix(skyFallback, rtSample, edgeMask);
 
             float NdotV = max(dot(N, V), 0.0);
-            float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 4.4);
-            color = mix(waterBase, reflColor, clamp(fresnel * 1.1, 0.14, 0.96));
+            float fresnel = 0.02 + 0.98 * pow(1.0 - NdotV, 4.8);
+            color = mix(waterBase, reflColor, clamp(fresnel * 1.06, 0.12, 0.96));
 
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
-            float glitter = pow(NdotH, 420.0) * 3.8;
-            float midSpec = pow(NdotH, 62.0) * 0.52;
-            color += uSunColor * (glitter + midSpec);
+            float glitter = pow(NdotH, 520.0) * 4.4;
+            float midSpec = pow(NdotH, 72.0) * 0.58;
+            float broadSheen = pow(NdotH, 16.0) * 0.10;
+            color += uSunColor * (glitter + midSpec + broadSheen);
 
             if (uHeadlightsOn > 0.5 && carDist < 72.0 && abs(toFrag.y) < 12.0) {
               vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
@@ -1884,55 +1901,129 @@ window.HorizonWorld = (() => {
             );
           }
 
-          float fbm(vec2 p) {
+          float fbm4(vec2 p) {
             float v = 0.0;
             float a = 0.5;
+            mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
             for (int i = 0; i < 4; i++) {
               v += a * noise2D(p);
-              p = p * 2.04 + vec2(17.1, 9.2);
+              p = rot * p * 2.06 + vec2(17.1, 9.2);
               a *= 0.5;
             }
             return v;
           }
 
+          float fbm3(vec2 p) {
+            float v = 0.0;
+            float a = 0.55;
+            mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+            for (int i = 0; i < 3; i++) {
+              v += a * noise2D(p);
+              p = rot * p * 2.06 + vec2(17.1, 9.2);
+              a *= 0.48;
+            }
+            return v;
+          }
+
+          float hgPhase(float cosTheta, float g) {
+            float g2 = g * g;
+            return (1.0 - g2) / (4.0 * 3.14159 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.001), 1.5));
+          }
+
           void main() {
             vec3 d = normalize(vDir);
             float h = d.y;
-            vec3 col = h >= 0.0
-              ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.52))
-              : mix(uHorizonColor, uBottomColor, pow(clamp(-h, 0.0, 1.0), 0.6));
-
             vec3 sDir = normalize(uSunDir);
             float sunDot = max(dot(d, sDir), 0.0);
-            float sunHalo = pow(sunDot, 12.0) * 0.42 + pow(sunDot, 180.0) * 1.15;
-            col += uSunColor * sunHalo * (1.0 - uCloudCover * 0.55) * (1.0 - uNightMix * 0.72);
 
-            if (uNightMix > 0.05 && h > 0.04) {
-              vec2 starUv = floor(d.xz / (h + 0.35) * 165.0);
+            // 1) Atmospheric Rayleigh + Mie Sky Gradient
+            float zenithMix = pow(clamp(max(h, 0.0), 0.0, 1.0), 0.48);
+            vec3 col = h >= 0.0
+              ? mix(uHorizonColor, uTopColor, zenithMix)
+              : mix(uHorizonColor, uBottomColor, pow(clamp(-h, 0.0, 1.0), 0.55));
+
+            // Warm horizon belt & directional Mie sun-side scatter
+            float horizonBand = exp(-abs(h) * 6.5);
+            float sunAzimuth = pow(max(dot(normalize(vec2(d.x, d.z) + vec2(0.0001)), normalize(vec2(sDir.x, sDir.z) + vec2(0.0001))), 0.0), 3.0);
+            float clearFactor = 1.0 - uCloudCover * 0.65;
+            col += uSunColor * horizonBand * (0.12 + 0.34 * sunAzimuth) * (1.0 - uNightMix * 0.85) * (0.4 + 0.6 * clearFactor);
+
+            // 2) Crisp Limb-Darkened Sun Disc (or Moon at Night) + Multi-Ring Corona
+            float mieGlow = pow(sunDot, 5.0) * 0.24 + pow(sunDot, 36.0) * 0.48 + pow(sunDot, 280.0) * 1.15;
+            col += uSunColor * mieGlow * (0.35 + 0.65 * clearFactor) * (1.0 - uNightMix * 0.72);
+
+            float discVis = smoothstep(-0.02, 0.04, h) * (1.0 - smoothstep(0.68, 0.95, uCloudCover));
+            if (uNightMix < 0.75) {
+              float sunDisc = smoothstep(0.9986, 0.99945, sunDot);
+              float limb = mix(0.75, 1.35, smoothstep(0.9988, 0.99975, sunDot));
+              col += mix(uSunColor, vec3(1.0, 0.98, 0.92), 0.55) * sunDisc * limb * 2.2 * discVis * (1.0 - uNightMix);
+            } else {
+              float moonDisc = smoothstep(0.9990, 0.9995, sunDot);
+              col += vec3(0.88, 0.94, 1.0) * moonDisc * 1.35 * discVis;
+            }
+
+            // 3) Twinkling Night Stars
+            if (uNightMix > 0.08 && h > 0.04) {
+              vec2 starUv = floor(d.xz / (h + 0.32) * 175.0);
               float sVal = hash21(starUv);
               if (sVal > 0.992) {
-                float twinkle = 0.55 + 0.45 * sin(uTime * 3.5 + sVal * 90.0);
-                float starVis = smoothstep(0.04, 0.25, h) * uNightMix * (1.0 - uCloudCover * 0.85);
-                col += vec3(0.85, 0.92, 1.0) * twinkle * starVis * 1.1;
+                float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + sVal * 95.0);
+                float starVis = smoothstep(0.04, 0.28, h) * uNightMix * (1.0 - uCloudCover * 0.88);
+                col += vec3(0.85, 0.92, 1.0) * twinkle * starVis * 1.15;
               }
             }
 
-            if (h > 0.025) {
-              vec2 cloudUv = d.xz / (h + 0.16) * 0.95 + vec2(uTime * 0.0085, uTime * 0.0035);
-              float cNoise = fbm(cloudUv);
-              float threshold = mix(0.62, 0.26, uCloudCover);
-              float cloudMask = smoothstep(threshold, threshold + 0.34, cNoise) * smoothstep(0.025, 0.18, h);
+            // 4) Dual-Layer Realistic Clouds (High Cirrus + 3D Self-Shadowed Cumulus with Silver Lining)
+            if (h > 0.015) {
+              float horizonFade = smoothstep(0.015, 0.17, h);
+              vec2 proj = d.xz / (h + 0.13);
 
-              vec3 cloudBase = mix(uHorizonColor * 1.05, vec3(0.85, 0.89, 0.95), 0.35 * (1.0 - uNightMix));
-              cloudBase = mix(cloudBase, uTopColor * 0.85, uCloudCover * 0.65);
-              vec3 cloudLit = cloudBase + uSunColor * (0.28 + pow(sunDot, 5.0) * 0.55) * (1.0 - uNightMix * 0.8);
-              cloudLit += vec3(0.7, 0.85, 1.0) * uFlash * 0.9;
+              // High-altitude wispy cirrus streaks
+              vec2 cirrusUv = proj * vec2(0.42, 0.95) + vec2(uTime * 0.0045, uTime * 0.0018);
+              float cirrus = smoothstep(0.56, 0.84, fbm3(cirrusUv)) * horizonFade * (1.0 - uCloudCover * 0.45) * 0.36;
+              vec3 cirrusCol = mix(uHorizonColor * 1.05, uSunColor * 1.25, 0.42 + 0.38 * pow(sunDot, 3.0)) * (1.0 - uNightMix * 0.65);
+              col = mix(col, cirrusCol, cirrus);
 
-              col = mix(col, cloudLit, clamp(cloudMask * 0.82, 0.0, 0.88));
+              // Lower cumulus deck with Beer-Lambert optical self-shadowing
+              vec2 wind = vec2(uTime * 0.0085, uTime * 0.0032);
+              vec2 cUv = proj * 0.72 + wind;
+              float warp = noise2D(cUv * 0.85 - wind * 0.6) * 0.38;
+              float cBase = fbm4(cUv + vec2(warp, -warp * 0.65));
+              float cEdge = noise2D(cUv * 3.6 - wind * 1.8) * 0.16;
+
+              float covThresh = mix(0.61, 0.21, uCloudCover);
+              float density = smoothstep(covThresh, covThresh + 0.29, cBase + cEdge - 0.08);
+
+              if (density > 0.005) {
+                vec2 sunStep = normalize(sDir.xz + vec2(0.0001)) * 0.16;
+                float sNoise = fbm3(cUv + vec2(warp, -warp * 0.65) + sunStep);
+                float thickness = smoothstep(covThresh - 0.05, covThresh + 0.32, sNoise);
+
+                // Beer-Lambert light transmission + dark cumulus bases + forward-scattered silver lining
+                float directLight = exp(-thickness * mix(1.35, 2.35, uCloudCover));
+                float powder = 1.0 - exp(-density * 2.8);
+                float silverLining = clamp(hgPhase(sunDot, 0.66) * 0.95, 0.0, 2.0) * (1.0 - density * 0.52);
+
+                vec3 shadowBase = mix(uTopColor * 0.55 + uHorizonColor * 0.45, uTopColor * 0.42, uCloudCover);
+                vec3 litTop = mix(vec3(0.96, 0.97, 1.0), uSunColor * 1.28, mix(0.32, 0.72, 1.0 - clamp(sDir.y * 1.8, 0.0, 1.0)));
+                litTop *= (1.0 - uNightMix * 0.76);
+
+                vec3 cloudCol = mix(shadowBase, litTop, clamp(directLight * 0.88 + 0.12, 0.0, 1.0));
+                cloudCol += uSunColor * silverLining * (0.35 + 0.65 * directLight) * (1.0 - uNightMix * 0.82);
+                cloudCol *= 0.86 + 0.14 * powder;
+                cloudCol += vec3(0.75, 0.88, 1.0) * uFlash * 1.05;
+
+                // Blend distant clouds softly into horizon haze
+                cloudCol = mix(uHorizonColor, cloudCol, smoothstep(0.015, 0.24, h));
+
+                float alpha = clamp(density * horizonFade * mix(0.88, 0.96, uCloudCover), 0.0, 0.96);
+                col = mix(col, cloudCol, alpha);
+              }
             }
 
-            col += vec3(0.75, 0.88, 1.0) * uFlash * 0.75;
+            col += vec3(0.75, 0.88, 1.0) * uFlash * 0.7;
             gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
           }
         `,
       })
@@ -7170,6 +7261,7 @@ window.HorizonWorld = (() => {
       buildingMaterials,
       neonMaterials,
       bulbMat,
+      roadShadowMat,
       getNearbyColliders,
       sampleSurface,
       isPointInTunnel,

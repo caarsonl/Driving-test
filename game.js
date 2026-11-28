@@ -28,7 +28,7 @@
     powerPreference: "high-performance",
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -40,10 +40,11 @@
   const drawingBufferSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawingBufferSize);
 
-  const reflScale = 0.85;
+  // 0.62 planar scale + 256px cubemap cuts RT fillrate by >50% while shader Fresnel/mipmaps stay crisp
+  const reflScale = 0.62;
   const reflTarget = new THREE.WebGLRenderTarget(
-    Math.max(384, Math.floor(window.innerWidth * reflScale)),
-    Math.max(384, Math.floor(window.innerHeight * reflScale)),
+    Math.max(320, Math.floor(window.innerWidth * reflScale)),
+    Math.max(320, Math.floor(window.innerHeight * reflScale)),
     {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -51,11 +52,11 @@
     }
   );
 
-  const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(512, {
+  const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
-  const cubeCamera = new THREE.CubeCamera(0.5, 900, cubeRenderTarget);
+  const cubeCamera = new THREE.CubeCamera(0.5, 650, cubeRenderTarget);
   scene.add(cubeCamera);
 
   // --- Self-Contained FXAA Anti-Aliasing + Dual-Pass Bloom & Filmic Grading ---
@@ -288,10 +289,12 @@
   sunLight.position.set(-360, 102, -280);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 20;
-  sunLight.shadow.camera.far = 850;
-  sunLight.shadow.bias = -0.0005;
-  const shadowExtent = 175;
+  sunLight.shadow.camera.near = 25;
+  sunLight.shadow.camera.far = 540;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.055;
+  sunLight.shadow.radius = 2.6;
+  const shadowExtent = 115;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
@@ -299,11 +302,39 @@
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(48, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffd7a8, fog: false })
-  );
-  scene.add(sunDisc);
+  const _shDir = new THREE.Vector3();
+  const _shRight = new THREE.Vector3();
+  const _shUp = new THREE.Vector3();
+  const _shYUp = new THREE.Vector3(0, 1, 0);
+  const _shZUp = new THREE.Vector3(0, 0, 1);
+
+  function updateTexelSnappedSun(cx, cy, cz, sunPosArr) {
+    const ox = sunPosArr[0] * 0.45;
+    const oy = sunPosArr[1] * 0.55;
+    const oz = sunPosArr[2] * 0.45;
+    const texelSize = (shadowExtent * 2) / 2048;
+
+    _shDir.set(ox, oy, oz).normalize();
+    const refUp = Math.abs(_shDir.y) > 0.98 ? _shZUp : _shYUp;
+    _shRight.crossVectors(refUp, _shDir).normalize();
+    _shUp.crossVectors(_shDir, _shRight).normalize();
+
+    const sx = Math.floor((cx * _shRight.x + cy * _shRight.y + cz * _shRight.z) / texelSize) * texelSize;
+    const sy = Math.floor((cx * _shUp.x + cy * _shUp.y + cz * _shUp.z) / texelSize) * texelSize;
+    const sz = cx * _shDir.x + cy * _shDir.y + cz * _shDir.z;
+
+    const tx = _shRight.x * sx + _shUp.x * sy + _shDir.x * sz;
+    const ty = _shRight.y * sx + _shUp.y * sy + _shDir.y * sz;
+    const tz = _shRight.z * sx + _shUp.z * sy + _shDir.z * sz;
+
+    sunLight.target.position.set(tx, ty, tz);
+    sunLight.position.set(tx + ox, ty + oy, tz + oz);
+    sunLight.target.updateMatrixWorld();
+  }
+
+  // Solar disc is now rendered seamlessly with limb darkening & corona inside skyDome
+  const sunDisc = new THREE.Object3D();
+  sunDisc.visible = false;
 
   const world = buildWorld(scene, reflTarget, drawingBufferSize);
 
@@ -1741,8 +1772,10 @@
 
     sunLight.color.setHex(t.sunColor);
     sunLight.intensity = t.sunIntensity * w.sunMult;
-    sunDisc.material.color.setHex(t.sunColor);
-    sunDisc.visible = w.cloudCover < 0.85 && w.fogMult < 2.2;
+    if (world.roadShadowMat) {
+      const baseOp = t.name === "DAY" ? 0.46 : t.name === "SUNSET" ? 0.38 : 0.22;
+      world.roadShadowMat.opacity = baseOp * THREE.MathUtils.clamp(w.sunMult, 0.14, 1.0);
+    }
 
     hemiLight.color.setHex(t.hemiSky);
     hemiLight.groundColor.setHex(t.hemiGround);
@@ -3745,17 +3778,7 @@
     }
 
     world.skyDome.position.set(car.x, 0, car.z);
-    sunLight.position.set(
-      car.x + preset.sunPos[0] * 0.45,
-      car.y + preset.sunPos[1] * 0.55,
-      car.z + preset.sunPos[2] * 0.45
-    );
-    sunLight.target.position.set(car.x, car.y, car.z);
-    sunDisc.position.set(
-      car.x + preset.sunPos[0] * 3.5,
-      preset.sunPos[1] * 3.5,
-      car.z + preset.sunPos[2] * 3.5
-    );
+    updateTexelSnappedSun(car.x, car.y, car.z, preset.sunPos);
 
     audio.update(
       car.rpm,
@@ -4562,54 +4585,89 @@
   }
 
   let frameCounter = 0;
+  let lastCubeX = -99999;
+  let lastCubeZ = -99999;
+  let lastCubeFrame = -999;
+  let lastCubeTimeIdx = -1;
 
   function renderRTPasses() {
     if (!rtEnabled) return;
 
-    mirrorCamera.fov = camera.fov;
-    mirrorCamera.aspect = camera.aspect;
-    mirrorCamera.near = camera.near;
-    mirrorCamera.far = camera.far;
-    mirrorCamera.updateProjectionMatrix();
-
-    mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
-    mirrorCamera.up.set(0, 1, 0);
-    mirrorCamera.lookAt(camLookCurrent.x, -camLookCurrent.y, camLookCurrent.z);
-
     const prevRainVis = world.rainLines.visible;
     const prevSplashVis = world.rainSplashGroup.visible;
+    const prevGpsVis = gpsChevronGroup.visible;
+    const prevSparkVis = sparkGroup.visible;
 
-    world.groundGroup.visible = false;
-    world.waterGroup.visible = false;
-    world.bridgeUndersideGroup.visible = false;
-    world.roadGroup.visible = false;
-    world.roadShadowGroup.visible = false;
-    skidGroup.visible = false;
-    world.rainLines.visible = false;
-    world.rainSplashGroup.visible = false;
+    // 1) Planar RT pass (skip on alternate frames only on mobile touch to keep 60 FPS)
+    const runPlanar = !(controls && controls.isTouchDevice && frameCounter % 2 === 1);
+    if (runPlanar) {
+      mirrorCamera.fov = camera.fov;
+      mirrorCamera.aspect = camera.aspect;
+      mirrorCamera.near = camera.near;
+      mirrorCamera.far = 1800;
+      mirrorCamera.updateProjectionMatrix();
 
-    renderer.setRenderTarget(reflTarget);
-    renderer.clear();
-    renderer.render(scene, mirrorCamera);
-    renderer.setRenderTarget(null);
+      mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
+      mirrorCamera.up.set(0, 1, 0);
+      mirrorCamera.lookAt(camLookCurrent.x, -camLookCurrent.y, camLookCurrent.z);
 
-    world.groundGroup.visible = true;
-    world.waterGroup.visible = true;
-    world.bridgeUndersideGroup.visible = true;
-    world.roadGroup.visible = true;
-    world.roadShadowGroup.visible = rtEnabled;
-    skidGroup.visible = true;
-    world.rainLines.visible = prevRainVis;
-    world.rainSplashGroup.visible = prevSplashVis;
-
-    const cubeInterval = controls && controls.isTouchDevice ? 4 : 2;
-    if (frameCounter % cubeInterval === 0) {
-      carGroup.visible = false;
+      world.groundGroup.visible = false;
+      world.waterGroup.visible = false;
+      world.bridgeUndersideGroup.visible = false;
+      world.roadGroup.visible = false;
+      world.roadShadowGroup.visible = false;
+      skidGroup.visible = false;
+      gpsChevronGroup.visible = false;
       world.rainLines.visible = false;
       world.rainSplashGroup.visible = false;
+
+      renderer.setRenderTarget(reflTarget);
+      renderer.clear();
+      renderer.render(scene, mirrorCamera);
+      renderer.setRenderTarget(null);
+
+      world.groundGroup.visible = true;
+      world.waterGroup.visible = true;
+      world.bridgeUndersideGroup.visible = true;
+      world.roadGroup.visible = true;
+      world.roadShadowGroup.visible = rtEnabled;
+      skidGroup.visible = true;
+      gpsChevronGroup.visible = prevGpsVis;
+      world.rainLines.visible = prevRainVis;
+      world.rainSplashGroup.visible = prevSplashVis;
+    }
+
+    // 2) Motion-aware 256px CubeMap RT pass (saves ~8x GPU over 512px every 2 frames)
+    const cubeInterval = controls && controls.isTouchDevice ? 8 : 5;
+    const movedDistSq = (car.x - lastCubeX) * (car.x - lastCubeX) + (car.z - lastCubeZ) * (car.z - lastCubeZ);
+    const framesSinceCube = frameCounter - lastCubeFrame;
+    const needCube =
+      timeIndex !== lastCubeTimeIdx ||
+      (framesSinceCube >= cubeInterval && movedDistSq > 0.25) ||
+      framesSinceCube >= 24;
+
+    if (needCube) {
+      lastCubeX = car.x;
+      lastCubeZ = car.z;
+      lastCubeFrame = frameCounter;
+      lastCubeTimeIdx = timeIndex;
+
+      carGroup.visible = false;
+      world.roadShadowGroup.visible = false;
+      skidGroup.visible = false;
+      sparkGroup.visible = false;
+      gpsChevronGroup.visible = false;
+      world.rainLines.visible = false;
+      world.rainSplashGroup.visible = false;
+
       cubeCamera.position.set(car.x, car.y + 1.15, car.z);
       cubeCamera.update(renderer, scene);
+
       carGroup.visible = true;
+      world.roadShadowGroup.visible = rtEnabled;
+      skidGroup.visible = true;
+      sparkGroup.visible = prevSparkVis;
+      gpsChevronGroup.visible = prevGpsVis;
       world.rainLines.visible = prevRainVis;
       world.rainSplashGroup.visible = prevSplashVis;
     }
@@ -4922,11 +4980,13 @@
 
     world.setRoadUniform("uHasTrails", elapsed - lastTrailStampTime < 9.0 ? 1.0 : 0.0);
 
-    const bloomStrength = timePreset.name === "NIGHT" ? 0.78 : timePreset.name === "SUNSET" ? 0.56 : 0.28;
+    const bloomStrength = timePreset.name === "NIGHT" ? 0.74 : timePreset.name === "SUNSET" ? 0.54 : 0.34;
     const speedChroma = usingNitro ? 0.0055 : Math.abs(vLong) > 68 ? ((Math.abs(vLong) - 68) / 50) * 0.0025 : 0;
     const crashChroma = cameraTrauma * cameraTrauma * 0.014;
 
-    if (rtEnabled && frameCounter % 2 === 0) {
+    // Update texel-snapped shadows every frame on desktop (every 2nd frame on touch) for zero-jitter motion
+    const shadowStep = controls && controls.isTouchDevice ? 2 : 1;
+    if (rtEnabled && frameCounter % shadowStep === 0) {
       renderer.shadowMap.needsUpdate = true;
     }
 
