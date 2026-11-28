@@ -1312,3 +1312,8 @@ body.touch-mode .sectors-row {
     height: 74px;
   }
 }
+.surface-pill.sidewalk {
+  background: rgba(203, 213, 225, 0.2);
+  border: 1px solid rgba(226, 232, 240, 0.52);
+  color: #f1f5f9;
+}

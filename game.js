@@ -40,11 +40,100 @@
   const drawingBufferSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawingBufferSize);
 
-  // 0.62 planar scale + 256px cubemap cuts RT fillrate by >50% while shader Fresnel/mipmaps stay crisp
-  const reflScale = 0.62;
+  const RT_PRESETS = [
+    {
+      name: "OFF",
+      enabled: false,
+      planarScale: 0,
+      planarStep: 0,
+      cubeSize: 0,
+      cubeInterval: 999,
+      shadows: false,
+      shadowStep: 0,
+      post: false,
+      godRays: 0.0,
+      cloudSteps: 3,
+      reflBoost: 0.0,
+      carEnv: 0.0,
+      glassEnv: 0.0,
+      dprCap: 1.25,
+    },
+    {
+      name: "LOW",
+      enabled: true,
+      planarScale: 0.36,
+      planarStep: 2,
+      cubeSize: 128,
+      cubeInterval: 10,
+      shadows: true,
+      shadowStep: 2,
+      post: true,
+      godRays: 0.32,
+      cloudSteps: 5,
+      reflBoost: 0.95,
+      carEnv: 1.7,
+      glassEnv: 0.55,
+      dprCap: 1.35,
+    },
+    {
+      name: "MEDIUM",
+      enabled: true,
+      planarScale: 0.56,
+      planarStep: 1,
+      cubeSize: 256,
+      cubeInterval: 6,
+      shadows: true,
+      shadowStep: 2,
+      post: true,
+      godRays: 0.58,
+      cloudSteps: 7,
+      reflBoost: 1.25,
+      carEnv: 2.25,
+      glassEnv: 1.0,
+      dprCap: 1.6,
+    },
+    {
+      name: "HIGH",
+      enabled: true,
+      planarScale: 0.78,
+      planarStep: 1,
+      cubeSize: 256,
+      cubeInterval: 3,
+      shadows: true,
+      shadowStep: 1,
+      post: true,
+      godRays: 0.82,
+      cloudSteps: 9,
+      reflBoost: 1.5,
+      carEnv: 2.75,
+      glassEnv: 1.4,
+      dprCap: 1.85,
+    },
+    {
+      name: "XHIGH",
+      enabled: true,
+      planarScale: 1.0,
+      planarStep: 1,
+      cubeSize: 512,
+      cubeInterval: 1,
+      shadows: true,
+      shadowStep: 1,
+      post: true,
+      godRays: 1.0,
+      cloudSteps: 12,
+      reflBoost: 1.78,
+      carEnv: 3.2,
+      glassEnv: 1.85,
+      dprCap: 2.0,
+    },
+  ];
+
+  let rtLevelIdx = 2; // Starts on MEDIUM (smooth 60 FPS with rich RT, press [T] to cycle OFF -> XHIGH)
+  let currentCubeSize = 256;
+
   const reflTarget = new THREE.WebGLRenderTarget(
-    Math.max(320, Math.floor(window.innerWidth * reflScale)),
-    Math.max(320, Math.floor(window.innerHeight * reflScale)),
+    Math.max(256, Math.floor(window.innerWidth * RT_PRESETS[rtLevelIdx].planarScale)),
+    Math.max(256, Math.floor(window.innerHeight * RT_PRESETS[rtLevelIdx].planarScale)),
     {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -52,11 +141,12 @@
     }
   );
 
-  const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
+  let cubeRenderTarget = new THREE.WebGLCubeRenderTarget(currentCubeSize, {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
-  const cubeCamera = new THREE.CubeCamera(0.5, 650, cubeRenderTarget);
+  // far = 4200 captures volumetric 3D clouds & sun inside car clearcoat and glass skyscrapers
+  let cubeCamera = new THREE.CubeCamera(0.5, 4200, cubeRenderTarget);
   scene.add(cubeCamera);
 
   // --- Self-Contained FXAA Anti-Aliasing + Dual-Pass Bloom & Filmic Grading ---
@@ -156,6 +246,9 @@
         uBloomStrength: { value: 0.62 },
         uChroma: { value: 0.0 },
         uVignette: { value: 0.22 },
+        uSunScreenPos: { value: new THREE.Vector2(0.5, 0.5) },
+        uSunRayStrength: { value: 0.0 },
+        uSunColor: { value: new THREE.Color(0xffb46b) },
       },
       depthTest: false,
       depthWrite: false,
@@ -167,6 +260,9 @@
         uniform float uBloomStrength;
         uniform float uChroma;
         uniform float uVignette;
+        uniform vec2 uSunScreenPos;
+        uniform float uSunRayStrength;
+        uniform vec3 uSunColor;
         varying vec2 vUv;
 
         vec3 sampleFXAA(vec2 uv) {
@@ -228,6 +324,25 @@
           vec3 bloom = texture2D(tBloom, vUv).rgb;
           col += bloom * uBloomStrength;
 
+          // Lightweight 8-tap Volumetric Sun God-Rays + Soft Golden Lens Flare
+          if (uSunRayStrength > 0.01) {
+            vec2 deltaUv = (vUv - uSunScreenPos) * 0.088;
+            vec2 rayUv = vUv;
+            vec3 rays = vec3(0.0);
+            float decay = 1.0;
+            for (int i = 0; i < 8; i++) {
+              rayUv -= deltaUv;
+              rays += texture2D(tBloom, clamp(rayUv, vec2(0.002), vec2(0.998))).rgb * decay;
+              decay *= 0.84;
+            }
+            float aspect = uInvRes.y / max(uInvRes.x, 0.00001);
+            vec2 sunDelta = (vUv - uSunScreenPos) * vec2(aspect, 1.0);
+            float sunDist = length(sunDelta);
+            float warmHalo = exp(-sunDist * 4.2) * 0.28;
+            float anamorphic = exp(-abs(sunDelta.y) * 28.0) * exp(-abs(sunDelta.x) * 2.4) * 0.24;
+            col += (rays * 0.115 * mix(vec3(1.0), uSunColor, 0.55) + uSunColor * (warmHalo + anamorphic)) * uSunRayStrength;
+          }
+
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col = mix(vec3(luma), col, 1.08);
           col = pow(max(col, vec3(0.0)), vec3(1.02));
@@ -254,7 +369,11 @@
         blurVMat.uniforms.uTexel.value.set(1 / nbw, 1 / nbh);
         compositeMat.uniforms.uInvRes.value.set(1 / w, 1 / h);
       },
-      render(mainScene, mainCam, { bloomStrength = 0.6, chroma = 0.0, vignette = 0.22, enabled = true }) {
+      render(
+        mainScene,
+        mainCam,
+        { bloomStrength = 0.6, chroma = 0.0, vignette = 0.22, sunScreenPos = null, sunRayStrength = 0.0, sunColor = null, enabled = true }
+      ) {
         if (!enabled) {
           renderer.setRenderTarget(null);
           renderer.render(mainScene, mainCam);
@@ -275,6 +394,9 @@
         compositeMat.uniforms.uBloomStrength.value = bloomStrength;
         compositeMat.uniforms.uChroma.value = chroma;
         compositeMat.uniforms.uVignette.value = vignette;
+        compositeMat.uniforms.uSunRayStrength.value = sunRayStrength;
+        if (sunScreenPos) compositeMat.uniforms.uSunScreenPos.value.copy(sunScreenPos);
+        if (sunColor) compositeMat.uniforms.uSunColor.value.copy(sunColor);
         quadMesh.material = compositeMat;
         renderer.setRenderTarget(null);
         renderer.render(quadScene, orthoCam);
@@ -1809,47 +1931,94 @@
     world.setWaterUniform("uRTEnabled", rtEnabled ? 1.0 : 0.0);
   }
 
+  function rebuildCubeCamera(size) {
+    if (!size || size === currentCubeSize) return;
+    currentCubeSize = size;
+    if (cubeCamera) scene.remove(cubeCamera);
+    if (cubeRenderTarget) cubeRenderTarget.dispose();
+    cubeRenderTarget = new THREE.WebGLCubeRenderTarget(size, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    cubeCamera = new THREE.CubeCamera(0.5, 4200, cubeRenderTarget);
+    scene.add(cubeCamera);
+  }
+
   function applyEnvironment() {
     const t = TIME_PRESETS[timeIndex];
     const targetW = WEATHER_PRESETS[weatherIndex];
+    const rt = RT_PRESETS[rtLevelIdx];
+    rtEnabled = rt.enabled;
+
+    // Dynamically adjust DPR, planar reflection RT, and CubeMap resolution for the active RT tier
+    const dpr = Math.min(window.devicePixelRatio, rt.dprCap);
+    if (Math.abs(renderer.getPixelRatio() - dpr) > 0.01) {
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.getDrawingBufferSize(drawingBufferSize);
+      postProcess.resize(drawingBufferSize.x, drawingBufferSize.y);
+      world.setRoadUniform("uResolution", drawingBufferSize);
+      world.setWaterUniform("uResolution", drawingBufferSize);
+    }
+
+    if (rt.enabled) {
+      const rw = Math.max(256, Math.floor(window.innerWidth * rt.planarScale));
+      const rh = Math.max(256, Math.floor(window.innerHeight * rt.planarScale));
+      if (reflTarget.width !== rw || reflTarget.height !== rh) {
+        reflTarget.setSize(rw, rh);
+      }
+      rebuildCubeCamera(rt.cubeSize);
+    }
 
     renderer.toneMappingExposure = t.exposure;
     world.buildingMaterials.forEach((m) => (m.emissiveIntensity = t.windowGlow));
     world.neonMaterials.forEach((m) => (m.emissiveIntensity = t.neonGlow));
 
-    bodyMat.envMap = rtEnabled ? cubeRenderTarget.texture : null;
-    bodyMat.envMapIntensity = rtEnabled ? 2.0 : 0.0;
-    bodyMat.clearcoat = rtEnabled ? 1.0 : 0.0;
-    bodyMat.roughness = rtEnabled ? 0.13 : 0.56;
+    if (world.glassFacadeMats) {
+      world.glassFacadeMats.forEach((m) => {
+        m.envMap = rt.enabled && rt.glassEnv > 0 ? cubeRenderTarget.texture : null;
+        m.envMapIntensity = rt.glassEnv;
+        m.needsUpdate = true;
+      });
+    }
+
+    bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+    bodyMat.envMapIntensity = rt.carEnv;
+    bodyMat.clearcoat = rt.enabled ? 1.0 : 0.0;
+    bodyMat.roughness = rt.enabled ? 0.11 : 0.56;
     bodyMat.needsUpdate = true;
 
-    secondaryWhiteMat.envMap = rtEnabled ? cubeRenderTarget.texture : null;
-    secondaryWhiteMat.envMapIntensity = rtEnabled ? 1.65 : 0.0;
+    secondaryWhiteMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+    secondaryWhiteMat.envMapIntensity = rt.carEnv * 0.8;
     secondaryWhiteMat.needsUpdate = true;
 
-    cabinMat.envMap = rtEnabled ? cubeRenderTarget.texture : null;
-    cabinMat.envMapIntensity = rtEnabled ? 2.2 : 0.0;
-    cabinMat.roughness = rtEnabled ? 0.05 : 0.45;
+    cabinMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+    cabinMat.envMapIntensity = rt.carEnv * 1.15;
+    cabinMat.roughness = rt.enabled ? 0.04 : 0.45;
     cabinMat.needsUpdate = true;
 
-    chromeMat.envMap = rtEnabled ? cubeRenderTarget.texture : null;
-    chromeMat.envMapIntensity = rtEnabled ? 1.85 : 0.0;
+    chromeMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+    chromeMat.envMapIntensity = rt.carEnv * 0.95;
     chromeMat.needsUpdate = true;
 
-    sunLight.castShadow = rtEnabled;
-    world.roadShadowGroup.visible = rtEnabled;
+    world.skyUniforms.uCloudSteps.value = rt.cloudSteps;
+    world.setRoadUniform("uReflBoost", rt.reflBoost);
+    world.setWaterUniform("uReflBoost", rt.reflBoost);
+
+    sunLight.castShadow = rt.shadows;
+    world.roadShadowGroup.visible = rt.shadows;
     syncDynamicEnvironment();
 
     const headlightsOn = t.headlights || liveWeather.forceHeadlights;
-    volumetricBeams.forEach((b) => (b.visible = rtEnabled && headlightsOn));
-    if (headSpot) headSpot.intensity = rtEnabled && headlightsOn ? 3.4 : headlightsOn ? 1.4 : 0;
+    volumetricBeams.forEach((b) => (b.visible = rt.enabled && headlightsOn));
+    if (headSpot) headSpot.intensity = rt.enabled && headlightsOn ? 3.4 : headlightsOn ? 1.4 : 0;
 
     document.getElementById("time-label").textContent = t.name;
     document.getElementById("weather-label").textContent = targetW.name;
     document.getElementById("btn-weather").classList.toggle("active", targetW.name !== "CLEAR");
 
-    document.getElementById("rt-label").textContent = rtEnabled ? "ON" : "OFF";
-    document.getElementById("btn-rt").classList.toggle("active", rtEnabled);
+    document.getElementById("rt-label").textContent = rt.name;
+    document.getElementById("btn-rt").classList.toggle("active", rt.enabled);
 
     document.getElementById("traffic-label").textContent = trafficEnabled ? "ON" : "OFF";
     document.getElementById("btn-traffic").classList.toggle("active", trafficEnabled);
@@ -1914,9 +2083,11 @@
   }
 
   function toggleRayTracing() {
-    rtEnabled = !rtEnabled;
+    rtLevelIdx = (rtLevelIdx + 1) % RT_PRESETS.length;
+    lastCubeFrame = -999;
     applyEnvironment();
-    showBanner(rtEnabled ? "RT, FXAA & BLOOM: ON" : "RT, FXAA & BLOOM: OFF");
+    if (RT_PRESETS[rtLevelIdx].shadows) renderer.shadowMap.needsUpdate = true;
+    showBanner(`RAY TRACING: ${RT_PRESETS[rtLevelIdx].name}`);
   }
 
   function toggleTraffic() {
@@ -3111,7 +3282,11 @@
       surfaceMu = hp.tireMu * circuitGripBonus * Math.max(0.6, wetFactor);
       rollingCoeff = 0.015 + effWet * 0.018;
 
-      if (surfStart.surfaceType === "CIRCUIT") {
+      if (surfStart.surfaceType === "SIDEWALK") {
+        surfaceMu = hp.tireMu * 0.94 * Math.max(0.68, 1.0 - roadMoisture * 0.16);
+        car.surfaceLabel = roadMoisture > 0.25 ? "WET SIDEWALK" : "PEDESTRIAN WALK";
+        car.surfaceClass = "sidewalk";
+      } else if (surfStart.surfaceType === "CIRCUIT") {
         car.surfaceLabel = puddlePeak > 0.28 ? "WET GP TARMAC" : roadMoisture > 0.2 ? "DAMP GP TARMAC" : "GP RACING TARMAC";
         car.surfaceClass = puddlePeak > 0.28 ? "wet" : "circuit";
       } else if (surfStart.surfaceType === "BRIDGE") {
@@ -4591,20 +4766,22 @@
   let lastCubeTimeIdx = -1;
 
   function renderRTPasses() {
-    if (!rtEnabled) return;
+    const rt = RT_PRESETS[rtLevelIdx];
+    if (!rt.enabled) return;
 
     const prevRainVis = world.rainLines.visible;
     const prevSplashVis = world.rainSplashGroup.visible;
     const prevGpsVis = gpsChevronGroup.visible;
     const prevSparkVis = sparkGroup.visible;
 
-    // 1) Planar RT pass (skip on alternate frames only on mobile touch to keep 60 FPS)
-    const runPlanar = !(controls && controls.isTouchDevice && frameCounter % 2 === 1);
+    // 1) Planar RT pass (far = 4600 so 3D volumetric clouds & sun reflect cleanly on roads & ocean)
+    const planarStep = controls && controls.isTouchDevice ? Math.max(2, rt.planarStep) : rt.planarStep;
+    const runPlanar = planarStep > 0 && frameCounter % planarStep === 0;
     if (runPlanar) {
       mirrorCamera.fov = camera.fov;
       mirrorCamera.aspect = camera.aspect;
       mirrorCamera.near = camera.near;
-      mirrorCamera.far = 1800;
+      mirrorCamera.far = 4600;
       mirrorCamera.updateProjectionMatrix();
 
       mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -4637,12 +4814,13 @@
       world.rainSplashGroup.visible = prevSplashVis;
     }
 
-    // 2) Motion-aware 256px CubeMap RT pass (saves ~8x GPU over 512px every 2 frames)
-    const cubeInterval = controls && controls.isTouchDevice ? 8 : 5;
+    // 2) Tier-scaled CubeMap RT pass (captures 3D clouds, sun & skyline for car paint & glass towers)
+    const cubeInterval = controls && controls.isTouchDevice ? Math.max(6, rt.cubeInterval) : rt.cubeInterval;
     const movedDistSq = (car.x - lastCubeX) * (car.x - lastCubeX) + (car.z - lastCubeZ) * (car.z - lastCubeZ);
     const framesSinceCube = frameCounter - lastCubeFrame;
     const needCube =
       timeIndex !== lastCubeTimeIdx ||
+      cubeInterval === 1 ||
       (framesSinceCube >= cubeInterval && movedDistSq > 0.25) ||
       framesSinceCube >= 24;
 
@@ -4925,7 +5103,8 @@
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
 
-    const activeReflScale = controls && controls.isTouchDevice ? 0.5 : reflScale;
+    const rt = RT_PRESETS[rtLevelIdx];
+    const activeReflScale = rt.enabled ? (controls && controls.isTouchDevice ? Math.min(0.5, rt.planarScale) : rt.planarScale) : 0.36;
     reflTarget.setSize(
       Math.max(256, Math.floor(window.innerWidth * activeReflScale)),
       Math.max(256, Math.floor(window.innerHeight * activeReflScale))
@@ -4980,21 +5159,38 @@
 
     world.setRoadUniform("uHasTrails", elapsed - lastTrailStampTime < 9.0 ? 1.0 : 0.0);
 
-    const bloomStrength = timePreset.name === "NIGHT" ? 0.74 : timePreset.name === "SUNSET" ? 0.54 : 0.34;
+    const rt = RT_PRESETS[rtLevelIdx];
+    const bloomStrength = timePreset.name === "NIGHT" ? 0.76 : timePreset.name === "SUNSET" ? 0.58 : 0.38;
     const speedChroma = usingNitro ? 0.0055 : Math.abs(vLong) > 68 ? ((Math.abs(vLong) - 68) / 50) * 0.0025 : 0;
     const crashChroma = cameraTrauma * cameraTrauma * 0.014;
 
-    // Update texel-snapped shadows every frame on desktop (every 2nd frame on touch) for zero-jitter motion
-    const shadowStep = controls && controls.isTouchDevice ? 2 : 1;
-    if (rtEnabled && frameCounter % shadowStep === 0) {
+    // Project sun into screen space for volumetric god-rays & warm solar halo
+    const sunDir = world.skyUniforms.uSunDir.value;
+    const sunWorld = camera.position.clone().addScaledVector(sunDir, 2500);
+    sunWorld.project(camera);
+    const camFwd = new THREE.Vector3();
+    camera.getWorldDirection(camFwd);
+    const facingSun = THREE.MathUtils.smoothstep(camFwd.dot(sunDir), 0.08, 0.58);
+    const timeRayMult = timePreset.name === "SUNSET" ? 1.15 : timePreset.name === "DAY" ? 0.85 : 0.24;
+    const weatherRayMult = (1.0 - weather.cloudCover * 0.42) * Math.max(0.25, weather.sunMult);
+    const sunRayStrength = car.inTunnel || sunWorld.z >= 1.0
+      ? 0.0
+      : rt.godRays * facingSun * timeRayMult * weatherRayMult;
+    const sunScreenPos = new THREE.Vector2(sunWorld.x * 0.5 + 0.5, sunWorld.y * 0.5 + 0.5);
+
+    const shadowStep = controls && controls.isTouchDevice ? Math.max(2, rt.shadowStep) : rt.shadowStep;
+    if (rt.shadows && shadowStep > 0 && frameCounter % shadowStep === 0) {
       renderer.shadowMap.needsUpdate = true;
     }
 
     postProcess.render(scene, camera, {
       bloomStrength,
       chroma: speedChroma + crashChroma,
-      vignette: car.inTunnel ? 0.36 : timePreset.name === "NIGHT" ? 0.28 : 0.2,
-      enabled: rtEnabled,
+      vignette: car.inTunnel ? 0.36 : timePreset.name === "NIGHT" ? 0.28 : 0.18,
+      sunScreenPos,
+      sunRayStrength,
+      sunColor: world.skyUniforms.uSunColor.value,
+      enabled: rt.post,
     });
   }
 
