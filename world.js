@@ -519,11 +519,7 @@ window.HorizonWorld = (() => {
       ctx.fill();
     }
 
-    _activeEmissiveCtx = null;
-    return {
-      map: configureSmoothTexture(new THREE.CanvasTexture(c)),
-      emissiveMap: configureSmoothTexture(new THREE.CanvasTexture(ec)),
-    };
+    return configureSmoothTexture(new THREE.CanvasTexture(c));
   }
 
   function createHighwayTexture(isBridge = false) {
@@ -886,7 +882,11 @@ window.HorizonWorld = (() => {
       }
     }
 
-    return configureSmoothTexture(new THREE.CanvasTexture(c));
+    _activeEmissiveCtx = null;
+    return {
+      map: configureSmoothTexture(new THREE.CanvasTexture(c)),
+      emissiveMap: configureSmoothTexture(new THREE.CanvasTexture(ec)),
+    };
   }
 
   function createRampTexture() {
