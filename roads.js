@@ -759,8 +759,9 @@ window.HorizonRoads = (() => {
     const mergeLineMat = createMergeLineMaterial();
     const goreChevronMat = createGoreChevronMaterial();
     const goreCushionMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.2 });
+    const goreQuads = [];
 
-    // Helper: builds the dashed merge line + white chevron gore wedge + crash cushion for a merge
+    // Helper: builds dashed merge line + solid 3D chevron gore deck + sealed V-nose divider walls
     function buildMergeMarkings(samples, totalDist, mergeCfg, isStart) {
       const mSide = mergeCfg.side;
       const mergeSpan = mergeCfg.taperLen + mergeCfg.parallelLen;
@@ -800,53 +801,145 @@ window.HorizonRoads = (() => {
         roadGroup.add(new THREE.Mesh(geo, mergeLineMat));
       }
 
-      // 2) Painted white chevron gore wedge filling the V-split between highway edge & ramp inner edge
-      const gorePos = [];
-      const goreUvs = [];
-      const goreIdx = [];
-      let gPts = 0;
-      let nosePos = null;
+      // 2) Walk outward from apex to exact ramp barrier start (sealed solid 3D gore deck + floor collision)
+      const ordered = isStart ? samples : [...samples].reverse();
+      const goreSlices = [];
 
-      for (let i = 0; i < samples.length; i++) {
-        const s = samples[i];
+      for (let i = 0; i < ordered.length; i++) {
+        const s = ordered[i];
         const dFromTip = isStart ? s.dist : totalDist - s.dist;
-        if (dFromTip < mergeSpan - 2 || dFromTip > mergeSpan + 24) continue;
+        if (dFromTip < mergeSpan - 2) continue;
 
         const ix = s.x + s.rx * mSide * mergeCfg.halfWRef;
         const iz = s.z + s.rz * mSide * mergeCfg.halfWRef;
-
         const hx = mergeCfg.axis === "x" ? ix : mergeCfg.edgeCoord;
         const hz = mergeCfg.axis === "z" ? iz : mergeCfg.edgeCoord;
-
         const gap = Math.hypot(ix - hx, iz - hz);
-        if (gap > 5.2) break;
 
-        gorePos.push(hx, s.y + 0.048, hz, ix, s.y + 0.048, iz);
-        goreUvs.push(0, dFromTip / 6.0, Math.min(1, gap / 4.2), dFromTip / 6.0);
-        if (gPts > 0) {
-          const b = (gPts - 1) * 2;
-          goreIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-        }
-        if (gap >= 1.1 && gap <= 2.4) {
-          nosePos = { x: (hx + ix) * 0.5, y: s.y, z: (hz + iz) * 0.5 };
-        }
-        gPts++;
+        goreSlices.push({ s, dFromTip, hx, hz, ix, iz, gap });
+
+        // Stop right at the first sample where the ramp's inner barrier begins
+        if (dFromTip >= mergeSpan + 11.2 && gap >= 1.1) break;
+        if (gap > 4.6) break;
       }
 
-      if (goreIdx.length) {
+      if (goreSlices.length >= 2) {
+        const gorePos = [];
+        const goreUvs = [];
+        const goreIdx = [];
+        const deckPos = [];
+        const deckIdx = [];
+        const slabDepth = 1.65;
+
+        for (let i = 0; i < goreSlices.length; i++) {
+          const g = goreSlices[i];
+          gorePos.push(g.hx, g.s.y + 0.048, g.hz, g.ix, g.s.y + 0.048, g.iz);
+          goreUvs.push(0, g.dFromTip / 6.0, Math.min(1, g.gap / 3.8), g.dFromTip / 6.0);
+
+          const botY = g.s.y - slabDepth;
+          const topY = g.s.y - 0.03;
+          deckPos.push(
+            g.hx, topY, g.hz,
+            g.ix, topY, g.iz,
+            g.hx, botY, g.hz,
+            g.ix, botY, g.iz
+          );
+
+          if (i > 0) {
+            const p = goreSlices[i - 1];
+            const b = (i - 1) * 2;
+            goreIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+
+            const db = (i - 1) * 4;
+            const dn = i * 4;
+            // Underside slab bottom + back cap faces
+            deckIdx.push(db + 2, dn + 2, db + 3, db + 3, dn + 2, dn + 3);
+            deckIdx.push(db + 0, db + 2, dn + 0, dn + 0, db + 2, dn + 2);
+            deckIdx.push(db + 1, dn + 1, db + 3, db + 3, dn + 1, dn + 3);
+
+            // Register drivable floor quad so cars never fall through the chevron gore
+            goreQuads.push({
+              ax: p.hx, az: p.hz,
+              bx: g.hx, bz: g.hz,
+              cx: g.ix, cz: g.iz,
+              dx: p.ix, dz: p.iz,
+              y: (p.s.y + g.s.y) * 0.5,
+              minX: Math.min(p.hx, g.hx, g.ix, p.ix) - 0.8,
+              maxX: Math.max(p.hx, g.hx, g.ix, p.ix) + 0.8,
+              minZ: Math.min(p.hz, g.hz, g.iz, p.iz) - 0.8,
+              maxZ: Math.max(p.hz, g.hz, g.iz, p.iz) + 0.8,
+              zone: mergeCfg.zone || "HIGHWAY MERGE",
+            });
+          }
+        }
+
+        // End vertical bulkhead closing the underside of the gore nose
+        const lastD = (goreSlices.length - 1) * 4;
+        deckIdx.push(lastD + 0, lastD + 1, lastD + 2, lastD + 1, lastD + 3, lastD + 2);
+
         const gGeo = new THREE.BufferGeometry();
         gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gorePos, 3));
         gGeo.setAttribute("uv", new THREE.Float32BufferAttribute(goreUvs, 2));
         gGeo.setIndex(goreIdx);
         gGeo.computeVertexNormals();
         roadGroup.add(new THREE.Mesh(gGeo, goreChevronMat));
-      }
 
-      if (nosePos) {
-        const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.05, 10), goreCushionMat);
-        cushion.position.set(nosePos.x, nosePos.y + 0.52, nosePos.z);
-        scene.add(cushion);
-        addCircleCollider(nosePos.x, nosePos.z, 0.7, nosePos.y - 1.0, nosePos.y + 2.5, false);
+        const dGeo = new THREE.BufferGeometry();
+        dGeo.setAttribute("position", new THREE.Float32BufferAttribute(deckPos, 3));
+        dGeo.setIndex(deckIdx);
+        dGeo.computeVertexNormals();
+        bridgeUndersideGroup.add(new THREE.Mesh(dGeo, bridgeDeckUndersideMat));
+
+        // 3) Seal the V-nose gap between the highway wall and the ramp's inner barrier
+        const nose = goreSlices[goreSlices.length - 1];
+        const outSign = Math.sign(mergeCfg.axis === "x" ? nose.iz - nose.hz : nose.ix - nose.hx) || 1;
+        const hwX = mergeCfg.axis === "z" ? mergeCfg.edgeCoord + outSign * 0.48 : nose.hx;
+        const hwZ = mergeCfg.axis === "x" ? mergeCfg.edgeCoord + outSign * 0.48 : nose.hz;
+        const iwX = nose.s.x + nose.s.rx * mSide * (mergeCfg.halfWRef + 0.48);
+        const iwZ = nose.s.z + nose.s.rz * mSide * (mergeCfg.halfWRef + 0.48);
+
+        // Transverse concrete bullnose wall sealing the gap between both walls
+        const capDx = iwX - hwX;
+        const capDz = iwZ - hwZ;
+        const capLen = Math.hypot(capDx, capDz);
+        if (capLen > 0.25) {
+          const capMx = (hwX + iwX) * 0.5;
+          const capMz = (hwZ + iwZ) * 0.5;
+          const capYaw = Math.atan2(capDx, capDz);
+          barrierBatch.push({ x: capMx, y: nose.s.y + 0.52, z: capMz, sx: 0.72, sy: 1.04, sz: capLen + 0.65, rx: 0, ry: capYaw, rz: 0 });
+          railBatch.push({ x: capMx, y: nose.s.y + 1.24, z: capMz, sx: 0.2, sy: 0.2, sz: capLen + 0.65, rx: 0, ry: capYaw, rz: 0 });
+          addOBB(capMx, capMz, 0.45, capLen * 0.5 + 0.3, capYaw, nose.s.y - 1.5, nose.s.y + 3.2);
+
+          // Yellow crash attenuator barrel mounted directly in front of the V-nose
+          const awayDir = isStart ? mergeCfg.dir : -mergeCfg.dir;
+          const cushX = capMx - (mergeCfg.axis === "x" ? awayDir * 0.75 : 0);
+          const cushZ = capMz - (mergeCfg.axis === "z" ? awayDir * 0.75 : 0);
+          const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.66, 1.06, 12), goreCushionMat);
+          cushion.position.set(cushX, nose.s.y + 0.53, cushZ);
+          scene.add(cushion);
+          addCircleCollider(cushX, cushZ, 0.72, nose.s.y - 1.0, nose.s.y + 2.5, false);
+        }
+
+        // Highway-edge filler wall (seals world.js's 9m skyway barrier quantization gap)
+        const awayDir = isStart ? mergeCfg.dir : -mergeCfg.dir;
+        const fillLen = 10.5;
+        const fEndX = hwX + (mergeCfg.axis === "x" ? awayDir * fillLen : 0);
+        const fEndZ = hwZ + (mergeCfg.axis === "z" ? awayDir * fillLen : 0);
+        const fEndY = mergeCfg.axis === "x" && mergeCfg.edgeCoord === -11.0 ? evalGoldenBayH(fEndX) : nose.s.y;
+        const fDx = fEndX - hwX;
+        const fDy = fEndY - nose.s.y;
+        const fDz = fEndZ - hwZ;
+        const fHoriz = Math.hypot(fDx, fDz) || 1;
+        const fLen3D = Math.hypot(fHoriz, fDy);
+        const fYaw = Math.atan2(fDx, fDz);
+        const fPitch = -Math.atan2(fDy, fHoriz);
+        const fMx = (hwX + fEndX) * 0.5;
+        const fMy = (nose.s.y + fEndY) * 0.5;
+        const fMz = (hwZ + fEndZ) * 0.5;
+
+        barrierBatch.push({ x: fMx, y: fMy + 0.52, z: fMz, sx: 0.7, sy: 1.04, sz: fLen3D + 0.3, rx: fPitch, ry: fYaw, rz: 0 });
+        railBatch.push({ x: fMx, y: fMy + 1.24, z: fMz, sx: 0.18, sy: 0.18, sz: fLen3D + 0.3, rx: fPitch, ry: fYaw, rz: 0 });
+        addOBB(fMx, fMz, 0.42, fLen3D * 0.5 + 0.15, fYaw, Math.min(nose.s.y, fEndY) - 1.5, Math.max(nose.s.y, fEndY) + 3.2);
       }
     }
 
@@ -1268,9 +1361,17 @@ window.HorizonRoads = (() => {
       return out.length ? out : null;
     }
 
+    function pointInTri2D(px, pz, ax, az, bx, bz, cx, cz) {
+      const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz);
+      const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz);
+      const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az);
+      const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+      const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+      return !(hasNeg && hasPos);
+    }
+
     function sampleSurface(x, z, currentY, heading) {
-      const list = querySegmentsNear(x, z);
-      if (!list) return null;
+      const list = querySegmentsNear(x, z) || [];
 
       const carFX = -Math.sin(heading);
       const carFZ = -Math.cos(heading);
@@ -1345,6 +1446,31 @@ window.HorizonRoads = (() => {
             isJumpRamp: false,
             zone: s.zone,
           };
+        }
+      }
+
+      // Check solid gore chevron decks between main skyways and ramps
+      if (!best) {
+        for (let i = 0; i < goreQuads.length; i++) {
+          const g = goreQuads[i];
+          if (x < g.minX || x > g.maxX || z < g.minZ || z > g.maxZ) continue;
+          if (currentY < g.y - 1.8) continue;
+          if (
+            pointInTri2D(x, z, g.ax, g.az, g.bx, g.bz, g.cx, g.cz) ||
+            pointInTri2D(x, z, g.ax, g.az, g.cx, g.cz, g.dx, g.dz)
+          ) {
+            return {
+              height: g.y + 0.03,
+              slopePitch: 0,
+              surfaceType: g.y > 1.2 ? "BRIDGE" : "ROAD",
+              onRoad: true,
+              overWater: false,
+              inTunnel: false,
+              hitWall: false,
+              isJumpRamp: false,
+              zone: g.zone,
+            };
+          }
         }
       }
       return best;

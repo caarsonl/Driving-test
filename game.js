@@ -809,32 +809,76 @@
   }
 
   // Persistent Tire Skidmarks Ring Buffer
-  const MAX_SKIDS = 260;
+  const MAX_SKIDS = 420;
   const skidGroup = new THREE.Group();
   scene.add(skidGroup);
-  const skidGeo = new THREE.PlaneGeometry(0.36, 1.1);
+  const skidGeo = new THREE.PlaneGeometry(0.32, 1.0);
   skidGeo.rotateX(-Math.PI / 2);
   const skidPool = [];
   for (let i = 0; i < MAX_SKIDS; i++) {
     const m = new THREE.Mesh(
       skidGeo,
-      new THREE.MeshBasicMaterial({ color: 0x0b0d12, transparent: true, opacity: 0.5, depthWrite: false })
+      new THREE.MeshBasicMaterial({
+        color: 0x0b0d12,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      })
     );
     m.visible = false;
     skidGroup.add(m);
     skidPool.push(m);
   }
   let skidIdx = 0;
-  let skidAccum = 0;
+  const prevSkidPos = [null, null];
 
-  function dropSkidmark(x, y, z, heading, pitch, isWet) {
+  function resetSkidRibbon() {
+    prevSkidPos[0] = null;
+    prevSkidPos[1] = null;
+  }
+
+  function updateSkidRibbon(wheelIdx, x, y, z, heading, isWet) {
+    const surf = world.sampleSurface(x, z, y + 1.5, heading);
+    if (!surf.onRoad || surf.overWater) {
+      prevSkidPos[wheelIdx] = null;
+      return;
+    }
+
+    const curY = surf.height;
+    const prev = prevSkidPos[wheelIdx];
+    if (!prev) {
+      prevSkidPos[wheelIdx] = { x, y: curY, z };
+      return;
+    }
+
+    const dx = x - prev.x;
+    const dy = curY - prev.y;
+    const dz = z - prev.z;
+    const horizDist = Math.hypot(dx, dz);
+
+    if (horizDist > 6.0 || Math.abs(dy) > 1.5) {
+      prevSkidPos[wheelIdx] = { x, y: curY, z };
+      return;
+    }
+    if (horizDist < 0.45) return;
+
+    const segLen = Math.hypot(horizDist, dy) + 0.06;
+    const yaw = Math.atan2(-dx, -dz);
+    const pitch = Math.atan2(dy, horizDist);
+
     const m = skidPool[skidIdx];
     skidIdx = (skidIdx + 1) % MAX_SKIDS;
-    m.position.set(x, y + 0.08, z);
-    m.rotation.set(pitch, heading, 0, "YXZ");
+    m.position.set((prev.x + x) * 0.5, (prev.y + curY) * 0.5 + 0.056, (prev.z + z) * 0.5);
+    m.rotation.set(pitch, yaw, 0, "YXZ");
+    m.scale.set(1, 1, segLen);
     m.material.color.setHex(isWet ? 0x1e293b : 0x090b10);
-    m.material.opacity = isWet ? 0.22 : 0.52;
+    m.material.opacity = isWet ? 0.16 : 0.34;
     m.visible = true;
+
+    prevSkidPos[wheelIdx] = { x, y: curY, z };
   }
 
   // Live 14-Slot Car-to-Puddle Wake & Wet Tire Track Shader Trail Ring Buffer
@@ -2420,6 +2464,7 @@
     cameraTrauma = 0;
     scrapeIntensity = 0;
     clearWaterTrails();
+    resetSkidRibbon();
     if (world.resetWaterSim) world.resetWaterSim(renderer, x, z);
     pendingWaterImpact = 0;
 
@@ -3597,13 +3642,17 @@
           spawnParticle(rearX + nrx * (sp.wheelX - 0.1), car.y + 0.22, rearZ + nrz * (sp.wheelX - 0.1), "smoke");
           spawnParticle(rearX - nrx * (sp.wheelX - 0.1), car.y + 0.22, rearZ - nrz * (sp.wheelX - 0.1), "smoke");
         }
-        skidAccum += absSpeed * dt;
-        if (skidAccum > 0.75 && latestSurf.onRoad) {
-          skidAccum = 0;
-          dropSkidmark(rearX + nrx * (sp.wheelX - 0.08), car.y, rearZ + nrz * (sp.wheelX - 0.08), car.heading, car.slopePitch, car.wetUnderCar > 0.45);
-          dropSkidmark(rearX - nrx * (sp.wheelX - 0.08), car.y, rearZ - nrz * (sp.wheelX - 0.08), car.heading, car.slopePitch, car.wetUnderCar > 0.45);
+        if (latestSurf.onRoad) {
+          updateSkidRibbon(0, rearX + nrx * (sp.wheelX - 0.08), car.y, rearZ + nrz * (sp.wheelX - 0.08), car.heading, car.wetUnderCar > 0.45);
+          updateSkidRibbon(1, rearX - nrx * (sp.wheelX - 0.08), car.y, rearZ - nrz * (sp.wheelX - 0.08), car.heading, car.wetUnderCar > 0.45);
+        } else {
+          resetSkidRibbon();
         }
+      } else {
+        resetSkidRibbon();
       }
+    } else {
+      resetSkidRibbon();
     }
 
     frontWheelPivots.forEach((p) => (p.rotation.y = car.steerAngle));
