@@ -533,12 +533,14 @@ window.HorizonRoads = (() => {
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const lenSq = dx * dx + dz * dz || 1;
-      const t = THREE.MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / lenSq, 0, 1);
-      const px = a.x + dx * t;
-      const pz = a.z + dz * t;
       const hLen = Math.sqrt(lenSq);
       const ux = dx / hLen;
       const uz = dz / hLen;
+      const along = (x - a.x) * ux + (z - a.z) * uz;
+      if (along < -pad || along > hLen + pad) continue;
+      const t = THREE.MathUtils.clamp(along / hLen, 0, 1);
+      const px = a.x + dx * t;
+      const pz = a.z + dz * t;
       const signedRight = -(x - px) * uz + (z - pz) * ux;
       const lOff = THREE.MathUtils.lerp(a.leftOff, b.leftOff, t);
       const rOff = THREE.MathUtils.lerp(a.rightOff, b.rightOff, t);
@@ -1211,6 +1213,7 @@ window.HorizonRoads = (() => {
     function flushInst(geo, mat, list, targetParent, castShadow = false) {
       if (!list.length) return;
       const inst = new THREE.InstancedMesh(geo, mat, list.length);
+      inst.frustumCulled = false;
       inst.castShadow = castShadow;
       inst.receiveShadow = true;
       for (let i = 0; i < list.length; i++) {
