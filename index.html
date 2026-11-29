@@ -29,7 +29,9 @@
       <button id="btn-rt" class="hud-btn active" title="Toggle RT Reflections, FXAA & Bloom [T]">RT: <span id="rt-label">ON</span></button>
       <button id="btn-weather" class="hud-btn" title="Cycle Weather [V]">WEATHER: <span id="weather-label">CLEAR</span></button>
       <button id="btn-time" class="hud-btn" title="Cycle Time of Day [N]">TIME: <span id="time-label">SUNSET</span></button>
+      <button id="btn-cycle" class="hud-btn" title="Toggle Dynamic 24h Time & Weather Cycle [Y]">CYCLE: <span id="cycle-label">OFF</span></button>
       <button id="btn-traffic" class="hud-btn active" title="Toggle Traffic & Boats [P]">TRAFFIC: <span id="traffic-label">ON</span></button>
+      <button id="btn-trans" class="hud-btn" title="Toggle Auto / Manual Shifting [U] (Q/E to shift)">SHIFT: <span id="trans-label">AUTO</span></button>
       <button id="btn-camera" class="hud-btn" title="Switch Camera View [C]">CAM: <span id="cam-label">CHASE</span></button>
       <button id="btn-warp" class="hud-btn" title="Fast Travel [X]">TRAVEL: <span id="warp-label">METRO BAY</span></button>
       <button id="btn-sound" class="hud-btn" title="Toggle Audio [M]">AUDIO: <span id="sound-label">MUTED</span></button>
@@ -89,8 +91,8 @@
     </div>
 
     <div class="speed-cluster">
-      <div class="gear-box">
-        <span class="gear-lbl">GEAR</span>
+      <div id="gear-box" class="gear-box">
+        <span id="gear-mode-lbl" class="gear-lbl">AUTO</span>
         <span id="gear-value">N</span>
       </div>
       <div class="speed-box">
@@ -134,6 +136,11 @@
       <span>AERO DOWNFORCE</span>
       <span id="aero-df-text">0 kg</span>
     </div>
+
+    <div class="odo-row">
+      <span id="odo-value">ODO 0.0 km</span>
+      <span id="dirt-pill" class="dirt-pill clean">CLEAN</span>
+    </div>
   </div>
 
   <!-- Vehicle Garage Modal [G] -->
@@ -163,8 +170,26 @@
         </div>
 
         <div class="car-details">
-          <h3 id="spec-car-name">Veridian GT</h3>
+          <div class="garage-title-row">
+            <h3 id="spec-car-name">Veridian GT</h3>
+            <button id="btn-wash-car" class="wash-btn" title="Wash dirt & mud off vehicle">WASH CAR</button>
+          </div>
           <p id="spec-aero-note" class="aero-note">Active DRS + Airbrake · Balanced Aero (CdA 0.68)</p>
+
+          <div class="garage-telemetry-row">
+            <div class="g-stat">
+              <span class="g-stat-lbl">ODOMETER</span>
+              <span id="garage-odo" class="g-stat-val">0.0 km</span>
+            </div>
+            <div class="g-stat">
+              <span class="g-stat-lbl">TOP SPEED</span>
+              <span id="garage-top" class="g-stat-val">0 km/h</span>
+            </div>
+            <div class="g-stat">
+              <span class="g-stat-lbl">GP BEST</span>
+              <span id="garage-best" class="g-stat-val">--:--.--</span>
+            </div>
+          </div>
 
           <div class="spec-bars">
             <div class="spec-row"><span>TOP SPEED</span><div class="spec-track"><div id="spec-speed" class="spec-fill" style="width: 82%"></div></div></div>
@@ -176,7 +201,7 @@
 
           <div class="paint-section">
             <div class="paint-header">
-              <span>PAINT FINISH</span>
+              <span>PAINT COLOR</span>
               <span id="paint-name">Crimson Red</span>
             </div>
             <div class="swatch-row">
@@ -190,6 +215,46 @@
               <button class="swatch" data-color="#ec4899" data-name="Neon Magenta" style="background:#ec4899"></button>
               <button class="swatch" data-color="#f8fafc" data-name="Glacier White" style="background:#f8fafc"></button>
               <button class="swatch" data-color="#1e293b" data-name="Midnight Slate" style="background:#1e293b"></button>
+            </div>
+
+            <div class="paint-header">
+              <span>FINISH</span>
+              <span id="finish-name">Metallic</span>
+            </div>
+            <div class="chip-grid">
+              <button class="style-chip" data-finish="gloss">Gloss</button>
+              <button class="style-chip selected" data-finish="metallic">Metallic</button>
+              <button class="style-chip" data-finish="matte">Matte</button>
+              <button class="style-chip" data-finish="satin">Satin</button>
+              <button class="style-chip" data-finish="chrome">Chrome</button>
+              <button class="style-chip" data-finish="pearl">Pearl</button>
+            </div>
+
+            <div class="paint-header">
+              <span>LIVERY</span>
+              <span id="livery-name">Clean</span>
+            </div>
+            <div class="chip-grid five-col">
+              <button class="style-chip selected" data-livery="clean">Clean</button>
+              <button class="style-chip" data-livery="dual">Dual</button>
+              <button class="style-chip" data-livery="center">Center</button>
+              <button class="style-chip" data-livery="twotone">2-Tone</button>
+              <button class="style-chip" data-livery="side">Side</button>
+            </div>
+
+            <div id="accent-picker" class="accent-picker hidden">
+              <div class="paint-header">
+                <span>LIVERY ACCENT</span>
+                <span id="accent-name">Glacier White</span>
+              </div>
+              <div class="accent-swatch-row">
+                <button class="accent-swatch selected" data-accent="#f8fafc" data-name="Glacier White" style="background:#f8fafc"></button>
+                <button class="accent-swatch" data-accent="#0f172a" data-name="Carbon Black" style="background:#0f172a"></button>
+                <button class="accent-swatch" data-accent="#facc15" data-name="Racing Gold" style="background:#facc15"></button>
+                <button class="accent-swatch" data-accent="#ef4444" data-name="Track Red" style="background:#ef4444"></button>
+                <button class="accent-swatch" data-accent="#38bdf8" data-name="Apex Cyan" style="background:#38bdf8"></button>
+                <button class="accent-swatch" data-accent="#22c55e" data-name="Signal Green" style="background:#22c55e"></button>
+              </div>
             </div>
           </div>
 
@@ -222,6 +287,10 @@
         <button class="map-chip" data-x="1540" data-z="-285" data-name="PALM-SOLARA SUBSEA TUNNEL">🌊 Subsea Tunnel</button>
         <button class="map-chip" data-x="-346" data-z="-1152" data-name="PINECREST ALPINE TOUGE">⛰️ Pinecrest Touge</button>
         <button class="map-chip" data-x="1080" data-z="-140" data-name="PALM ISLAND ROUNDABOUT">🔄 Palm Roundabout</button>
+        <button class="map-chip" data-x="-189" data-z="-256" data-name="METRO SPIRAL GARAGE">🅿️ Spiral Garage</button>
+        <button class="map-chip" data-x="85" data-z="-265" data-name="METRO DRIVE-THRU CAR WASH">🚿 Metro Car Wash</button>
+        <button class="map-chip" data-x="1180" data-z="-305" data-name="PALM MARINA CAR WASH">🚿 Palm Car Wash</button>
+        <button class="map-chip" data-x="285" data-z="0" data-name="GOLDEN BAY TOLL PLAZA">🚧 Golden Bay Toll</button>
       </div>
 
       <canvas id="full-map-canvas" width="840" height="580"></canvas>
@@ -245,6 +314,9 @@
     </div>
     <div class="touch-right-pad">
       <div class="touch-aux-row">
+        <button id="touch-lookback" class="touch-btn small">REAR</button>
+        <button id="touch-shift-down" class="touch-btn small shift-btn hidden">G-</button>
+        <button id="touch-shift-up" class="touch-btn small shift-btn hidden">G+</button>
         <button id="touch-horn" class="touch-btn small">HORN</button>
         <button id="touch-siren" class="touch-btn small hidden">SIREN</button>
         <button id="touch-nitro" class="touch-btn small nitro">NOS</button>

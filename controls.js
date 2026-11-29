@@ -16,6 +16,7 @@ window.HorizonControls = (() => {
     drift: false,
     nitro: false,
     horn: false,
+    lookBack: false,
   };
 
   const padState = {
@@ -24,9 +25,12 @@ window.HorizonControls = (() => {
     accel: 0,
     brake: 0,
     steer: 0,
+    lookX: 0,
+    lookY: 0,
     handbrake: false,
     nitro: false,
     horn: false,
+    lookBack: false,
     prevButtons: [],
     prevStickX: 0,
     prevStickY: 0,
@@ -63,6 +67,7 @@ window.HorizonControls = (() => {
     touchState.drift = false;
     touchState.nitro = false;
     touchState.horn = false;
+    touchState.lookBack = false;
 
     const pad = document.getElementById("touch-steer-pad");
     const thumb = document.getElementById("touch-steer-thumb");
@@ -78,6 +83,9 @@ window.HorizonControls = (() => {
       "touch-drift",
       "touch-nitro",
       "touch-horn",
+      "touch-lookback",
+      "touch-shift-down",
+      "touch-shift-up",
     ].forEach((id) => {
       const b = document.getElementById(id);
       if (b) b.classList.remove("pressed");
@@ -169,6 +177,25 @@ window.HorizonControls = (() => {
     bindHoldButton("touch-drift", "drift");
     bindHoldButton("touch-nitro", "nitro");
     bindHoldButton("touch-horn", "horn");
+    bindHoldButton("touch-lookback", "lookBack");
+
+    function bindTapButton(id, fnName) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (actions.unlockAudio) actions.unlockAudio();
+        btn.classList.add("pressed");
+        if (actions[fnName]) actions[fnName]();
+      });
+      const clear = () => btn.classList.remove("pressed");
+      btn.addEventListener("pointerup", clear);
+      btn.addEventListener("pointercancel", clear);
+      btn.addEventListener("pointerleave", clear);
+    }
+
+    bindTapButton("touch-shift-down", "shiftDown");
+    bindTapButton("touch-shift-up", "shiftUp");
 
     const touchSiren = document.getElementById("touch-siren");
     if (touchSiren) {
@@ -269,9 +296,12 @@ window.HorizonControls = (() => {
       padState.accel = 0;
       padState.brake = 0;
       padState.steer = 0;
+      padState.lookX = 0;
+      padState.lookY = 0;
       padState.handbrake = false;
       padState.nitro = false;
       padState.horn = false;
+      padState.lookBack = false;
       return;
     }
 
@@ -341,12 +371,24 @@ window.HorizonControls = (() => {
       padState.accel = rt > 0.04 ? rt : 0;
       padState.brake = lt > 0.04 ? lt : 0;
 
+      padState.lookX = applyStickDeadzone(axes[2] || 0, 0.16);
+      padState.lookY = applyStickDeadzone(axes[3] || 0, 0.16);
+      padState.lookBack = isBtnPressed(btns[11]);
+
       padState.nitro = isBtnPressed(btns[0]);
       padState.handbrake = isBtnPressed(btns[1]) || isBtnPressed(btns[2]);
-      padState.horn = isBtnPressed(btns[4]);
+
+      const manualOn = actions.isManualMode ? actions.isManualMode() : false;
+      if (manualOn) {
+        padState.horn = isBtnPressed(btns[10]);
+        if (justPressed(4) && actions.shiftDown) actions.shiftDown();
+        if (justPressed(5) && actions.shiftUp) actions.shiftUp();
+      } else {
+        padState.horn = isBtnPressed(btns[4]);
+        if (justPressed(5) && actions.toggleSiren) actions.toggleSiren();
+      }
 
       if (justPressed(3) && actions.cycleCamera) actions.cycleCamera();
-      if (justPressed(5) && actions.toggleSiren) actions.toggleSiren();
       if (justPressed(8) && actions.resetCar) actions.resetCar();
       if (justPressed(12) && actions.cycleWeather) actions.cycleWeather();
       if (justPressed(13) && actions.cycleTimeOfDay) actions.cycleTimeOfDay();
@@ -389,6 +431,14 @@ window.HorizonControls = (() => {
     el.classList.toggle("siren-on", Boolean(isPolice && sirenOn));
   }
 
+  function syncManualShiftUI(isManual, isEV) {
+    const show = Boolean(isManual && !isEV);
+    const downBtn = document.getElementById("touch-shift-down");
+    const upBtn = document.getElementById("touch-shift-up");
+    if (downBtn) downBtn.classList.toggle("hidden", !show);
+    if (upBtn) upBtn.classList.toggle("hidden", !show);
+  }
+
   function getInput() {
     const touchAccel = touchState.gas ? 1 : 0;
     const touchBrake = touchState.brake ? 1 : 0;
@@ -412,6 +462,9 @@ window.HorizonControls = (() => {
       brake: Math.max(padState.brake, touchBrake),
       steer,
       isAnalogSteer,
+      lookX: padState.lookX,
+      lookY: padState.lookY,
+      lookBack: padState.lookBack || touchState.lookBack,
       handbrake: padState.handbrake || touchState.drift,
       nitro: padState.nitro || touchState.nitro,
       horn: padState.horn || touchState.horn,
@@ -432,6 +485,7 @@ window.HorizonControls = (() => {
     getInput,
     rumble,
     syncPoliceSirenUI,
+    syncManualShiftUI,
     setTouchVisible,
   };
 })();

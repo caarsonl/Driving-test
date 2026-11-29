@@ -88,6 +88,8 @@ window.HorizonWorld = (() => {
     { name: "SOLARA MESA", x: 1520, y: 0.2, z: -960, heading: -Math.PI / 2 },
     { name: "SUSPENSION BRIDGE", x: 270, y: 0.2, z: 0, heading: -Math.PI / 2 },
     { name: "PALM ISLAND", x: 1030, y: 0.2, z: 0, heading: -Math.PI / 2 },
+    { name: "SPIRAL GARAGE", x: -189.5, y: 0.2, z: -252, heading: 0 },
+    { name: "METRO CAR WASH", x: 85, y: 0.2, z: -256, heading: 0 },
     { name: "ALPINE TUNNEL", x: 0, y: 0.2, z: -295, heading: 0 },
     { name: "PINECREST", x: 0, y: 0.2, z: -960, heading: 0 },
   ];
@@ -4514,6 +4516,22 @@ window.HorizonWorld = (() => {
       return false;
     }
 
+    const dynamicProps = [];
+    const dynHydrantList = [];
+    const dynBinList = [];
+    const dynBollardList = [];
+    const dynUmbrellaList = [];
+    const dynMeshes = {
+      hydrantBody: null,
+      hydrantCap: null,
+      binBody: null,
+      binLid: null,
+      bollardBody: null,
+      bollardRing: null,
+      umbPole: null,
+      umbTop: null,
+    };
+
     let sidewalkMatRef = null;
     (function buildPedestrianNetwork() {
       const SW_W = 3.2;
@@ -4782,12 +4800,31 @@ window.HorizonWorld = (() => {
           return [bx, bz];
         };
 
-        // A) Corner Safety Bollards & Pedestrian Crossing Signposts at both ends of every sidewalk block
+        function registerDynProp(kind, list, x, y, z, ry, extra = {}) {
+          const idx = list.length;
+          const entry = {
+            kind,
+            idx,
+            homeX: x, homeY: y, homeZ: z, homeRy: ry,
+            x, y, z,
+            vx: 0, vy: 0, vz: 0,
+            rx: 0, ry, rz: 0,
+            avx: 0, avy: 0, avz: 0,
+            knocked: false,
+            active: false,
+            geyserTimer: 0,
+            rad: kind === "umbrella" ? 0.62 : 0.44,
+            ...extra,
+          };
+          list.push(entry);
+          dynamicProps.push(entry);
+        }
+
+        // A) Knockable Corner Safety Bollards & Pedestrian Crossing Signposts
         [2.2, len - 2.2].forEach((endPos, endIdx) => {
           const [bx, bz] = toWorld(endPos, -1.05);
           if (!isNearSignalOrRamp(bx, bz)) {
-            pushProp(darkBoxes, bx, SW_H + 0.42, bz, 0.16, 0.84, 0.16, rotY);
-            pushProp(yellowCyls, bx, SW_H + 0.74, bz, 0.095, 0.14, 0.095, rotY);
+            registerDynProp("bollard", dynBollardList, bx, SW_H + 0.42, bz, rotY);
           }
           if (endIdx === 0 && len > 26) {
             const [sx, sz] = toWorld(4.2, 0.85);
@@ -4798,15 +4835,13 @@ window.HorizonWorld = (() => {
           }
         });
 
-        // B) Red Fire Hydrant or Street Mailbox near one block corner
+        // B) Knockable Red Fire Hydrant (with Water Geyser!) or Street Mailbox
         if (len > 22) {
           const cornerRoll = hash21JS(cxBase * 0.13, czBase * 0.17);
           const [hx, hz] = toWorld(5.6, -0.75);
           if (!isNearSignalOrRamp(hx, hz)) {
-            if (cornerRoll < 0.55) {
-              pushProp(redCyls, hx, SW_H + 0.38, hz, 0.17, 0.76, 0.17);
-              pushProp(redCyls, hx, SW_H + 0.80, hz, 0.13, 0.14, 0.13);
-              pushProp(silverBoxes, hx, SW_H + 0.54, hz, 0.44, 0.12, 0.12, rotY);
+            if (cornerRoll < 0.58) {
+              registerDynProp("hydrant", dynHydrantList, hx, SW_H + 0.40, hz, rotY);
             } else {
               pushProp(blueBoxes, hx, SW_H + 0.58, hz, 0.52, 1.16, 0.48, rotY);
               pushProp(darkBoxes, hx + fx * 0.24, SW_H + 0.92, hz + fz * 0.24, 0.38, 0.10, 0.08, rotY);
@@ -4840,16 +4875,14 @@ window.HorizonWorld = (() => {
             pushProp(darkBoxes, px - rx * 0.85, SW_H + 0.25, pz - rz * 0.85, 0.1, 0.5, 0.48, rotY);
             pushProp(darkBoxes, px + rx * 0.85, SW_H + 0.25, pz + rz * 0.85, 0.1, 0.5, 0.48, rotY);
             const binX = px + rx * 1.65, binZ = pz + rz * 1.65;
-            pushProp(darkBoxes, binX, SW_H + 0.46, binZ, 0.52, 0.92, 0.52, rotY);
-            pushProp(greenBoxes, binX, SW_H + 0.96, binZ, 0.56, 0.14, 0.56, rotY);
+            registerDynProp("bin", dynBinList, binX, SW_H + 0.46, binZ, rotY, { lidColor: 0x15803d });
           } else if (roll < 0.62) {
-            // Glowing Street Drink/Snack Vending Machine + Trash Bin
+            // Glowing Street Drink/Snack Vending Machine + Knockable Trash Bin
             pushProp(darkBoxes, px, SW_H + 1.05, pz, 1.15, 2.1, 0.82, rotY);
             pushProp(vendingGlow, px + fx * 0.42, SW_H + 1.24, pz + fz * 0.42, 0.88, 1.18, 0.05, rotY);
             pushProp(silverBoxes, px + fx * 0.42, SW_H + 0.42, pz + fz * 0.42, 0.82, 0.28, 0.06, rotY);
             const binX = px - rx * 0.98, binZ = pz - rz * 0.98;
-            pushProp(darkBoxes, binX, SW_H + 0.46, binZ, 0.50, 0.92, 0.50, rotY);
-            pushProp(blueBoxes, binX, SW_H + 0.96, binZ, 0.54, 0.14, 0.54, rotY);
+            registerDynProp("bin", dynBinList, binX, SW_H + 0.46, binZ, rotY, { lidColor: 0x1d4ed8 });
             addOBB(px, pz, 0.62, 0.48, rotY, 0, 2.4);
           } else if (roll < 0.84) {
             // Raised Concrete Planter Box + Manicured Street Tree
@@ -4858,12 +4891,11 @@ window.HorizonWorld = (() => {
             pushProp(stCrowns, px, SW_H + 4.1, pz, 1.55, 1.65, 1.55);
             addCircleCollider(px, pz, 0.72, 0, 4.5, false);
           } else {
-            // Sidewalk Cafe Bistro Table + Colorful Patio Umbrella
+            // Sidewalk Cafe Bistro Table + Knockable Colorful Patio Umbrella
             const umbPalette = [0xe11d48, 0x0284c7, 0xd97706, 0x059669];
             const uCol = umbPalette[Math.floor(hash21JS(px, pz) * umbPalette.length)];
             pushProp(darkBoxes, px, SW_H + 0.78, pz, 1.05, 0.08, 1.05, rotY);
-            pushProp(umbPoles, px, SW_H + 1.25, pz, 0.06, 2.5, 0.06);
-            pushProp(umbCanopies, px, SW_H + 2.58, pz, 1.55, 0.58, 1.55, 0, uCol);
+            registerDynProp("umbrella", dynUmbrellaList, px, SW_H + 1.25, pz, rotY, { colHex: uCol });
           }
         }
       }
@@ -4913,6 +4945,104 @@ window.HorizonWorld = (() => {
       flushProp(propCylGeo, metalDarkMat, umbPoles, false);
       flushProp(propConeGeo, umbrellaMat, umbCanopies, true);
 
+      // Build InstancedMeshes for Knockable Street Props
+      const dynBinLidMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.52 });
+      const _cTmp = new THREE.Color();
+
+      if (dynHydrantList.length) {
+        const hb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.19, 0.80, 10), hydrantRedMat, dynHydrantList.length);
+        const hc = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.13, 0.13), metalSilverMat, dynHydrantList.length);
+        hb.frustumCulled = hc.frustumCulled = false;
+        hb.castShadow = true;
+        dynHydrantList.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.ry, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          hb.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(p.x, p.y + 0.14, p.z);
+          dummy.updateMatrix();
+          hc.setMatrixAt(i, dummy.matrix);
+        });
+        hb.instanceMatrix.needsUpdate = hc.instanceMatrix.needsUpdate = true;
+        scene.add(hb);
+        scene.add(hc);
+        dynMeshes.hydrantBody = hb;
+        dynMeshes.hydrantCap = hc;
+      }
+
+      if (dynBinList.length) {
+        const bb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.92, 0.52), metalDarkMat, dynBinList.length);
+        const bl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.15, 0.56), dynBinLidMat, dynBinList.length);
+        bb.frustumCulled = bl.frustumCulled = false;
+        bb.castShadow = true;
+        dynBinList.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.ry, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          bb.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(p.x, p.y + 0.50, p.z);
+          dummy.updateMatrix();
+          bl.setMatrixAt(i, dummy.matrix);
+          _cTmp.setHex(p.lidColor || 0x15803d);
+          bl.setColorAt(i, _cTmp);
+        });
+        bb.instanceMatrix.needsUpdate = bl.instanceMatrix.needsUpdate = true;
+        if (bl.instanceColor) bl.instanceColor.needsUpdate = true;
+        scene.add(bb);
+        scene.add(bl);
+        dynMeshes.binBody = bb;
+        dynMeshes.binLid = bl;
+      }
+
+      if (dynBollardList.length) {
+        const pb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085, 0.095, 0.84, 8), metalDarkMat, dynBollardList.length);
+        const pr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.092, 0.092, 0.14, 8), yellowAccentMat, dynBollardList.length);
+        pb.frustumCulled = pr.frustumCulled = false;
+        pb.castShadow = true;
+        dynBollardList.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.ry, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          pb.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(p.x, p.y + 0.30, p.z);
+          dummy.updateMatrix();
+          pr.setMatrixAt(i, dummy.matrix);
+        });
+        pb.instanceMatrix.needsUpdate = pr.instanceMatrix.needsUpdate = true;
+        scene.add(pb);
+        scene.add(pr);
+        dynMeshes.bollardBody = pb;
+        dynMeshes.bollardRing = pr;
+      }
+
+      if (dynUmbrellaList.length) {
+        const up = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.055, 2.5, 7), metalDarkMat, dynUmbrellaList.length);
+        const ut = new THREE.InstancedMesh(new THREE.ConeGeometry(1.55, 0.58, 8), umbrellaMat, dynUmbrellaList.length);
+        up.frustumCulled = ut.frustumCulled = false;
+        ut.castShadow = true;
+        dynUmbrellaList.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.ry, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          up.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(p.x, p.y + 1.33, p.z);
+          dummy.updateMatrix();
+          ut.setMatrixAt(i, dummy.matrix);
+          _cTmp.setHex(p.colHex || 0xe11d48);
+          ut.setColorAt(i, _cTmp);
+        });
+        up.instanceMatrix.needsUpdate = ut.instanceMatrix.needsUpdate = true;
+        if (ut.instanceColor) ut.instanceColor.needsUpdate = true;
+        scene.add(up);
+        scene.add(ut);
+        dynMeshes.umbPole = up;
+        dynMeshes.umbTop = ut;
+      }
+
       sidewalkMatRef = swMat;
     })();
 
@@ -4956,6 +5086,11 @@ window.HorizonWorld = (() => {
       if (Math.hypot(cx - 110, cz + 120) < 36) return false;
       if (Math.hypot(cx - 90, cz - 1075) < 42) return false;
       if (Math.hypot(cx - 1640, cz + 1260) < 42) return false;
+      // Clear Drive-In Landmarks (Spiral Garage, Car Washes, Golden Bay Toll Plaza)
+      if (cx + hw > -234 && cx - hw < -110 && cz + hd > -328 && cz - hd < -246) return false;
+      if (cx + hw > 66 && cx - hw < 104 && cz + hd > -326 && cz - hd < -246) return false;
+      if (cx + hw > 1160 && cx - hw < 1200 && cz + hd > -364 && cz - hd < -286) return false;
+      if (cx + hw > 292 && cx - hw < 324 && cz + hd > -22 && cz - hd < 22) return false;
       return true;
     }
 
@@ -5654,6 +5789,608 @@ window.HorizonWorld = (() => {
     farMtnInst.instanceMatrix.needsUpdate = true;
     scene.add(farMtnInst);
 
+    // =========================================================================
+    // 12B. DRIVE-IN LANDMARKS (GOLDEN BAY TOLL PLAZA, CAR WASHES & SPIRAL GARAGE)
+    // =========================================================================
+    const tollArms = [];
+    const tollLightMats = [];
+    const carWashZones = [];
+    const carWashRollers = [];
+    const carWashMistGroups = [];
+
+    // 1) Golden Bay Bridge Toll Plaza (x = 308, z = 0) with 4 Animated Barrier Arms
+    (function buildGoldenBayTollPlaza() {
+      const tx = 308;
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.3 });
+      const boothGlass = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.1, metalness: 0.35 });
+      const islandMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 });
+      const stripeCanvas = document.createElement("canvas");
+      stripeCanvas.width = 256;
+      stripeCanvas.height = 32;
+      const sctx = stripeCanvas.getContext("2d");
+      for (let i = 0; i < 8; i++) {
+        sctx.fillStyle = i % 2 === 0 ? "#ef4444" : "#f8fafc";
+        sctx.fillRect(i * 32, 0, 32, 32);
+      }
+      const armMat = new THREE.MeshStandardMaterial({ map: configureSmoothTexture(new THREE.CanvasTexture(stripeCanvas)), roughness: 0.4 });
+
+      // Illuminated Overhead Canopy + Neon Fascia
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.35, 26.2), canopyMat);
+      roof.position.set(tx, 6.8, 0);
+      roof.castShadow = true;
+      scene.add(roof);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.35, 26.5), neonMaterials[0]);
+      trim.position.set(tx, 7.55, 0);
+      scene.add(trim);
+
+      const signTex = createGantrySignTexture("GOLDEN BAY TOLL", "AUTO EXPRESS LANES", "▼");
+      const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: new THREE.Color(0xd1fae5), emissiveIntensity: 0.8 });
+      gantrySignMaterials.push(signMat);
+      [-4.88, 4.88].forEach((ox) => {
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(18.5, 2.2), signMat);
+        board.position.set(tx + ox, 8.85, 0);
+        board.rotation.y = ox < 0 ? -Math.PI / 2 : Math.PI / 2;
+        scene.add(board);
+      });
+
+      // 3 Toll Islands (Outer North, Center Median, Outer South) — wide clear dual-lane drive-throughs
+      [-11.8, 0.0, 11.8].forEach((iz) => {
+        const island = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.55, 1.35), islandMat);
+        island.position.set(tx, 0.275, iz);
+        scene.add(island);
+
+        const col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.4, 1.05), canopyMat);
+        col.position.set(tx, 3.2, iz);
+        col.castShadow = true;
+        scene.add(col);
+
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.8, 1.15), boothGlass);
+        booth.position.set(tx, 1.9, iz);
+        scene.add(booth);
+
+        addAABB(tx - 4.1, tx + 4.1, iz - 0.68, iz + 0.68, -1, 7.5, false);
+      });
+
+      // 4 Automated Toll Barrier Arms (pivoting outward from center & outer islands)
+      const armConfigs = [
+        { pivotZ: -0.72, dirZ: -1, laneZ: -3.2 },
+        { pivotZ: -11.08, dirZ: 1, laneZ: -7.6 },
+        { pivotZ: 0.72, dirZ: 1, laneZ: 3.2 },
+        { pivotZ: 11.08, dirZ: -1, laneZ: 7.6 },
+      ];
+
+      armConfigs.forEach((ac) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(tx, 1.15, ac.pivotZ);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 4.75), armMat);
+        bar.position.set(0, 0, ac.dirZ * 2.38);
+        pivot.add(bar);
+        scene.add(pivot);
+
+        const lMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 3.0 });
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.36, 0.9), lMat);
+        lamp.position.set(tx, 6.08, ac.laneZ);
+        scene.add(lamp);
+
+        tollArms.push({ pivot, dirZ: ac.dirZ, laneZ: ac.laneZ, angle: 0, lightMat: lMat });
+        tollLightMats.push(lMat);
+      });
+    })();
+
+    // 2) Drive-Through Car Washes (Metro Bay & Palm Marina)
+    const cwFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.55 });
+    const cwGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, roughness: 0.1, metalness: 0.25 });
+    const cwBrushMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.82 });
+    const cwMistMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.38, depthWrite: false });
+
+    function buildDriveThruCarWash(cx, cz, name, connectZ) {
+      // Concrete paved drive-through apron linking straight to the street
+      const apronMinZ = Math.min(cz - 14, connectZ);
+      const apronMaxZ = Math.max(cz + 14, connectZ);
+      const apronLen = apronMaxZ - apronMinZ;
+      const apronMidZ = (apronMinZ + apronMaxZ) * 0.5;
+      const apron = new THREE.Mesh(
+        new THREE.PlaneGeometry(14.5, apronLen),
+        new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.65 })
+      );
+      apron.rotation.x = -Math.PI / 2;
+      apron.position.set(cx, 0.032, apronMidZ);
+      apron.receiveShadow = true;
+      groundGroup.add(apron);
+
+      const grp = new THREE.Group();
+      grp.position.set(cx, 0, cz);
+
+      // Outer structural walls + roof canopy
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.85, 19.6), cwFrameMat);
+      roof.position.set(0, 5.15, 0);
+      roof.castShadow = true;
+      grp.add(roof);
+
+      const neonTop = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.32, 19.9), neonMaterials[3]);
+      neonTop.position.set(0, 5.65, 0);
+      grp.add(neonTop);
+
+      const signTex = createGantrySignTexture("VELOCITY WASH", "FREE EXPRESS DETAIL", "✦");
+      const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: new THREE.Color(0xbae6fd), emissiveIntensity: 0.9 });
+      gantrySignMaterials.push(signMat);
+      [-9.85, 9.85].forEach((oz) => {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.55), signMat);
+        sign.position.set(0, 6.45, oz);
+        sign.rotation.y = oz < 0 ? Math.PI : 0;
+        grp.add(sign);
+      });
+
+      [-5.35, 5.35].forEach((wx) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.9, 19.0), cwGlassMat);
+        wall.position.set(wx, 2.45, 0);
+        grp.add(wall);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 19.2), cwFrameMat);
+        sill.position.set(wx, 0.42, 0);
+        grp.add(sill);
+        addAABB(cx + wx - 0.55, cx + wx + 0.55, cz - 9.6, cz + 9.6, -1, 5.6, false);
+      });
+
+      // Twin spinning vertical foam brushes + overhead roller
+      [-2.75, 2.75].forEach((bx, idx) => {
+        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 3.6, 12), cwBrushMat);
+        roller.position.set(bx, 2.0, -1.5);
+        grp.add(roller);
+        carWashRollers.push({ mesh: roller, axis: "y", dir: idx === 0 ? 1 : -1 });
+      });
+
+      const topRoller = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 6.8, 12), cwBrushMat);
+      topRoller.rotation.z = Math.PI / 2;
+      topRoller.position.set(0, 3.55, 2.6);
+      grp.add(topRoller);
+      carWashRollers.push({ mesh: topRoller, axis: "x", dir: 1 });
+
+      // Overhead water-jet mist plumes (lit when car drives inside)
+      const mistGrp = new THREE.Group();
+      for (let m = 0; m < 6; m++) {
+        const jet = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.8, 8, 1, true), cwMistMat);
+        jet.position.set(m % 2 === 0 ? -1.8 : 1.8, 2.4, -5.2 + Math.floor(m / 2) * 5.2);
+        mistGrp.add(jet);
+      }
+      mistGrp.visible = false;
+      grp.add(mistGrp);
+      carWashMistGroups.push(mistGrp);
+
+      scene.add(grp);
+      carWashZones.push({
+        name,
+        x: cx,
+        z: cz,
+        halfW: 4.5,
+        halfL: 9.4,
+        apronMinX: cx - 7.25,
+        apronMaxX: cx + 7.25,
+        apronMinZ,
+        apronMaxZ,
+        mistGrp,
+      });
+    }
+
+    buildDriveThruCarWash(85, -286, "METRO BAY CAR WASH", -246);
+    buildDriveThruCarWash(1180, -326, "PALM MARINA CAR WASH", -286);
+
+    // 3) Metro Waterfront Multi-Story Spiral Parking Garage + Skyline Rooftop Lookout
+    const SPIRAL_GARAGE = {
+      sx: -205,
+      sz: -292,
+      rCenter: 15.5,
+      halfW: 5.0,
+      turns: 1.75,
+      topY: 14.4,
+      deckMinX: -184,
+      deckMaxX: -116,
+      deckMinZ: -318,
+      deckMaxZ: -266,
+    };
+
+    (function buildSpiralParkingGarage() {
+      const G = SPIRAL_GARAGE;
+      const totalAngle = G.turns * Math.PI * 2;
+      const segs = 76;
+      const spiralSamples = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const frac = i / segs;
+        const t = frac * totalAngle;
+        const x = G.sx + Math.cos(t) * G.rCenter;
+        const z = G.sz - Math.sin(t) * G.rCenter;
+        const y = frac * G.topY;
+        const tx = -Math.sin(t);
+        const tz = -Math.cos(t);
+        const dhds = G.topY / (totalAngle * G.rCenter);
+        const nLen = Math.hypot(dhds, 1);
+        spiralSamples.push({
+          x, y, z,
+          rx: Math.cos(t),
+          rz: -Math.sin(t),
+          nx: (-dhds * tx) / nLen,
+          ny: 1 / nLen,
+          nz: (-dhds * tz) / nLen,
+        });
+      }
+
+      // Helical ramp surface ribbon
+      roadGroup.add(buildElevatedRibbon(spiralSamples, G.halfW, roadMatRamp));
+
+      // Ground entry apron from z = -248 straight into spiral start (x = -189.5, z = -292)
+      const entryApron = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 46), roadMatInter);
+      entryApron.rotation.x = -Math.PI / 2;
+      entryApron.position.set(G.sx + G.rCenter, 0.045, -270);
+      roadGroup.add(entryApron);
+
+      // Ground parking plaza underneath the deck
+      const groundLot = new THREE.Mesh(new THREE.PlaneGeometry(68, 52), roadMatInter);
+      groundLot.rotation.x = -Math.PI / 2;
+      groundLot.position.set((G.deckMinX + G.deckMaxX) * 0.5, 0.038, (G.deckMinZ + G.deckMaxZ) * 0.5);
+      roadGroup.add(groundLot);
+
+      // Spiral deck underside, guardrails & central concrete core column
+      const spGirder = [];
+      const spWall = [];
+      const spRail = [];
+
+      for (let i = 0; i < segs; i++) {
+        const a = spiralSamples[i];
+        const b = spiralSamples[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dz = b.z - a.z;
+        const hLen = Math.hypot(dx, dz) || 0.01;
+        const len3D = Math.hypot(dx, dy, dz);
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, hLen);
+
+        if (my > 0.6) {
+          pushOriented(spGirder, mx, my - 0.65, mz, G.halfW * 2 + 0.6, 1.15, len3D + 0.35, pitch, yaw, 0);
+        }
+
+        // Inner and outer spiral parapet walls (skip outer wall at entry & top exit)
+        [-1, 1].forEach((side) => {
+          if (side === 1 && (i < 2 || i >= segs - 2)) return;
+          const off = G.halfW + 0.42;
+          const axW = a.x + a.rx * side * off;
+          const azW = a.z + a.rz * side * off;
+          const bxW = b.x + b.rx * side * off;
+          const bzW = b.z + b.rz * side * off;
+          const wDx = bxW - axW;
+          const wDz = bzW - azW;
+          const wH = Math.hypot(wDx, wDz) || 0.01;
+          const wLen = Math.hypot(wDx, dy, wDz);
+          const wYaw = Math.atan2(wDx, wDz);
+          const wPitch = -Math.atan2(dy, wH);
+          const wx = (axW + bxW) * 0.5;
+          const wz = (azW + bzW) * 0.5;
+
+          pushOriented(spWall, wx, my + 0.52, wz, 0.65, 1.04, wLen + 0.2, wPitch, wYaw, 0);
+          pushOriented(spRail, wx, my + 1.2, wz, 0.18, 0.18, wLen + 0.2, wPitch, wYaw, 0);
+          addOBB(wx, wz, 0.42, wLen * 0.5 + 0.1, wYaw, my - 1.0, my + 2.6);
+        });
+      }
+
+      flushOrientedInst(structBoxGeo, bridgeDeckUndersideMat, spGirder, bridgeUndersideGroup, false);
+      flushOrientedInst(structBoxGeo, jerseyBarrierMat, spWall, scene, false);
+      flushOrientedInst(structBoxGeo, steelRailMat, spRail, scene, false);
+
+      // Central spiral concrete core tower with rooftop beacon
+      const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(9.7, 9.7, G.topY + 3.2, 22), pierMat);
+      coreMesh.position.set(G.sx, (G.topY + 3.2) * 0.5, G.sz);
+      coreMesh.castShadow = true;
+      coreMesh.receiveShadow = true;
+      scene.add(coreMesh);
+      const coreRing = new THREE.Mesh(new THREE.TorusGeometry(9.8, 0.32, 8, 28), neonMaterials[0]);
+      coreRing.rotation.x = Math.PI / 2;
+      coreRing.position.set(G.sx, G.topY + 2.8, G.sz);
+      scene.add(coreRing);
+      addCircleCollider(G.sx, G.sz, 10.0, -2, G.topY + 4, true);
+
+      // Tangential Rooftop Exit Bridge (connects spiral top x = -205 -> deck x = -184 at z = -276.5, y = 14.4m)
+      const bridgeLenX = G.deckMinX - G.sx;
+      const bridgeMidX = (G.sx + G.deckMinX) * 0.5;
+      const bridgeZ = G.sz + G.rCenter;
+      const exitRoad = new THREE.Mesh(new THREE.PlaneGeometry(bridgeLenX + 1.5, G.halfW * 2), roadMatInter);
+      exitRoad.rotation.x = -Math.PI / 2;
+      exitRoad.position.set(bridgeMidX, G.topY + 0.04, bridgeZ);
+      roadGroup.add(exitRoad);
+      const exitSlab = new THREE.Mesh(new THREE.BoxGeometry(bridgeLenX + 1.5, 1.15, G.halfW * 2 + 0.8), bridgeDeckUndersideMat);
+      exitSlab.position.set(bridgeMidX, G.topY - 0.62, bridgeZ);
+      bridgeUndersideGroup.add(exitSlab);
+
+      [-1, 1].forEach((side) => {
+        const bz = bridgeZ + side * (G.halfW + 0.42);
+        const bw = new THREE.Mesh(new THREE.BoxGeometry(bridgeLenX, 1.04, 0.65), jerseyBarrierMat);
+        bw.position.set(bridgeMidX, G.topY + 0.52, bz);
+        scene.add(bw);
+        addAABB(G.sx, G.deckMinX, bz - 0.4, bz + 0.4, G.topY - 1, G.topY + 3, false);
+      });
+
+      // Rooftop Skyline Lookout Deck (y = 14.4m) + Support Columns + Painted Stalls + Perimeter Walls
+      const dW = G.deckMaxX - G.deckMinX;
+      const dD = G.deckMaxZ - G.deckMinZ;
+      const dCX = (G.deckMinX + G.deckMaxX) * 0.5;
+      const dCZ = (G.deckMinZ + G.deckMaxZ) * 0.5;
+
+      const roofRoad = new THREE.Mesh(new THREE.PlaneGeometry(dW, dD), roadMatInter);
+      roofRoad.rotation.x = -Math.PI / 2;
+      roofRoad.position.set(dCX, G.topY + 0.04, dCZ);
+      roadGroup.add(roofRoad);
+
+      const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(dW + 1.2, 1.25, dD + 1.2), bridgeDeckUndersideMat);
+      roofSlab.position.set(dCX, G.topY - 0.65, dCZ);
+      roofSlab.castShadow = true;
+      bridgeUndersideGroup.add(roofSlab);
+
+      // Decorative intermediate architectural floor band (y = 7.2m) on exterior facades
+      const midBand = new THREE.Mesh(new THREE.BoxGeometry(dW + 1.4, 1.1, dD + 1.4), pierMat);
+      midBand.position.set(dCX, 7.2, dCZ);
+      scene.add(midBand);
+
+      const neonEdge = new THREE.Mesh(new THREE.BoxGeometry(dW + 1.6, 0.35, dD + 1.6), neonMaterials[3]);
+      neonEdge.position.set(dCX, G.topY + 0.15, dCZ);
+      scene.add(neonEdge);
+
+      // Painted parking bay stripes on the rooftop lookout
+      const stallMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+      for (let sx = G.deckMinX + 8; sx <= G.deckMaxX - 8; sx += 5.5) {
+        [-1, 1].forEach((zSide) => {
+          const line = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 6.2), stallMat);
+          line.rotation.x = -Math.PI / 2;
+          line.position.set(sx, G.topY + 0.055, dCZ + zSide * (dD * 0.5 - 5.5));
+          roadGroup.add(line);
+        });
+      }
+
+      // Support pillars along perimeter
+      const colXs = [G.deckMinX + 2.5, dCX - 14, dCX + 14, G.deckMaxX - 2.5];
+      const colZs = [G.deckMinZ + 2.5, G.deckMaxZ - 2.5];
+      colXs.forEach((px) => {
+        colZs.forEach((pz) => {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, G.topY, 1.6), pierMat);
+          p.position.set(px, G.topY * 0.5, pz);
+          p.castShadow = true;
+          scene.add(p);
+          addAABB(px - 0.9, px + 0.9, pz - 0.9, pz + 0.9, -1, G.topY, false);
+        });
+      });
+
+      // Rooftop safety parapets (leaving the West exit bridge opening at z = -282..-271 clear!)
+      const roofWalls = [
+        { x1: G.deckMinX, x2: G.deckMaxX, z1: G.deckMinZ - 0.4, z2: G.deckMinZ + 0.4 },
+        { x1: G.deckMinX, x2: G.deckMaxX, z1: G.deckMaxZ - 0.4, z2: G.deckMaxZ + 0.4 },
+        { x1: G.deckMaxX - 0.4, x2: G.deckMaxX + 0.4, z1: G.deckMinZ, z2: G.deckMaxZ },
+        { x1: G.deckMinX - 0.4, x2: G.deckMinX + 0.4, z1: G.deckMinZ, z2: bridgeZ - G.halfW - 0.2 },
+        { x1: G.deckMinX - 0.4, x2: G.deckMinX + 0.4, z1: bridgeZ + G.halfW + 0.2, z2: G.deckMaxZ },
+      ];
+      roofWalls.forEach((rw) => {
+        const w = Math.max(0.7, rw.x2 - rw.x1);
+        const d = Math.max(0.7, rw.z2 - rw.z1);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.15, d), jerseyBarrierMat);
+        m.position.set((rw.x1 + rw.x2) * 0.5, G.topY + 0.58, (rw.z1 + rw.z2) * 0.5);
+        scene.add(m);
+        addAABB(rw.x1, rw.x2, rw.z1, rw.z2, G.topY - 1, G.topY + 3.2, false);
+      });
+
+      // Add spiral garage to minimap road overlay
+      roadSegments.push({ x1: G.sx + G.rCenter, z1: -244, x2: G.sx + G.rCenter, z2: G.sz, w: 10, kind: "city" });
+      roadSegments.push({ x1: G.deckMinX, z1: dCZ, x2: G.deckMaxX, z2: dCZ, w: 28, kind: "viaduct" });
+    })();
+
+    // =========================================================================
+    // 12C. SKY & RAIL AMBIENCE (ELEVATED MONORAIL, HELICOPTERS, AIRLINERS, SEAGULLS)
+    // =========================================================================
+    const monorailTrains = [];
+    let monorailCurve = null;
+    let monorailLen = 1;
+
+    (function buildElevatedMonorail() {
+      const pts = [
+        new THREE.Vector3(-348, 38.5, -180),
+        new THREE.Vector3(-348, 38.5, 220),
+        new THREE.Vector3(-348, 38.5, 620),
+        new THREE.Vector3(-348, 38.5, 1080),
+        new THREE.Vector3(-210, 38.5, 1340),
+        new THREE.Vector3(240, 38.5, 1340),
+        new THREE.Vector3(382, 38.5, 1020),
+        new THREE.Vector3(382, 38.5, 560),
+        new THREE.Vector3(274, 38.5, 180),
+        new THREE.Vector3(274, 38.5, -210),
+        new THREE.Vector3(0, 38.5, -272),
+        new THREE.Vector3(-258, 38.5, -225),
+      ];
+      monorailCurve = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.5);
+      monorailLen = monorailCurve.getLength();
+
+      const beamMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.42 });
+      const beamMesh = new THREE.Mesh(new THREE.TubeGeometry(monorailCurve, 180, 1.05, 6, true), beamMat);
+      scene.add(beamMesh);
+
+      // Spaced slender support pylons clear of roads & buildings
+      const pylonList = [];
+      const pylonCount = 46;
+      for (let i = 0; i < pylonCount; i++) {
+        const p = monorailCurve.getPointAt(i / pylonCount);
+        if (isOnFlatRoad(p.x, p.z)) continue;
+        if (customRoads && customRoads.isNearAnyCorridor(p.x, p.z, 11)) continue;
+        if (Math.abs(p.x + 72) < 15 || Math.abs(p.z - 60) < 15) continue;
+        if (p.x > -234 && p.x < -110 && p.z > -328 && p.z < -246) continue;
+        pylonList.push({ x: p.x, y: 18.0, z: p.z, sx: 1.5, sy: 40.0, sz: 1.5, rx: 0, ry: 0, rz: 0 });
+      }
+      flushOrientedInst(structCylGeo, pierMat, pylonList, scene, false);
+
+      // Two 4-car neon-accented articulated monorail trains
+      const mBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.25 });
+      const mWinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 1.8, roughness: 0.15 });
+      const mHeadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfffbeb, emissiveIntensity: 3.4 });
+
+      [0.0, 0.5].forEach((startU, tIdx) => {
+        const cars = [];
+        const accentMat = neonMaterials[tIdx === 0 ? 0 : 1];
+        for (let c = 0; c < 4; c++) {
+          const cg = new THREE.Group();
+          const shell = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 10.6), mBodyMat);
+          shell.position.y = 2.4;
+          cg.add(shell);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(3.28, 1.05, 9.6), mWinMat);
+          win.position.y = 2.75;
+          cg.add(win);
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.34, 10.7), accentMat);
+          stripe.position.y = 1.62;
+          cg.add(stripe);
+          if (c === 0) {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 0.18), mHeadMat);
+            hl.position.set(0, 1.9, 5.32);
+            cg.add(hl);
+          }
+          scene.add(cg);
+          cars.push(cg);
+        }
+        monorailTrains.push({ cars, u: startU, speed: 34.0 });
+      });
+    })();
+
+    // Patrol Helicopters with Spinning Rotors & Night Searchlights
+    const helicopters = [];
+    const heliSearchBeams = [];
+    (function buildHelicopters() {
+      const hBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.28 });
+      const hGlassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.85, roughness: 0.12 });
+      const hRotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+      const hStrobeMat = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 3.5 });
+      const searchMat = createSoftBeamMaterial(0xe0f2fe, 0.18);
+      const searchGeo = new THREE.ConeGeometry(10.5, 62, 16, 1, true);
+      searchGeo.translate(0, -31, 0);
+
+      [
+        { cx: 640, cz: 190, rx: 225, rz: 145, alt: 58, ang: 0.4, speed: 0.18 },
+        { cx: 1380, cz: 130, rx: 190, rz: 155, alt: 64, ang: 3.1, speed: -0.16 },
+      ].forEach((cfg) => {
+        const g = new THREE.Group();
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 5.6), hBodyMat);
+        g.add(pod);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), hGlassMat);
+        nose.position.set(0, -0.1, -2.5);
+        g.add(nose);
+        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 6.2, 6), hBodyMat);
+        boom.rotation.x = Math.PI / 2;
+        boom.position.set(0, 0.35, 5.4);
+        g.add(boom);
+
+        const mainRotor = new THREE.Group();
+        mainRotor.position.set(0, 1.42, -0.2);
+        const bladeA = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 0.38), hRotorMat);
+        const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 10.8), hRotorMat);
+        mainRotor.add(bladeA);
+        mainRotor.add(bladeB);
+        g.add(mainRotor);
+
+        const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 0.22), hRotorMat);
+        tailRotor.position.set(0.32, 0.55, 8.2);
+        g.add(tailRotor);
+
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), hStrobeMat);
+        strobe.position.set(0, -1.1, 2.0);
+        g.add(strobe);
+
+        const beam = new THREE.Mesh(searchGeo, searchMat);
+        beam.position.set(0, -1.0, -1.6);
+        beam.rotation.x = 0.28;
+        g.add(beam);
+        heliSearchBeams.push(beam);
+
+        scene.add(g);
+        helicopters.push({ ...cfg, group: g, mainRotor, tailRotor });
+      });
+    })();
+
+    // High-Altitude Airliners with Blinking Wingtip Strobes
+    const airliners = [];
+    (function buildAirliners() {
+      const planeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.35 });
+      const strobeW = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 3.8 });
+      const strobeR = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 3.8 });
+      const strobeG = new THREE.MeshStandardMaterial({ color: 0x22ff55, emissive: 0x22ff55, emissiveIntensity: 3.8 });
+
+      [
+        { alt: 340, heading: 0.65, speed: 92, x: -900, z: -900 },
+        { alt: 410, heading: -2.25, speed: 105, x: 1600, z: 900 },
+      ].forEach((cfg) => {
+        const g = new THREE.Group();
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.5, 28, 8), planeMat);
+        fuse.rotation.x = Math.PI / 2;
+        g.add(fuse);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(26, 0.45, 4.2), planeMat);
+        wing.position.set(0, -0.3, -1.2);
+        g.add(wing);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.5, 4.4), planeMat);
+        tail.position.set(0, 2.6, 11.5);
+        g.add(tail);
+
+        const lTip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), strobeR);
+        lTip.position.set(-13, -0.2, -1.2);
+        g.add(lTip);
+        const rTip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), strobeG);
+        rTip.position.set(13, -0.2, -1.2);
+        g.add(rTip);
+        const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), strobeW);
+        tTip.position.set(0, 5.4, 13.0);
+        g.add(tTip);
+
+        g.position.set(cfg.x, cfg.alt, cfg.z);
+        g.rotation.y = cfg.heading;
+        scene.add(g);
+        airliners.push({ ...cfg, group: g, strobes: [lTip, rTip, tTip] });
+      });
+    })();
+
+    // Coastal Seagulls Circling Palm Lagoon & Golden Bay Bridge
+    const SEAGULL_COUNT = 18;
+    const gullMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    const gullWingGeoL = new THREE.PlaneGeometry(0.95, 0.28);
+    gullWingGeoL.rotateX(-Math.PI / 2);
+    gullWingGeoL.translate(-0.48, 0, 0);
+    const gullWingGeoR = new THREE.PlaneGeometry(0.95, 0.28);
+    gullWingGeoR.rotateX(-Math.PI / 2);
+    gullWingGeoR.translate(0.48, 0, 0);
+
+    const gullWingLInst = new THREE.InstancedMesh(gullWingGeoL, gullMat, SEAGULL_COUNT);
+    const gullWingRInst = new THREE.InstancedMesh(gullWingGeoR, gullMat, SEAGULL_COUNT);
+    gullWingLInst.frustumCulled = gullWingRInst.frustumCulled = false;
+    scene.add(gullWingLInst);
+    scene.add(gullWingRInst);
+
+    const seagulls = Array.from({ length: SEAGULL_COUNT }, (_, i) => {
+      const atLagoon = i < 10;
+      return {
+        cx: atLagoon ? 1470 : 640,
+        cz: atLagoon ? 175 : 0,
+        rx: (atLagoon ? 52 : 95) + (i % 5) * 18,
+        rz: (atLagoon ? 42 : 70) + (i % 4) * 16,
+        alt: (atLagoon ? 19 : 34) + (i % 5) * 3.8,
+        ang: (i / SEAGULL_COUNT) * Math.PI * 2,
+        angSpd: (0.28 + (i % 4) * 0.06) * (i % 2 === 0 ? 1 : -1),
+        flapPhase: i * 1.37,
+      };
+    });
+
+    // Hydrant Water-Geyser Spray Pool (for Knocked Fire Hydrants)
+    const GEYSER_DROPS = 48;
+    const geyserInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.16, 5, 5),
+      new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.72, depthWrite: false }),
+      GEYSER_DROPS
+    );
+    geyserInst.frustumCulled = false;
+    geyserInst.visible = false;
+    scene.add(geyserInst);
+
     // === END OF PART 2A — PASTE PART 2B DIRECTLY BELOW THIS LINE ===
     // =========================================================================
     // 13. MULTI-LEVEL SURFACE SAMPLER, SPATIAL COLLIDERS & A* GPS PATHFINDER
@@ -5791,6 +6528,68 @@ window.HorizonWorld = (() => {
         return sunkenCustomHit;
       }
 
+      // 5C) Metro Waterfront Spiral Parking Garage (Helical Ramp + 14.4m Rooftop Lookout)
+      if (x >= -228 && x <= -114 && z >= -322 && z <= -246) {
+        const G = SPIRAL_GARAGE;
+        const bridgeZ = G.sz + G.rCenter;
+        // Rooftop Lookout Deck & Top Exit Bridge (y = 14.4m)
+        if (currentY >= G.topY - 1.7) {
+          const onRoofDeck = x >= G.deckMinX - 0.5 && x <= G.deckMaxX + 0.5 && z >= G.deckMinZ - 0.5 && z <= G.deckMaxZ + 0.5;
+          const onExitBridge = x >= G.sx - 1.0 && x <= G.deckMinX + 0.5 && Math.abs(z - bridgeZ) <= G.halfW + 0.5;
+          if (onRoofDeck || onExitBridge) {
+            return {
+              height: G.topY,
+              slopePitch: 0,
+              surfaceType: "BRIDGE",
+              onRoad: true,
+              overWater: false,
+              inTunnel: false,
+              hitWall: false,
+              zone: "METRO SKYLINE ROOFTOP DECK",
+            };
+          }
+        }
+
+        // Helical Spiral Ramp (1.75 turns from y = 0 -> 14.4m)
+        const sdx = x - G.sx;
+        const sdz = z - G.sz;
+        const sr = Math.hypot(sdx, sdz);
+        if (sr >= G.rCenter - G.halfW - 0.5 && sr <= G.rCenter + G.halfW + 0.5) {
+          let ang = Math.atan2(-sdz, sdx);
+          if (ang < 0) ang += Math.PI * 2;
+          const totalAngle = G.turns * Math.PI * 2;
+          const dhds = G.topY / (totalAngle * G.rCenter);
+          const tx = -Math.sin(ang);
+          const tz = -Math.cos(ang);
+          const slopePitch = Math.atan(dhds * (tx * carFX + tz * carFZ));
+
+          const h2 = ang <= 1.5 * Math.PI + 0.1 ? ((ang + Math.PI * 2) / totalAngle) * G.topY : -999;
+          const h1 = (ang / totalAngle) * G.topY;
+
+          if (h2 > 0 && currentY >= h2 - 1.55) {
+            return { height: h2, slopePitch, surfaceType: "BRIDGE", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: "METRO SPIRAL GARAGE" };
+          }
+          if (currentY >= h1 - 1.55) {
+            return { height: h1, slopePitch, surfaceType: "BRIDGE", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: "METRO SPIRAL GARAGE" };
+          }
+        }
+
+        // Ground Entry Apron & Under-Deck Parking Lot (y = 0)
+        const onEntry = Math.abs(x - (G.sx + G.rCenter)) <= 5.5 && z >= G.sz - 2 && z <= -246;
+        const onGroundLot = x >= G.deckMinX && x <= G.deckMaxX && z >= G.deckMinZ && z <= G.deckMaxZ;
+        if (onEntry || onGroundLot) {
+          return { height: 0.0, slopePitch: 0, surfaceType: "ROAD", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: "METRO SPIRAL GARAGE" };
+        }
+      }
+
+      // 5D) Drive-Through Car Wash Concrete Aprons
+      for (let i = 0; i < carWashZones.length; i++) {
+        const cw = carWashZones[i];
+        if (x >= cw.apronMinX && x <= cw.apronMaxX && z >= cw.apronMinZ && z <= cw.apronMaxZ && currentY < 4.0) {
+          return { height: 0.0, slopePitch: 0, surfaceType: "ROAD", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: cw.name };
+        }
+      }
+
       // 6) Alpine Ridge Tunnel
       if (Math.abs(x - TUNNEL.x) <= TUNNEL.halfW + 1.8 && z <= TUNNEL.startZ && z >= TUNNEL.endZ) {
         return { height: 0.0, slopePitch: 0, surfaceType: "TUNNEL", onRoad: true, overWater: false, inTunnel: true, hitWall: false };
@@ -5869,25 +6668,28 @@ window.HorizonWorld = (() => {
       }
     });
 
+    let colliderQueryStamp = 0;
+    const nearbyColliderScratch = [];
+
     function getNearbyColliders(x, z) {
       const gx = Math.floor(x / CELL);
       const gz = Math.floor(z / CELL);
-      const seen = new Set();
-      const out = [];
+      const stamp = ++colliderQueryStamp;
+      nearbyColliderScratch.length = 0;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
           const list = spatialGrid.get(`${gx + dx},${gz + dz}`);
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const c = list[i];
-            if (!seen.has(c)) {
-              seen.add(c);
-              out.push(c);
+            if (c._qStamp !== stamp) {
+              c._qStamp = stamp;
+              nearbyColliderScratch.push(c);
             }
           }
         }
       }
-      return out;
+      return nearbyColliderScratch;
     }
 
     function findNearestGpsNode(x, z) {
@@ -6821,8 +7623,13 @@ window.HorizonWorld = (() => {
     const pedLegRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.145, 0.74, 0.155), pedMat, PED_COUNT);
     const pedArmLInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.52, 0.12), pedMat, PED_COUNT);
     const pedArmRInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.52, 0.12), pedMat, PED_COUNT);
+    const pedUmbStemInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.68, 5), pedMat, PED_COUNT);
+    const pedUmbTopInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.56, 0.24, 8), pedMat, PED_COUNT);
 
-    const allPedInsts = [pedHeadInst, pedTorsoInst, pedPelvisInst, pedLegLInst, pedLegRInst, pedArmLInst, pedArmRInst];
+    const allPedInsts = [
+      pedHeadInst, pedTorsoInst, pedPelvisInst, pedLegLInst, pedLegRInst,
+      pedArmLInst, pedArmRInst, pedUmbStemInst, pedUmbTopInst,
+    ];
     allPedInsts.forEach((inst) => {
       inst.frustumCulled = false;
       inst.castShadow = true;
@@ -6861,6 +7668,8 @@ window.HorizonWorld = (() => {
         scale: 0.90 + rand() * 0.18,
         pauseTimer: 0,
         nextPause: 4 + rand() * 14,
+        hasUmbrella: rand() < 0.78,
+        umbOpen: 0,
       });
 
       _pCol.setHex(pedSkinColors[i % pedSkinColors.length]);
@@ -6873,6 +7682,10 @@ window.HorizonWorld = (() => {
       pedPelvisInst.setColorAt(i, _pCol);
       pedLegLInst.setColorAt(i, _pCol);
       pedLegRInst.setColorAt(i, _pCol);
+      _pCol.setHex(0x1e293b);
+      pedUmbStemInst.setColorAt(i, _pCol);
+      _pCol.setHex(pedTopColors[(i * 3 + 2) % pedTopColors.length]);
+      pedUmbTopInst.setColorAt(i, _pCol);
     }
 
     allPedInsts.forEach((inst) => {
@@ -6974,7 +7787,7 @@ window.HorizonWorld = (() => {
       return hitAny;
     }
 
-    function updatePedestrians(dt, elapsed, playerCar, enabled, playerSpec = null) {
+    function updatePedestrians(dt, elapsed, playerCar, enabled, playerSpec = null, rainIntensity = 0) {
       pedGroup.visible = enabled && pedestrians.length > 0;
       if (!pedGroup.visible) return;
 
@@ -6982,6 +7795,8 @@ window.HorizonWorld = (() => {
       const carHalfW = (playerSpec ? playerSpec.bodyW * 0.5 : 1.15) + 0.12;
       const carHalfL = (playerSpec ? playerSpec.bodyLen * 0.5 : 2.35) + 0.12;
       const carSpd = Math.hypot(playerCar.vx || 0, playerCar.vz || 0);
+      const isRaining = rainIntensity > 0.12;
+      const rainPace = isRaining ? 1.0 + rainIntensity * 0.45 : 1.0;
 
       for (let i = 0; i < pedestrians.length; i++) {
         const p = pedestrians[i];
@@ -7016,6 +7831,9 @@ window.HorizonWorld = (() => {
         if (nearCar) {
           p.pauseTimer = 0;
           runMult = carSpd > 6 ? 2.15 : 1.45;
+        } else if (isRaining) {
+          p.pauseTimer = 0;
+          runMult = rainPace;
         } else if (p.pauseTimer > 0) {
           p.pauseTimer -= dt;
           moving = false;
@@ -7130,7 +7948,33 @@ window.HorizonWorld = (() => {
         placePart(pedLegRInst, 0.095, hipY - Math.cos(-swing) * legHalf, Math.sin(-swing) * legHalf, swing);
 
         placePart(pedArmLInst, -0.245, shY - Math.cos(armSwing) * armHalf, Math.sin(armSwing) * armHalf, -armSwing);
-        placePart(pedArmRInst, 0.245, shY - Math.cos(-armSwing) * armHalf, Math.sin(-armSwing) * armHalf, armSwing);
+
+        const targetUmb = p.hasUmbrella && isRaining ? 1.0 : 0.0;
+        p.umbOpen = THREE.MathUtils.lerp(p.umbOpen, targetUmb, Math.min(1, 5.5 * dt));
+
+        if (p.umbOpen > 0.03) {
+          const holdPitch = -1.15 * p.umbOpen + armSwing * (1 - p.umbOpen);
+          placePart(pedArmRInst, 0.245, shY - Math.cos(holdPitch) * armHalf, Math.sin(holdPitch) * armHalf, holdPitch);
+          const uScale = s * p.umbOpen;
+          const handX = p.x + 0.245 * cosY + 0.16 * sinY;
+          const handZ = p.z - 0.245 * sinY + 0.16 * cosY;
+          dummy.position.set(handX, baseY + (shY + 0.34) * s + bob, handZ);
+          dummy.rotation.set(0.08, p.yaw, 0, "YXZ");
+          dummy.scale.set(uScale, uScale, uScale);
+          dummy.updateMatrix();
+          pedUmbStemInst.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(handX, baseY + (shY + 0.72) * s + bob, handZ);
+          dummy.updateMatrix();
+          pedUmbTopInst.setMatrixAt(i, dummy.matrix);
+        } else {
+          placePart(pedArmRInst, 0.245, shY - Math.cos(-armSwing) * armHalf, Math.sin(-armSwing) * armHalf, armSwing);
+          dummy.position.set(p.x, -50, p.z);
+          dummy.scale.set(0.001, 0.001, 0.001);
+          dummy.updateMatrix();
+          pedUmbStemInst.setMatrixAt(i, dummy.matrix);
+          pedUmbTopInst.setMatrixAt(i, dummy.matrix);
+        }
       }
 
       for (let m = 0; m < allPedInsts.length; m++) {
@@ -7141,11 +7985,287 @@ window.HorizonWorld = (() => {
     function setTrafficLighting(headlightsOn, rtOn) {
       aiHeadlightMat.emissiveIntensity = headlightsOn ? 3.8 : 0.45;
       aiHeadBeams.forEach((b) => (b.visible = headlightsOn && rtOn));
+      heliSearchBeams.forEach((b) => (b.visible = headlightsOn));
       boatCabinGlowMat.emissiveIntensity = headlightsOn ? 2.8 : 0.35;
       studAmberMat.emissiveIntensity = headlightsOn ? 1.35 : 0.18;
       studWhiteMat.emissiveIntensity = headlightsOn ? 1.05 : 0.14;
       floodBulbMat.emissiveIntensity = headlightsOn ? 3.8 : 0.6;
       gantrySignMaterials.forEach((m) => (m.emissiveIntensity = headlightsOn ? 0.95 : 0.22));
+    }
+
+    const _monoPt = new THREE.Vector3();
+    const _monoLook = new THREE.Vector3();
+
+    function updateLivingWorld(dt, elapsed, playerCar, playerSpec, onPropHit = null) {
+      // 1) Golden Bay Toll Plaza Animated Barrier Arms
+      for (let i = 0; i < tollArms.length; i++) {
+        const arm = tollArms[i];
+        let open = Math.abs(playerCar.x - 308) < 24 && Math.abs(playerCar.z - arm.laneZ) < 6.2 && playerCar.y < 4.5;
+        if (!open) {
+          for (let j = 0; j < trafficCars.length; j++) {
+            const ai = trafficCars[j];
+            if (Math.abs(ai.x - 308) < 22 && Math.abs(ai.z - arm.laneZ) < 5.5 && ai.y < 4.5) {
+              open = true;
+              break;
+            }
+          }
+        }
+        const targetAng = open ? 1.44 : 0.0;
+        arm.angle = THREE.MathUtils.lerp(arm.angle, targetAng, 1 - Math.exp(-(open ? 9.5 : 4.2) * dt));
+        arm.pivot.rotation.x = -arm.dirZ * arm.angle;
+        const hex = open ? 0x22c55e : 0xf59e0b;
+        arm.lightMat.color.setHex(hex);
+        arm.lightMat.emissive.setHex(hex);
+      }
+
+      // 2) Drive-Through Car Wash Spinning Rollers & Mist Plumes
+      for (let i = 0; i < carWashRollers.length; i++) {
+        const r = carWashRollers[i];
+        if (r.axis === "y") r.mesh.rotation.y += r.dir * 6.5 * dt;
+        else r.mesh.rotation.x += r.dir * 6.5 * dt;
+      }
+      for (let i = 0; i < carWashZones.length; i++) {
+        const cw = carWashZones[i];
+        const inside =
+          Math.abs(playerCar.x - cw.x) < cw.halfW + 1.2 &&
+          Math.abs(playerCar.z - cw.z) < cw.halfL + 1.5 &&
+          playerCar.y < 3.5;
+        cw.mistGrp.visible = inside;
+        if (inside) {
+          cw.mistGrp.rotation.y = Math.sin(elapsed * 12) * 0.08;
+        }
+      }
+
+      // 3) Knockable Street Props Physics & Hydrant Water Geysers
+      const carSpd = Math.hypot(playerCar.vx || 0, playerCar.vz || 0);
+      const carHalfW = (playerSpec ? playerSpec.bodyW * 0.5 : 1.15) + 0.15;
+      const carHalfL = (playerSpec ? playerSpec.bodyLen * 0.5 : 2.35) + 0.15;
+      const cosH = Math.cos(playerCar.heading || 0);
+      const sinH = Math.sin(playerCar.heading || 0);
+
+      let dirtyHyd = false, dirtyBin = false, dirtyBol = false, dirtyUmb = false;
+      const activeGeysers = [];
+
+      for (let i = 0; i < dynamicProps.length; i++) {
+        const p = dynamicProps[i];
+        const dxC = p.x - playerCar.x;
+        const dzC = p.z - playerCar.z;
+        const distSq = dxC * dxC + dzC * dzC;
+
+        // Silently reset knocked props once player drives far away
+        if (p.knocked && !p.active && p.geyserTimer <= 0 && distSq > 32400) {
+          p.x = p.homeX; p.y = p.homeY; p.z = p.homeZ;
+          p.rx = 0; p.ry = p.homeRy; p.rz = 0;
+          p.vx = p.vy = p.vz = p.avx = p.avy = p.avz = 0;
+          p.knocked = false;
+          syncDynPropMatrix(p);
+          continue;
+        }
+
+        // Check collision with player car
+        if (distSq < 20.0 && Math.abs(playerCar.y) < 2.2) {
+          const lx = dxC * cosH - dzC * sinH;
+          const lz = -dxC * sinH - dzC * cosH;
+          if (Math.abs(lx) < carHalfW + p.rad && Math.abs(lz) < carHalfL + p.rad) {
+            const outLen = Math.sqrt(distSq) || 0.1;
+            const launch = Math.max(4.5, carSpd * 0.92);
+            p.vx = (playerCar.vx || 0) * 0.78 + (dxC / outLen) * (3.2 + launch * 0.35);
+            p.vz = (playerCar.vz || 0) * 0.78 + (dzC / outLen) * (3.2 + launch * 0.35);
+            p.vy = Math.min(14, 3.2 + carSpd * 0.28);
+            p.avx = (Math.random() - 0.5) * 14;
+            p.avy = (Math.random() - 0.5) * 10;
+            p.avz = (Math.random() - 0.5) * 14;
+            if (!p.knocked) {
+              p.knocked = true;
+              if (p.kind === "hydrant") p.geyserTimer = 9.0;
+              if (onPropHit) onPropHit(p.kind, carSpd);
+            }
+            p.active = true;
+          }
+        }
+
+        if (p.geyserTimer > 0) {
+          p.geyserTimer -= dt;
+          if (activeGeysers.length < 3) activeGeysers.push(p);
+        }
+
+        if (!p.active) continue;
+
+        p.vy -= 21.0 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.rx += p.avx * dt;
+        p.ry += p.avy * dt;
+        p.rz += p.avz * dt;
+
+        const floorY = p.kind === "umbrella" ? 0.55 : 0.24;
+        if (p.y < floorY) {
+          p.y = floorY;
+          p.vy = -p.vy * 0.38;
+          p.vx *= 0.74;
+          p.vz *= 0.74;
+          p.avx *= 0.72;
+          p.avy *= 0.72;
+          p.avz *= 0.72;
+          if (Math.abs(p.vy) < 0.45 && Math.hypot(p.vx, p.vz) < 0.35) {
+            p.active = false;
+          }
+        }
+
+        syncDynPropMatrix(p);
+      }
+
+      function syncDynPropMatrix(p) {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.rx, p.ry, p.rz, "YXZ");
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+
+        if (p.kind === "hydrant" && dynMeshes.hydrantBody) {
+          dynMeshes.hydrantBody.setMatrixAt(p.idx, dummy.matrix);
+          dummy.translateY(0.14);
+          dummy.updateMatrix();
+          dynMeshes.hydrantCap.setMatrixAt(p.idx, dummy.matrix);
+          dirtyHyd = true;
+        } else if (p.kind === "bin" && dynMeshes.binBody) {
+          dynMeshes.binBody.setMatrixAt(p.idx, dummy.matrix);
+          dummy.translateY(0.50);
+          dummy.updateMatrix();
+          dynMeshes.binLid.setMatrixAt(p.idx, dummy.matrix);
+          dirtyBin = true;
+        } else if (p.kind === "bollard" && dynMeshes.bollardBody) {
+          dynMeshes.bollardBody.setMatrixAt(p.idx, dummy.matrix);
+          dummy.translateY(0.30);
+          dummy.updateMatrix();
+          dynMeshes.bollardRing.setMatrixAt(p.idx, dummy.matrix);
+          dirtyBol = true;
+        } else if (p.kind === "umbrella" && dynMeshes.umbPole) {
+          dynMeshes.umbPole.setMatrixAt(p.idx, dummy.matrix);
+          dummy.translateY(1.33);
+          dummy.updateMatrix();
+          dynMeshes.umbTop.setMatrixAt(p.idx, dummy.matrix);
+          dirtyUmb = true;
+        }
+      }
+
+      if (dirtyHyd) {
+        dynMeshes.hydrantBody.instanceMatrix.needsUpdate = true;
+        dynMeshes.hydrantCap.instanceMatrix.needsUpdate = true;
+      }
+      if (dirtyBin) {
+        dynMeshes.binBody.instanceMatrix.needsUpdate = true;
+        dynMeshes.binLid.instanceMatrix.needsUpdate = true;
+      }
+      if (dirtyBol) {
+        dynMeshes.bollardBody.instanceMatrix.needsUpdate = true;
+        dynMeshes.bollardRing.instanceMatrix.needsUpdate = true;
+      }
+      if (dirtyUmb) {
+        dynMeshes.umbPole.instanceMatrix.needsUpdate = true;
+        dynMeshes.umbTop.instanceMatrix.needsUpdate = true;
+      }
+
+      // Render Hydrant Water Geysers
+      if (activeGeysers.length > 0) {
+        geyserInst.visible = true;
+        const perGeyser = Math.floor(GEYSER_DROPS / activeGeysers.length);
+        let idx = 0;
+        for (let g = 0; g < activeGeysers.length; g++) {
+          const gp = activeGeysers[g];
+          const fade = Math.min(1.0, gp.geyserTimer / 1.5);
+          for (let k = 0; k < perGeyser && idx < GEYSER_DROPS; k++, idx++) {
+            const ph = (elapsed * 2.4 + k / perGeyser) % 1.0;
+            const ang = k * 2.399 + elapsed * 3.0;
+            const h = (5.4 * ph - 3.6 * ph * ph) * fade;
+            const spread = ph * 1.15;
+            dummy.position.set(gp.homeX + Math.cos(ang) * spread, 0.25 + Math.max(0, h), gp.homeZ + Math.sin(ang) * spread);
+            dummy.rotation.set(0, 0, 0);
+            const sc = (0.7 + ph * 1.5) * fade;
+            dummy.scale.set(sc, sc * 1.45, sc);
+            dummy.updateMatrix();
+            geyserInst.setMatrixAt(idx, dummy.matrix);
+          }
+        }
+        for (; idx < GEYSER_DROPS; idx++) {
+          dummy.position.set(0, -99, 0);
+          dummy.scale.set(0.001, 0.001, 0.001);
+          dummy.updateMatrix();
+          geyserInst.setMatrixAt(idx, dummy.matrix);
+        }
+        geyserInst.instanceMatrix.needsUpdate = true;
+      } else {
+        geyserInst.visible = false;
+      }
+
+      // 4) Elevated Monorail Trains
+      if (monorailCurve) {
+        for (let i = 0; i < monorailTrains.length; i++) {
+          const tr = monorailTrains[i];
+          tr.u = (tr.u + (tr.speed * dt) / monorailLen) % 1.0;
+          for (let c = 0; c < tr.cars.length; c++) {
+            const carU = (tr.u - (c * 11.4) / monorailLen + 1.0) % 1.0;
+            const aheadU = (carU + 0.003) % 1.0;
+            monorailCurve.getPointAt(carU, _monoPt);
+            monorailCurve.getPointAt(aheadU, _monoLook);
+            tr.cars[c].position.copy(_monoPt);
+            tr.cars[c].lookAt(_monoLook);
+          }
+        }
+      }
+
+      // 5) Patrol Helicopters
+      for (let i = 0; i < helicopters.length; i++) {
+        const h = helicopters[i];
+        h.ang += h.speed * dt;
+        const hx = h.cx + Math.cos(h.ang) * h.rx;
+        const hz = h.cz + Math.sin(h.ang) * h.rz;
+        const vx = -Math.sin(h.ang) * h.rx * h.speed;
+        const vz = Math.cos(h.ang) * h.rz * h.speed;
+        h.group.position.set(hx, h.alt + Math.sin(elapsed * 1.4 + i) * 1.6, hz);
+        h.group.rotation.set(0.08, Math.atan2(-vx, -vz), h.speed > 0 ? -0.14 : 0.14, "YXZ");
+        h.mainRotor.rotation.y += 28 * dt;
+        h.tailRotor.rotation.x += 36 * dt;
+      }
+
+      // 6) High-Altitude Airliners
+      const blinkOn = Math.floor(elapsed * 2.2) % 2 === 0;
+      for (let i = 0; i < airliners.length; i++) {
+        const a = airliners[i];
+        a.x -= Math.sin(a.heading) * a.speed * dt;
+        a.z -= Math.cos(a.heading) * a.speed * dt;
+        if (Math.hypot(a.x - 300, a.z) > 2900) {
+          a.x = 300 + Math.sin(a.heading) * 2600;
+          a.z = Math.cos(a.heading) * 2600;
+        }
+        a.group.position.set(a.x, a.alt, a.z);
+        a.strobes[2].visible = blinkOn;
+      }
+
+      // 7) Circling Coastal Seagulls
+      for (let i = 0; i < seagulls.length; i++) {
+        const g = seagulls[i];
+        g.ang += g.angSpd * dt;
+        const gx = g.cx + Math.cos(g.ang) * g.rx;
+        const gz = g.cz + Math.sin(g.ang) * g.rz;
+        const gy = g.alt + Math.sin(elapsed * 1.8 + g.flapPhase) * 1.4;
+        const vx = -Math.sin(g.ang) * g.rx * g.angSpd;
+        const vz = Math.cos(g.ang) * g.rz * g.angSpd;
+        const yaw = Math.atan2(-vx, -vz);
+        const flap = Math.sin(elapsed * 6.4 + g.flapPhase) * 0.42;
+
+        dummy.position.set(gx, gy, gz);
+        dummy.scale.set(1, 1, 1);
+        dummy.rotation.set(0, yaw, flap, "YXZ");
+        dummy.updateMatrix();
+        gullWingLInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.rotation.set(0, yaw, -flap, "YXZ");
+        dummy.updateMatrix();
+        gullWingRInst.setMatrixAt(i, dummy.matrix);
+      }
+      gullWingLInst.instanceMatrix.needsUpdate = true;
+      gullWingRInst.instanceMatrix.needsUpdate = true;
     }
 
     // =========================================================================
@@ -8533,10 +9653,12 @@ window.HorizonWorld = (() => {
       setWaterUniform,
       setTrafficLighting,
       pedGroup,
+      carWashZones,
       stepWaterSim,
       resetWaterSim,
       updateTrafficAndBoats,
       updatePedestrians,
+      updateLivingWorld,
       updateWeather,
     };
   }

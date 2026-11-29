@@ -187,6 +187,7 @@ window.HorizonCars = (() => {
       visor.rotation.y = Math.PI;
       visor.position.copy(helmet.position);
       carBodyGroup.add(visor);
+      cockpitHideMeshes.push(helmet, visor);
 
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 8, 18, Math.PI), trimMat);
       halo.rotation.x = Math.PI / 2;
@@ -805,6 +806,111 @@ window.HorizonCars = (() => {
       if (wp.front) frontWheelPivots.push(pivot);
     });
 
+    // =========================================================================
+    // 1ST-PERSON COCKPIT INTERIOR (DASHBOARD, ANIMATED STEERING WHEEL & RPM BAR)
+    // =========================================================================
+    const cockpitEyeMap = {
+      formula:  { x: 0.0,   y: baseY + 0.58, z: 0.04,  closed: false, dashW: 0.72 },
+      lmp:      { x: 0.0,   y: baseY + 0.66, z: -0.05, closed: true,  dashW: 0.96 },
+      supercar: { x: -0.34, y: baseY + 0.68, z: 0.02,  closed: true,  dashW: 1.48 },
+      gt:       { x: -0.34, y: baseY + 0.74, z: 0.05,  closed: true,  dashW: 1.52 },
+      gt3:      { x: -0.34, y: baseY + 0.74, z: 0.05,  closed: true,  dashW: 1.54 },
+      drift:    { x: -0.34, y: baseY + 0.74, z: 0.05,  closed: true,  dashW: 1.50 },
+      ev:       { x: -0.34, y: baseY + 0.76, z: 0.04,  closed: true,  dashW: 1.54 },
+      muscle:   { x: -0.35, y: baseY + 0.82, z: 0.16,  closed: true,  dashW: 1.56 },
+      police:   { x: -0.35, y: baseY + 0.80, z: 0.08,  closed: true,  dashW: 1.54 },
+      rally:    { x: -0.32, y: baseY + 0.88, z: 0.06,  closed: true,  dashW: 1.44 },
+      buggy:    { x: -0.32, y: baseY + 0.82, z: 0.15,  closed: false, dashW: 1.24 },
+      suv:      { x: -0.38, y: baseY + 1.14, z: 0.04,  closed: true,  dashW: 1.64 },
+      truck:    { x: -0.48, y: baseY + 2.02, z: -0.52, closed: true,  dashW: 1.92 },
+    };
+    const ck = cockpitEyeMap[carId] || { x: -0.34, y: baseY + 0.74, z: 0.05, closed: true, dashW: 1.50 };
+    const cockpitEye = { x: ck.x, y: ck.y, z: ck.z };
+
+    const cockpitGroup = new THREE.Group();
+    cockpitGroup.visible = false;
+
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.12 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
+    const markerMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.65 });
+    const gaugeBgMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+    const rpmBarMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+    // Dashboard cowl + instrument hood
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(ck.dashW, 0.24, 0.56), dashMat);
+    dash.position.set(0, ck.y - 0.34, ck.z - 0.68);
+    cockpitGroup.add(dash);
+
+    const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.22), dashMat);
+    binnacle.position.set(ck.x, ck.y - 0.19, ck.z - 0.60);
+    cockpitGroup.add(binnacle);
+
+    // Digital RPM shift-light bar inside gauge cluster
+    const gaugeBack = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.036), gaugeBgMat);
+    gaugeBack.position.set(ck.x, ck.y - 0.18, ck.z - 0.485);
+    cockpitGroup.add(gaugeBack);
+
+    const rpmBarGeo = new THREE.PlaneGeometry(0.34, 0.022);
+    rpmBarGeo.translate(0.17, 0, 0);
+    const cockpitRpmFill = new THREE.Mesh(rpmBarGeo, rpmBarMat);
+    cockpitRpmFill.position.set(ck.x - 0.17, ck.y - 0.18, ck.z - 0.482);
+    cockpitRpmFill.scale.x = 0.12;
+    cockpitGroup.add(cockpitRpmFill);
+
+    // Steering column + animated 3-spoke wheel
+    const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.28, 10), gripMat);
+    colMesh.rotation.x = Math.PI / 2 - 0.34;
+    colMesh.position.set(ck.x, ck.y - 0.27, ck.z - 0.52);
+    cockpitGroup.add(colMesh);
+
+    const steeringWheelPivot = new THREE.Group();
+    steeringWheelPivot.position.set(ck.x, ck.y - 0.22, ck.z - 0.40);
+    steeringWheelPivot.rotation.x = 0.34;
+
+    const wheelRad = carId === "truck" ? 0.20 : carId === "formula" ? 0.145 : 0.165;
+    const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(wheelRad, 0.020, 10, 28), gripMat);
+    steeringWheelPivot.add(rimMesh);
+
+    // Red 12-o'clock centering stripe
+    const topMark = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.044, 0.044), markerMat);
+    topMark.position.set(0, wheelRad, 0);
+    steeringWheelPivot.add(topMark);
+
+    // Center hub + 3 alloy spokes
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 14), dashMat);
+    hub.rotation.x = Math.PI / 2;
+    steeringWheelPivot.add(hub);
+
+    [0, Math.PI, -Math.PI / 2].forEach((ang) => {
+      const spk = new THREE.Mesh(new THREE.BoxGeometry(wheelRad * 0.92, 0.026, 0.018), chromeMat);
+      spk.position.set(Math.cos(ang) * wheelRad * 0.46, Math.sin(ang) * wheelRad * 0.46, 0);
+      spk.rotation.z = ang;
+      steeringWheelPivot.add(spk);
+    });
+    cockpitGroup.add(steeringWheelPivot);
+
+    // Slim A-pillars, upper windshield brow & rearview mirror (closed cabins only)
+    if (ck.closed) {
+      const halfSpan = ck.dashW * 0.48;
+      [-1, 1].forEach((side) => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 0.065), dashMat);
+        pillar.position.set(side * halfSpan, ck.y + 0.06, ck.z - 0.58);
+        pillar.rotation.x = 0.48;
+        pillar.rotation.z = side * 0.12;
+        cockpitGroup.add(pillar);
+      });
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(ck.dashW * 0.98, 0.075, 0.16), dashMat);
+      brow.position.set(0, ck.y + 0.30, ck.z - 0.36);
+      cockpitGroup.add(brow);
+
+      const mirrorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.065, 0.03), dashMat);
+      mirrorHousing.position.set(0, ck.y + 0.22, ck.z - 0.46);
+      cockpitGroup.add(mirrorHousing);
+    }
+
+    carBodyGroup.add(cockpitGroup);
+
     return {
       wheelPivots,
       wheelMeshes,
@@ -816,6 +922,11 @@ window.HorizonCars = (() => {
       rearGlowLight,
       policeLightbar,
       activeWingPivot,
+      cockpitGroup,
+      steeringWheelPivot,
+      cockpitRpmFill,
+      cockpitEye,
+      cockpitHideMeshes,
     };
   }
 

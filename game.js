@@ -12,7 +12,7 @@
   } = window.HorizonWorld;
 
   const { WORLD_BOUNDS, ISLANDS } = CONFIG;
-  const CAMERA_MODES = ["CHASE", "HOOD", "ORBIT"];
+  const CAMERA_MODES = ["CHASE", "HOOD", "COCKPIT", "ORBIT"];
 
   // =========================================================================
   // 1. RENDERER, HIGH-RES RT TARGETS & FXAA + BLOOM POST-PROCESSOR
@@ -983,15 +983,122 @@
     },
   };
 
+  const PAINT_FINISHES = {
+    gloss:    { name: "Gloss",       metalness: 0.24, roughness: 0.14, clearcoat: 1.0,  clearcoatRoughness: 0.05, envMult: 0.92, pearlShift: 0.0 },
+    metallic: { name: "Metallic",    metalness: 0.86, roughness: 0.13, clearcoat: 1.0,  clearcoatRoughness: 0.06, envMult: 1.05, pearlShift: 0.0 },
+    matte:    { name: "Matte",       metalness: 0.10, roughness: 0.84, clearcoat: 0.0,  clearcoatRoughness: 0.70, envMult: 0.22, pearlShift: 0.0 },
+    satin:    { name: "Satin",       metalness: 0.48, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.32, envMult: 0.62, pearlShift: 0.0 },
+    chrome:   { name: "Chrome",      metalness: 0.98, roughness: 0.05, clearcoat: 1.0,  clearcoatRoughness: 0.02, envMult: 1.45, pearlShift: 0.0 },
+    pearl:    { name: "Pearlescent", metalness: 0.72, roughness: 0.12, clearcoat: 1.0,  clearcoatRoughness: 0.05, envMult: 1.18, pearlShift: 0.65 },
+  };
+
+  const LIVERY_DEFS = {
+    clean:   { name: "Clean",          mode: 0.0 },
+    dual:    { name: "Dual Stripes",   mode: 1.0 },
+    center:  { name: "Center Stripe",  mode: 2.0 },
+    twotone: { name: "Two-Tone Split", mode: 3.0 },
+    side:    { name: "Side Flash",     mode: 4.0 },
+  };
+
+  const CAR_SHADER_METRICS = {
+    gt:       { twoToneY: 0.78, dirtBaseY: 0.34, dirtHeight: 0.70 },
+    muscle:   { twoToneY: 0.86, dirtBaseY: 0.36, dirtHeight: 0.72 },
+    supercar: { twoToneY: 0.72, dirtBaseY: 0.30, dirtHeight: 0.65 },
+    formula:  { twoToneY: 0.72, dirtBaseY: 0.28, dirtHeight: 0.62 },
+    lmp:      { twoToneY: 0.71, dirtBaseY: 0.30, dirtHeight: 0.65 },
+    gt3:      { twoToneY: 0.77, dirtBaseY: 0.32, dirtHeight: 0.70 },
+    drift:    { twoToneY: 0.77, dirtBaseY: 0.32, dirtHeight: 0.70 },
+    rally:    { twoToneY: 0.92, dirtBaseY: 0.34, dirtHeight: 0.78 },
+    ev:       { twoToneY: 0.88, dirtBaseY: 0.34, dirtHeight: 0.72 },
+    buggy:    { twoToneY: 0.80, dirtBaseY: 0.44, dirtHeight: 0.82 },
+    suv:      { twoToneY: 1.24, dirtBaseY: 0.46, dirtHeight: 1.05 },
+    police:   { twoToneY: 0.83, dirtBaseY: 0.35, dirtHeight: 0.72 },
+    truck:    { twoToneY: 2.06, dirtBaseY: 0.50, dirtHeight: 1.35 },
+  };
+
+  // --- Persistent Player Profile (localStorage) ---
+  const PROFILE_KEY = "vc3d_profile_v1";
+
+  function loadProfile() {
+    const fallback = {
+      activeCarId: "gt",
+      transmission: "AUTO",
+      rtLevelIdx: 2,
+      fpsModeIdx: 1,
+      dynamicCycle: false,
+      cars: {},
+    };
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        activeCarId: VEHICLE_SPECS[parsed.activeCarId] ? parsed.activeCarId : "gt",
+        transmission: parsed.transmission === "MANUAL" ? "MANUAL" : "AUTO",
+        rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : 2,
+        fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
+        dynamicCycle: Boolean(parsed.dynamicCycle),
+        cars: parsed.cars && typeof parsed.cars === "object" ? parsed.cars : {},
+      };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  const profileStore = loadProfile();
+  let profileSaveTimer = 0;
+  let profileDirty = false;
+
+  function getCarProfile(carId) {
+    if (!profileStore.cars[carId]) {
+      const sp = VEHICLE_SPECS[carId] || VEHICLE_SPECS.gt;
+      profileStore.cars[carId] = {
+        odometerKm: 0,
+        topSpeedKmh: 0,
+        bestLapSec: null,
+        bestSectors: null,
+        paintHex: sp.defaultColor,
+        finishId: "metallic",
+        liveryId: "clean",
+        accentHex: "#f8fafc",
+        dirtLevel: 0,
+      };
+    }
+    return profileStore.cars[carId];
+  }
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profileStore));
+      profileDirty = false;
+    } catch (_) {}
+  }
+
   let activeCarId = "gt";
   let activeSpec = VEHICLE_SPECS.gt;
   let activePaintHex = "#e11d48";
+  let activeFinishId = "metallic";
+  let activeLiveryId = "clean";
+  let activeAccentHex = "#f8fafc";
   let sirenActive = false;
 
   const carGroup = new THREE.Group();
   const carBodyGroup = new THREE.Group();
   carGroup.add(carBodyGroup);
   scene.add(carGroup);
+
+  const bodyShaderUniforms = {
+    uBodyInvMatrix: { value: new THREE.Matrix4() },
+    uLiveryMode:    { value: 0.0 },
+    uLiveryColor:   { value: new THREE.Color(activeAccentHex) },
+    uTwoToneY:      { value: 0.78 },
+    uWheelZ:        { value: 1.38 },
+    uCarDirt:       { value: 0.0 },
+    uDirtBaseY:     { value: 0.34 },
+    uDirtHeight:    { value: 0.70 },
+    uPearlShift:    { value: 0.0 },
+    uPearlColor:    { value: new THREE.Color(0x38bdf8) },
+  };
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: activePaintHex,
@@ -1002,6 +1109,154 @@
     envMap: cubeRenderTarget.texture,
     envMapIntensity: 2.0,
   });
+
+  bodyMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, bodyShaderUniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform mat4 uBodyInvMatrix;
+        varying vec3 vCarLocalPos;
+        varying vec3 vCarLocalNormal;`
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vec4 _vcWorldPos = modelMatrix * vec4( transformed, 1.0 );
+        vCarLocalPos = ( uBodyInvMatrix * _vcWorldPos ).xyz;
+        vCarLocalNormal = normalize( mat3( uBodyInvMatrix ) * ( mat3( modelMatrix ) * objectNormal ) );`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float uLiveryMode;
+        uniform vec3 uLiveryColor;
+        uniform float uTwoToneY;
+        uniform float uWheelZ;
+        uniform float uCarDirt;
+        uniform float uDirtBaseY;
+        uniform float uDirtHeight;
+        uniform float uPearlShift;
+        uniform vec3 uPearlColor;
+        varying vec3 vCarLocalPos;
+        varying vec3 vCarLocalNormal;
+
+        float _vcHash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+
+        float _vcNoise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(_vcHash21(i), _vcHash21(i + vec2(1.0, 0.0)), f.x),
+            mix(_vcHash21(i + vec2(0.0, 1.0)), _vcHash21(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }`
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        // 1) Pearlescent grazing-angle iridescent color shift
+        if (uPearlShift > 0.01) {
+          #ifndef FLAT_SHADED
+            float _ndv = clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0);
+          #else
+            float _ndv = 0.5;
+          #endif
+          float _pearlMix = pow(1.0 - _ndv, 2.0) * uPearlShift;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uPearlColor, _pearlMix);
+        }
+
+        // 2) Object-space racing liveries (zero z-fighting across all 13 vehicles)
+        float _livMask = 0.0;
+        float _ax = abs(vCarLocalPos.x);
+        if (uLiveryMode > 0.5 && uLiveryMode < 1.5) {
+          // Dual classic racing stripes
+          _livMask = smoothstep(0.055, 0.068, _ax) * (1.0 - smoothstep(0.275, 0.288, _ax));
+          _livMask *= smoothstep(-0.25, 0.25, vCarLocalNormal.y + abs(vCarLocalNormal.z) * 0.75);
+        } else if (uLiveryMode >= 1.5 && uLiveryMode < 2.5) {
+          // Wide center stripe + twin crisp pinstripes
+          float _cMain = 1.0 - smoothstep(0.205, 0.218, _ax);
+          float _cPin = smoothstep(0.268, 0.278, _ax) * (1.0 - smoothstep(0.312, 0.322, _ax));
+          _livMask = max(_cMain, _cPin) * smoothstep(-0.25, 0.25, vCarLocalNormal.y + abs(vCarLocalNormal.z) * 0.75);
+        } else if (uLiveryMode >= 2.5 && uLiveryMode < 3.5) {
+          // Two-Tone upper body split
+          _livMask = smoothstep(uTwoToneY - 0.018, uTwoToneY + 0.018, vCarLocalPos.y);
+        } else if (uLiveryMode >= 3.5) {
+          // Side beltline flash stripe
+          float _sideFace = smoothstep(0.42, 0.72, abs(vCarLocalNormal.x));
+          float _bandCenter = uDirtBaseY + 0.22 + vCarLocalPos.z * 0.028;
+          float _sideBand = 1.0 - smoothstep(0.075, 0.092, abs(vCarLocalPos.y - _bandCenter));
+          _livMask = _sideFace * _sideBand;
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, uLiveryColor, _livMask);
+
+        // 3) Procedural lower-body & wheel-arch mud/dirt splatter
+        float _carDirtMask = 0.0;
+        if (uCarDirt > 0.01) {
+          float _hFrac = clamp((vCarLocalPos.y - uDirtBaseY) / max(0.25, uDirtHeight), 0.0, 1.0);
+          float _nCoarse = _vcNoise2D(vCarLocalPos.xz * 2.4 + vec2(vCarLocalPos.y * 2.8, 3.1));
+          float _nSpeck = _vcNoise2D(vCarLocalPos.xz * 9.5 + vec2(vCarLocalPos.y * 11.2, 7.7));
+          float _rearDust = smoothstep(0.35, 1.9, vCarLocalPos.z) * 0.26;
+          float _archF = exp(-abs(vCarLocalPos.z + uWheelZ) * 1.9);
+          float _archR = exp(-abs(vCarLocalPos.z - uWheelZ) * 1.9);
+          float _wheelKick = max(_archF, _archR) * 0.30 * (1.0 - _hFrac * 0.6);
+          float _dirtField = (1.0 - _hFrac) * 0.85 + _wheelKick + _rearDust + (_nCoarse * 0.42 + _nSpeck * 0.22 - 0.24);
+          float _thresh = mix(1.12, 0.14, uCarDirt);
+          _carDirtMask = smoothstep(_thresh - 0.18, _thresh + 0.22, _dirtField) * smoothstep(0.01, 0.10, uCarDirt) * 0.92;
+          vec3 _mudCol = mix(vec3(0.30, 0.23, 0.16), vec3(0.46, 0.38, 0.28), _nSpeck);
+          diffuseColor.rgb = mix(diffuseColor.rgb, _mudCol, _carDirtMask);
+        }`
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.94, _carDirtMask);`
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 0.04, _carDirtMask);`
+      );
+  };
+  bodyMat.customProgramCacheKey = () => "vc3d_car_paint_v2";
+
+  function computePearlShiftColor(hex) {
+    const c = new THREE.Color(hex);
+    const hsl = {};
+    c.getHSL(hsl);
+    const shifted = new THREE.Color().setHSL((hsl.h + 0.18) % 1.0, Math.max(0.55, hsl.s), Math.min(0.68, Math.max(0.36, hsl.l + 0.08)));
+    return shifted;
+  }
+
+  function applyPaintFinish() {
+    const rt = RT_PRESETS[rtLevelIdx];
+    const fin = PAINT_FINISHES[activeFinishId] || PAINT_FINISHES.metallic;
+
+    const prevCoatOn = bodyMat.clearcoat > 0.01;
+    bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
+    bodyMat.metalness = rt.enabled ? fin.metalness : fin.metalness * 0.45;
+    bodyMat.roughness = rt.enabled ? fin.roughness : Math.max(0.38, fin.roughness);
+    bodyMat.clearcoat = rt.enabled ? fin.clearcoat : 0.0;
+    bodyMat.clearcoatRoughness = fin.clearcoatRoughness;
+    bodyMat.envMapIntensity = rt.enabled ? rt.carEnv * fin.envMult : 0.0;
+    bodyShaderUniforms.uPearlShift.value = fin.pearlShift;
+    bodyShaderUniforms.uPearlColor.value.copy(computePearlShiftColor(activePaintHex));
+
+    const nextCoatOn = bodyMat.clearcoat > 0.01;
+    if (prevCoatOn !== nextCoatOn || !bodyMat.envMap) {
+      bodyMat.needsUpdate = true;
+    }
+  }
 
   const secondaryWhiteMat = new THREE.MeshPhysicalMaterial({
     color: 0xf8fafc,
@@ -1048,7 +1303,12 @@
   let rearGlowLight = null;
   let policeLightbar = null;
   let activeWingPivot = null;
-
+  let cockpitGroup = null;
+  let steeringWheelPivot = null;
+  let cockpitRpmFill = null;
+  let cockpitEye = { x: -0.34, y: 1.18, z: 0.05 };
+  let cockpitHideMeshes = [];
+  const cockpitHideMeshes = [];
   const SHARED_CAR_MATS = new Set([
     bodyMat,
     secondaryWhiteMat,
@@ -1124,6 +1384,11 @@
     rearGlowLight = built.rearGlowLight;
     policeLightbar = built.policeLightbar;
     activeWingPivot = built.activeWingPivot;
+    cockpitGroup = built.cockpitGroup || null;
+    steeringWheelPivot = built.steeringWheelPivot || null;
+    cockpitRpmFill = built.cockpitRpmFill || null;
+    cockpitEye = built.cockpitEye || { x: -0.34, y: sp.hoodEyeY - 0.16, z: 0.05 };
+    cockpitHideMeshes = built.cockpitHideMeshes || [];
 
     const carLabel = document.getElementById("active-car-label");
     if (carLabel) carLabel.textContent = sp.name.toUpperCase();
@@ -1276,8 +1541,7 @@
   let particleIdx = 0;
 
   function getMistTint(baseHex) {
-    const isNight = TIME_PRESETS[timeIndex] && TIME_PRESETS[timeIndex].name === "NIGHT";
-    return isNight ? 0x64748b : baseHex;
+    return activeTimeState.nightMix > 0.65 ? 0x64748b : baseHex;
   }
 
   function spawnParticle(x, y, z, mode) {
@@ -1399,7 +1663,7 @@
 
   function updateDroplets(dt) {
     let anyAlive = false;
-    const isNight = TIME_PRESETS[timeIndex] && TIME_PRESETS[timeIndex].name === "NIGHT";
+    const isNight = activeTimeState.nightMix > 0.65;
     dropletMat.color.setHex(isNight ? 0x94b8d8 : 0xedf7ff);
 
     for (let i = 0; i < MAX_DROPLETS; i++) {
@@ -2042,7 +2306,165 @@
   let trafficEnabled = true;
   let weatherIndex = 0; // CLEAR
   let timeIndex = 0;    // SUNSET
+  let dynamicCycle = false;
+  let timeOfDay = 18.25; // 0..24 continuous hours
+  let autoWeatherTimer = 95.0;
   let cameraModeIdx = 0;
+
+  const PRESET_HOURS = [18.25, 0.5, 12.5]; // SUNSET, NIGHT, DAY
+
+  const TIME_KEYFRAMES = [
+    {
+      hour: 0.0,
+      skyTop: 0x020510, skyHorizon: 0x0d1b38, skyBottom: 0x040710, fog: 0x071024, fogDensity: 0.00046,
+      sunColor: 0x7cb8ff, sunIntensity: 0.46, hemiSky: 0x22416b, hemiGround: 0x050811, hemiIntensity: 0.52,
+      ambientRoad: 0x1e2e4d, waterDeep: 0x020a18, waterShallow: 0x0a2847,
+      windowGlow: 1.55, neonGlow: 3.10, nightMix: 1.0, dryRate: 0.022, puddleDryRate: 0.0055, exposure: 1.08,
+    },
+    {
+      hour: 5.75,
+      skyTop: 0x1d2b5c, skyHorizon: 0xf59e6c, skyBottom: 0x3b2436, fog: 0xc27763, fogDensity: 0.00044,
+      sunColor: 0xffb370, sunIntensity: 1.25, hemiSky: 0xfed7aa, hemiGround: 0x233042, hemiIntensity: 0.68,
+      ambientRoad: 0x574854, waterDeep: 0x072642, waterShallow: 0x19697f,
+      windowGlow: 0.55, neonGlow: 1.65, nightMix: 0.25, dryRate: 0.042, puddleDryRate: 0.010, exposure: 1.02,
+    },
+    {
+      hour: 12.0,
+      skyTop: 0x1e56d9, skyHorizon: 0x99dafc, skyBottom: 0x60a5fa, fog: 0x9cd4f7, fogDensity: 0.00034,
+      sunColor: 0xfff7e8, sunIntensity: 1.62, hemiSky: 0xdbeafe, hemiGround: 0x3f6212, hemiIntensity: 0.82,
+      ambientRoad: 0x6b7482, waterDeep: 0x05385e, waterShallow: 0x0f8cb3,
+      windowGlow: 0.08, neonGlow: 0.45, nightMix: 0.0, dryRate: 0.072, puddleDryRate: 0.017, exposure: 0.98,
+    },
+    {
+      hour: 18.25,
+      skyTop: 0x16224a, skyHorizon: 0xf47b47, skyBottom: 0x3b1d2e, fog: 0xb65549, fogDensity: 0.00042,
+      sunColor: 0xffa85c, sunIntensity: 1.55, hemiSky: 0xfdba74, hemiGround: 0x1e293b, hemiIntensity: 0.70,
+      ambientRoad: 0x543e49, waterDeep: 0x071e38, waterShallow: 0x185c72,
+      windowGlow: 0.92, neonGlow: 2.35, nightMix: 0.18, dryRate: 0.045, puddleDryRate: 0.011, exposure: 1.02,
+    },
+    {
+      hour: 19.8,
+      skyTop: 0x070d24, skyHorizon: 0x382047, skyBottom: 0x120a1c, fog: 0x261a36, fogDensity: 0.00046,
+      sunColor: 0xa480d8, sunIntensity: 0.62, hemiSky: 0x3d3866, hemiGround: 0x0d1220, hemiIntensity: 0.56,
+      ambientRoad: 0x2d2a42, waterDeep: 0x041024, waterShallow: 0x103252,
+      windowGlow: 1.42, neonGlow: 2.90, nightMix: 0.82, dryRate: 0.026, puddleDryRate: 0.0065, exposure: 1.06,
+    },
+    {
+      hour: 24.0,
+      skyTop: 0x020510, skyHorizon: 0x0d1b38, skyBottom: 0x040710, fog: 0x071024, fogDensity: 0.00046,
+      sunColor: 0x7cb8ff, sunIntensity: 0.46, hemiSky: 0x22416b, hemiGround: 0x050811, hemiIntensity: 0.52,
+      ambientRoad: 0x1e2e4d, waterDeep: 0x020a18, waterShallow: 0x0a2847,
+      windowGlow: 1.55, neonGlow: 3.10, nightMix: 1.0, dryRate: 0.022, puddleDryRate: 0.0055, exposure: 1.08,
+    },
+  ];
+
+  const _tcA = new THREE.Color();
+  const _tcB = new THREE.Color();
+  function lerpHex(hA, hB, u) {
+    _tcA.setHex(hA);
+    _tcB.setHex(hB);
+    return _tcA.lerp(_tcB, u).getHex();
+  }
+
+  const activeTimeState = {
+    name: "SUNSET",
+    skyTop: 0x16224a, skyHorizon: 0xf47b47, skyBottom: 0x3b1d2e, fog: 0xb65549, fogDensity: 0.00042,
+    sunColor: 0xffa85c, sunIntensity: 1.55, sunPos: [-360, 102, -280],
+    hemiSky: 0xfdba74, hemiGround: 0x1e293b, hemiIntensity: 0.70, ambientRoad: 0x543e49,
+    waterDeep: 0x071e38, waterShallow: 0x185c72, windowGlow: 0.92, neonGlow: 2.35,
+    headlights: true, nightMix: 0.18, dryRate: 0.045, puddleDryRate: 0.011, exposure: 1.02,
+  };
+
+  function evaluateTimeOfDay(hr) {
+    const h = ((hr % 24) + 24) % 24;
+    let k0 = TIME_KEYFRAMES[0];
+    let k1 = TIME_KEYFRAMES[1];
+    for (let i = 0; i < TIME_KEYFRAMES.length - 1; i++) {
+      if (h >= TIME_KEYFRAMES[i].hour && h <= TIME_KEYFRAMES[i + 1].hour) {
+        k0 = TIME_KEYFRAMES[i];
+        k1 = TIME_KEYFRAMES[i + 1];
+        break;
+      }
+    }
+    const rawU = (h - k0.hour) / Math.max(0.001, k1.hour - k0.hour);
+    const u = rawU * rawU * (3 - 2 * rawU);
+
+    activeTimeState.skyTop = lerpHex(k0.skyTop, k1.skyTop, u);
+    activeTimeState.skyHorizon = lerpHex(k0.skyHorizon, k1.skyHorizon, u);
+    activeTimeState.skyBottom = lerpHex(k0.skyBottom, k1.skyBottom, u);
+    activeTimeState.fog = lerpHex(k0.fog, k1.fog, u);
+    activeTimeState.fogDensity = THREE.MathUtils.lerp(k0.fogDensity, k1.fogDensity, u);
+    activeTimeState.sunColor = lerpHex(k0.sunColor, k1.sunColor, u);
+    activeTimeState.sunIntensity = THREE.MathUtils.lerp(k0.sunIntensity, k1.sunIntensity, u);
+    activeTimeState.hemiSky = lerpHex(k0.hemiSky, k1.hemiSky, u);
+    activeTimeState.hemiGround = lerpHex(k0.hemiGround, k1.hemiGround, u);
+    activeTimeState.hemiIntensity = THREE.MathUtils.lerp(k0.hemiIntensity, k1.hemiIntensity, u);
+    activeTimeState.ambientRoad = lerpHex(k0.ambientRoad, k1.ambientRoad, u);
+    activeTimeState.waterDeep = lerpHex(k0.waterDeep, k1.waterDeep, u);
+    activeTimeState.waterShallow = lerpHex(k0.waterShallow, k1.waterShallow, u);
+    activeTimeState.windowGlow = THREE.MathUtils.lerp(k0.windowGlow, k1.windowGlow, u);
+    activeTimeState.neonGlow = THREE.MathUtils.lerp(k0.neonGlow, k1.neonGlow, u);
+    activeTimeState.nightMix = THREE.MathUtils.lerp(k0.nightMix, k1.nightMix, u);
+    activeTimeState.dryRate = THREE.MathUtils.lerp(k0.dryRate, k1.dryRate, u);
+    activeTimeState.puddleDryRate = THREE.MathUtils.lerp(k0.puddleDryRate, k1.puddleDryRate, u);
+    activeTimeState.exposure = THREE.MathUtils.lerp(k0.exposure, k1.exposure, u);
+    activeTimeState.headlights = h < 6.4 || h > 17.6;
+    activeTimeState.name = activeTimeState.nightMix > 0.65 ? "NIGHT" : h > 7.5 && h < 16.5 ? "DAY" : "SUNSET";
+
+    // Smooth solar / lunar orbital arc
+    if (h >= 5.2 && h <= 19.2) {
+      const arc = ((h - 5.2) / 14.0) * Math.PI;
+      activeTimeState.sunPos[0] = Math.cos(arc) * 420;
+      activeTimeState.sunPos[1] = Math.max(42, Math.sin(arc) * 390);
+      activeTimeState.sunPos[2] = -240 + Math.sin(arc) * 180;
+    } else {
+      const nightH = h > 19.2 ? h - 19.2 : h + 4.8;
+      const arc = (nightH / 10.0) * Math.PI;
+      activeTimeState.sunPos[0] = -Math.cos(arc) * 260;
+      activeTimeState.sunPos[1] = 160 + Math.sin(arc) * 180;
+      activeTimeState.sunPos[2] = -240;
+    }
+  }
+
+  function formatClock24(hr) {
+    const h = Math.floor(((hr % 24) + 24) % 24);
+    const m = Math.floor((hr - Math.floor(hr)) * 60);
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function updateDynamicCycle(dt) {
+    if (dynamicCycle && !garageOpen && !mapOpen) {
+      // Full 24-hour cycle takes ~4 minutes of cruising
+      timeOfDay = (timeOfDay + dt * 0.10) % 24.0;
+      autoWeatherTimer -= dt;
+      if (autoWeatherTimer <= 0) {
+        autoWeatherTimer = 75 + Math.random() * 65;
+        const r = Math.random();
+        const nextW = r < 0.44 ? 0 : r < 0.70 ? 1 : r < 0.85 ? 2 : 3;
+        if (nextW !== weatherIndex) {
+          weatherIndex = nextW;
+          const wName = WEATHER_PRESETS[weatherIndex].name;
+          document.getElementById("weather-label").textContent = wName;
+          document.getElementById("btn-weather").classList.toggle("active", wName !== "CLEAR");
+          showBanner(`DYNAMIC WEATHER: ${wName}`);
+        }
+      }
+    }
+    evaluateTimeOfDay(timeOfDay);
+  }
+
+  function toggleDynamicCycle() {
+    dynamicCycle = !dynamicCycle;
+    profileStore.dynamicCycle = dynamicCycle;
+    profileDirty = true;
+    const lbl = document.getElementById("cycle-label");
+    const btn = document.getElementById("btn-cycle");
+    if (lbl) lbl.textContent = dynamicCycle ? "AUTO" : "OFF";
+    if (btn) btn.classList.toggle("active", dynamicCycle);
+    showBanner(dynamicCycle ? "DYNAMIC 24H CYCLE: ON" : "DYNAMIC 24H CYCLE: OFF");
+  }
+
+  evaluateTimeOfDay(timeOfDay);
   let warpIndex = 0;
   let garageOpen = false;
   let mapOpen = false;
@@ -2115,7 +2537,7 @@
 
   function updateRoadMoisture(dt) {
     const w = WEATHER_PRESETS[weatherIndex];
-    const t = TIME_PRESETS[timeIndex];
+    const t = activeTimeState;
 
     const rainFactor = w.rainIntensity > 0 ? THREE.MathUtils.clamp(liveWeather.rainIntensity / w.rainIntensity, 0, 1) : 1;
 
@@ -2168,8 +2590,9 @@
   const _envSunDir = new THREE.Vector3();
 
   function syncDynamicEnvironment() {
-    const t = TIME_PRESETS[timeIndex];
+    const t = activeTimeState;
     const w = liveWeather;
+    const rt = RT_PRESETS[rtLevelIdx];
 
     _envSkyTop.setHex(t.skyTop).multiplyScalar(w.skyDarken);
     _envSkyHor.setHex(t.skyHorizon).multiplyScalar(w.skyDarken);
@@ -2239,6 +2662,19 @@
     world.setWaterUniform("uWaveStrength", w.waveStrength);
     world.setWaterUniform("uRainIntensity", w.rainIntensity);
     world.setWaterUniform("uRTEnabled", hasPlanarRT ? 1.0 : 0.0);
+
+    // Smooth continuous window glow, neon glow & exposure during 24h cycle
+    renderer.toneMappingExposure = t.exposure * (rt.ultraFX ? 1.05 : 1.0);
+    for (let i = 0; i < world.buildingMaterials.length; i++) {
+      world.buildingMaterials[i].emissiveIntensity = t.windowGlow;
+    }
+    const neonMult = rt.ultraFX ? 1.18 : 1.0;
+    for (let i = 0; i < world.neonMaterials.length; i++) {
+      world.neonMaterials[i].emissiveIntensity = t.neonGlow * neonMult;
+    }
+    if (dynamicCycle && frameCounter % 15 === 0) {
+      document.getElementById("time-label").textContent = formatClock24(timeOfDay);
+    }
   }
 
   let currentShadowSize = 2048;
@@ -2288,7 +2724,7 @@
   }
 
   function applyEnvironment() {
-    const t = TIME_PRESETS[timeIndex];
+    const t = activeTimeState;
     const targetW = WEATHER_PRESETS[weatherIndex];
     const rt = RT_PRESETS[rtLevelIdx];
     rtEnabled = rt.enabled;
@@ -2371,11 +2807,7 @@
 
     world.skyUniforms.uCloudSteps.value = fpsMode === "MAX" ? Math.min(5, rt.cloudSteps) : rt.cloudSteps;
 
-    bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-    bodyMat.envMapIntensity = rt.carEnv;
-    bodyMat.clearcoat = rt.enabled ? 1.0 : 0.0;
-    bodyMat.roughness = rt.enabled ? 0.11 : 0.56;
-    bodyMat.needsUpdate = true;
+    applyPaintFinish();
 
     secondaryWhiteMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
     secondaryWhiteMat.envMapIntensity = rt.carEnv * 0.8;
@@ -2401,7 +2833,11 @@
     volumetricBeams.forEach((b) => (b.visible = rt.enabled && headlightsOn));
     if (headSpot) headSpot.intensity = rt.enabled && headlightsOn ? 3.4 : headlightsOn ? 1.4 : 0;
 
-    document.getElementById("time-label").textContent = t.name;
+    document.getElementById("time-label").textContent = dynamicCycle ? formatClock24(timeOfDay) : TIME_PRESETS[timeIndex].name;
+    const cycLbl = document.getElementById("cycle-label");
+    const cycBtn = document.getElementById("btn-cycle");
+    if (cycLbl) cycLbl.textContent = dynamicCycle ? "AUTO" : "OFF";
+    if (cycBtn) cycBtn.classList.toggle("active", dynamicCycle);
     document.getElementById("weather-label").textContent = targetW.name;
     document.getElementById("btn-weather").classList.toggle("active", targetW.name !== "CLEAR");
 
@@ -2414,9 +2850,130 @@
     document.getElementById("btn-traffic").classList.toggle("active", trafficEnabled);
   }
 
-  function selectGarageCar(carId, autoApplyPaint = true) {
+  function updateGarageTelemetryUI(carId = activeCarId) {
+    const cp = getCarProfile(carId);
+    const odoEl = document.getElementById("garage-odo");
+    const topEl = document.getElementById("garage-top");
+    const bestEl = document.getElementById("garage-best");
+    const washBtn = document.getElementById("btn-wash-car");
+
+    if (odoEl) odoEl.textContent = `${cp.odometerKm.toFixed(1)} km`;
+    if (topEl) topEl.textContent = `${Math.round(cp.topSpeedKmh)} km/h`;
+    if (bestEl) {
+      if (cp.bestLapSec && isFinite(cp.bestLapSec)) {
+        const mins = Math.floor(cp.bestLapSec / 60);
+        const rem = cp.bestLapSec % 60;
+        const whole = Math.floor(rem);
+        const hund = Math.floor((rem - whole) * 100);
+        bestEl.textContent = `${mins}:${String(whole).padStart(2, "0")}.${String(hund).padStart(2, "0")}`;
+      } else {
+        bestEl.textContent = "--:--.--";
+      }
+    }
+    if (washBtn) {
+      const dirty = (cp.dirtLevel || 0) > 0.04;
+      washBtn.classList.toggle("clean-state", !dirty);
+      washBtn.textContent = dirty ? `WASH (${Math.round(cp.dirtLevel * 100)}%)` : "CLEAN";
+    }
+  }
+
+  function selectPaintColor(hex, persist = true) {
+    activePaintHex = hex;
+    bodyMat.color.set(hex);
+    bodyShaderUniforms.uPearlColor.value.copy(computePearlShiftColor(hex));
+
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      const match = sw.dataset.color.toLowerCase() === hex.toLowerCase();
+      sw.classList.toggle("selected", match);
+      if (match) {
+        document.getElementById("paint-name").textContent = sw.dataset.name;
+      }
+    });
+
+    if (persist) {
+      getCarProfile(activeCarId).paintHex = hex;
+      profileDirty = true;
+    }
+  }
+
+  function selectPaintFinish(finishId, persist = true) {
+    if (!PAINT_FINISHES[finishId]) finishId = "metallic";
+    activeFinishId = finishId;
+    const fin = PAINT_FINISHES[finishId];
+
+    document.querySelectorAll("[data-finish]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.finish === finishId);
+    });
+    const fNameEl = document.getElementById("finish-name");
+    if (fNameEl) fNameEl.textContent = fin.name;
+
+    applyPaintFinish();
+
+    if (persist) {
+      getCarProfile(activeCarId).finishId = finishId;
+      profileDirty = true;
+    }
+  }
+
+  function selectLivery(liveryId, persist = true) {
+    if (!LIVERY_DEFS[liveryId]) liveryId = "clean";
+    activeLiveryId = liveryId;
+    const def = LIVERY_DEFS[liveryId];
+
+    bodyShaderUniforms.uLiveryMode.value = def.mode;
+
+    document.querySelectorAll("[data-livery]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.livery === liveryId);
+    });
+    const lNameEl = document.getElementById("livery-name");
+    if (lNameEl) lNameEl.textContent = def.name;
+
+    const accentPicker = document.getElementById("accent-picker");
+    if (accentPicker) accentPicker.classList.toggle("hidden", liveryId === "clean");
+
+    if (persist) {
+      getCarProfile(activeCarId).liveryId = liveryId;
+      profileDirty = true;
+    }
+  }
+
+  function selectAccentColor(hex, persist = true) {
+    activeAccentHex = hex;
+    bodyShaderUniforms.uLiveryColor.value.set(hex);
+
+    document.querySelectorAll(".accent-swatch").forEach((sw) => {
+      const match = sw.dataset.accent.toLowerCase() === hex.toLowerCase();
+      sw.classList.toggle("selected", match);
+      if (match) {
+        const aNameEl = document.getElementById("accent-name");
+        if (aNameEl) aNameEl.textContent = sw.dataset.name;
+      }
+    });
+
+    if (persist) {
+      getCarProfile(activeCarId).accentHex = hex;
+      profileDirty = true;
+    }
+  }
+
+  function washPlayerCar() {
+    const cp = getCarProfile(activeCarId);
+    cp.dirtLevel = 0;
+    if (typeof car !== "undefined") car.dirtLevel = 0;
+    bodyShaderUniforms.uCarDirt.value = 0;
+    updateGarageTelemetryUI(activeCarId);
+    saveProfile();
+    audio.playPuddleWhoosh(18);
+    showBanner("VEHICLE WASHED & DETAILED");
+  }
+
+  function selectGarageCar(carId, loadSavedStyle = true) {
     const sp = VEHICLE_SPECS[carId];
     if (!sp) return;
+
+    const cp = getCarProfile(carId);
+    profileStore.activeCarId = carId;
+    profileDirty = true;
 
     document.querySelectorAll(".car-option").forEach((el) => {
       el.classList.toggle("selected", el.dataset.car === carId);
@@ -2433,31 +2990,40 @@
     if (aeroBar) aeroBar.style.width = `${sp.stats.aero}%`;
     document.getElementById("spec-drift").style.width = `${sp.stats.drift}%`;
 
-    if (autoApplyPaint) selectPaintColor(sp.defaultColor);
+    const metrics = CAR_SHADER_METRICS[carId] || CAR_SHADER_METRICS.gt;
+    bodyShaderUniforms.uTwoToneY.value = metrics.twoToneY;
+    bodyShaderUniforms.uDirtBaseY.value = metrics.dirtBaseY;
+    bodyShaderUniforms.uDirtHeight.value = metrics.dirtHeight;
+    bodyShaderUniforms.uWheelZ.value = sp.wheelZ;
 
     rebuildPlayerCarModel(carId);
+
+    if (loadSavedStyle) {
+      selectPaintColor(cp.paintHex || sp.defaultColor, false);
+      selectPaintFinish(cp.finishId || "metallic", false);
+      selectLivery(cp.liveryId || "clean", false);
+      selectAccentColor(cp.accentHex || "#f8fafc", false);
+    }
+
+    if (typeof car !== "undefined") {
+      car.dirtLevel = cp.dirtLevel || 0;
+      bodyShaderUniforms.uCarDirt.value = car.dirtLevel;
+    }
+
     applyEnvironment();
+    syncTransmissionUI();
+    updateGarageTelemetryUI(carId);
     onCarSwapped(carId);
-  }
-
-  function selectPaintColor(hex) {
-    activePaintHex = hex;
-    bodyMat.color.set(hex);
-
-    document.querySelectorAll(".swatch").forEach((sw) => {
-      const match = sw.dataset.color.toLowerCase() === hex.toLowerCase();
-      sw.classList.toggle("selected", match);
-      if (match) {
-        document.getElementById("paint-name").textContent = sw.dataset.name;
-      }
-    });
   }
 
   function toggleGarage(forceState = null) {
     garageOpen = forceState !== null ? forceState : !garageOpen;
     if (garageOpen && mapOpen) toggleMap(false);
     garageModal.classList.toggle("hidden", !garageOpen);
-    if (!garageOpen) {
+    if (garageOpen) {
+      updateGarageTelemetryUI(activeCarId);
+    } else {
+      saveProfile();
       showBanner(`VEHICLE: ${activeSpec.name.toUpperCase()}`);
     }
   }
@@ -2474,6 +3040,8 @@
 
   function toggleRayTracing() {
     rtLevelIdx = (rtLevelIdx + 1) % RT_PRESETS.length;
+    profileStore.rtLevelIdx = rtLevelIdx;
+    profileDirty = true;
     lastCubeFrame = -999;
     dynScale = 1.0;
     applyEnvironment();
@@ -2483,6 +3051,8 @@
 
   function cycleFpsMode() {
     fpsModeIdx = (fpsModeIdx + 1) % FPS_MODES.length;
+    profileStore.fpsModeIdx = fpsModeIdx;
+    profileDirty = true;
     dynScale = 1.0;
     applyEnvironment();
     const m = FPS_MODES[fpsModeIdx];
@@ -2510,7 +3080,76 @@
 
   function cycleTimeOfDay() {
     timeIndex = (timeIndex + 1) % TIME_PRESETS.length;
+    timeOfDay = PRESET_HOURS[timeIndex];
+    evaluateTimeOfDay(timeOfDay);
     applyEnvironment();
+    showBanner(`TIME: ${TIME_PRESETS[timeIndex].name}`);
+  }
+
+  let manualTransmission = false;
+  let manualGear = 0; // -1 = R, 0 = N, 1..6 = forward gears
+  let revLimiterPopTimer = 0;
+
+  function syncTransmissionUI() {
+    const isEV = activeSpec.soundType === "ev";
+    const activeManual = manualTransmission && !isEV;
+
+    const transBtn = document.getElementById("btn-trans");
+    const transLbl = document.getElementById("trans-label");
+    if (transLbl) transLbl.textContent = isEV ? "EV" : activeManual ? "MANUAL" : "AUTO";
+    if (transBtn) transBtn.classList.toggle("active", activeManual);
+
+    const gearBoxEl = document.getElementById("gear-box");
+    const gearModeLbl = document.getElementById("gear-mode-lbl");
+    if (gearModeLbl) gearModeLbl.textContent = isEV ? "EV" : activeManual ? "MAN" : "AUTO";
+    if (gearBoxEl) gearBoxEl.classList.toggle("manual-mode", activeManual);
+
+    if (window.HorizonControls && window.HorizonControls.syncManualShiftUI) {
+      window.HorizonControls.syncManualShiftUI(manualTransmission, isEV);
+    }
+  }
+
+  function toggleTransmission() {
+    if (activeSpec.soundType === "ev") {
+      showBanner("ARCDRIVE EV · SINGLE-SPEED DIRECT DRIVE");
+      return;
+    }
+    manualTransmission = !manualTransmission;
+    profileStore.transmission = manualTransmission ? "MANUAL" : "AUTO";
+    profileDirty = true;
+    if (manualTransmission) {
+      manualGear = THREE.MathUtils.clamp(car.gearNum || 0, -1, 6);
+    }
+    syncTransmissionUI();
+    showBanner(manualTransmission ? "SHIFT: MANUAL [Q / E]" : "SHIFT: AUTOMATIC");
+  }
+
+  function shiftGear(delta) {
+    if (!manualTransmission || activeSpec.soundType === "ev") return;
+
+    const fx = -Math.sin(car.heading);
+    const fz = -Math.cos(car.heading);
+    const fwdSpd = car.vx * fx + car.vz * fz;
+
+    let next = THREE.MathUtils.clamp(manualGear + delta, -1, 6);
+
+    // Block accidental shift into N or R while moving forward > 5 km/h
+    if (delta < 0 && fwdSpd > 1.4 && next < 1) {
+      next = 1;
+    }
+    // Block shifting from R directly into forward gears while reversing > 5 km/h
+    if (delta > 0 && fwdSpd < -1.4 && next > 0) {
+      next = 0;
+    }
+
+    if (next === manualGear) return;
+    const prev = manualGear;
+    manualGear = next;
+
+    if (prev >= 1 && next >= 1) {
+      audio.playGearShiftPop();
+      car.suspVel -= delta > 0 ? 0.14 : 0.08;
+    }
   }
 
   function cycleCamera() {
@@ -2531,6 +3170,35 @@
       selectPaintColor(sw.dataset.color);
     });
   });
+
+  document.querySelectorAll("[data-finish]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      selectPaintFinish(btn.dataset.finish);
+    });
+  });
+
+  document.querySelectorAll("[data-livery]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      selectLivery(btn.dataset.livery);
+    });
+  });
+
+  document.querySelectorAll(".accent-swatch").forEach((sw) => {
+    sw.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      selectAccentColor(sw.dataset.accent);
+    });
+  });
+
+  const washCarBtn = document.getElementById("btn-wash-car");
+  if (washCarBtn) {
+    washCarBtn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      washPlayerCar();
+    });
+  }
 
   document.getElementById("garage-backdrop").addEventListener("click", () => toggleGarage(false));
   document.getElementById("btn-garage-close").addEventListener("click", () => toggleGarage(false));
@@ -2561,12 +3229,16 @@
     if (garageOpen || mapOpen) return;
 
     if (code === "KeyL") toggleSiren();
+    if (code === "KeyU") toggleTransmission();
+    if (code === "KeyE") shiftGear(1);
+    if (code === "KeyQ") shiftGear(-1);
     if (code === "KeyB") cycleFpsMode();
     if (code === "KeyT") toggleRayTracing();
     if (code === "KeyP") toggleTraffic();
     if (code === "KeyV") cycleWeather();
     if (code === "KeyC") cycleCamera();
     if (code === "KeyN") cycleTimeOfDay();
+    if (code === "KeyY") toggleDynamicCycle();
     if (code === "KeyX") cycleWarp();
     if (code === "KeyM") audio.toggle();
     if (code === "KeyR") resetCar();
@@ -2631,6 +3303,9 @@
       toggleTraffic,
       toggleSiren,
       resetCar,
+      isManualMode: () => manualTransmission && activeSpec.soundType !== "ev",
+      shiftUp: () => shiftGear(1),
+      shiftDown: () => shiftGear(-1),
     });
   }
 
@@ -3029,6 +3704,8 @@
     currentGrip: 1.9,
     wetUnderCar: 0,
     tireWetness: 0,
+    dirtLevel: 0,
+    washing: false,
   };
 
   let impactCooldown = 0;
@@ -3585,11 +4262,22 @@
     const initVLong = car.vx * initFx + car.vz * initFz;
     const initSpeed = Math.hypot(car.vx, car.vz);
 
+    const isManualActive = manualTransmission && sp.soundType !== "ev";
+    const speedScale = sp.topSpeed / 74;
+
     let wantThrottle = 0;
     let wantBrake = 0;
     let wantReverse = 0;
 
-    if (rawAccel > 0.03 && rawBrake <= 0.08) {
+    if (isManualActive) {
+      wantBrake = rawBrake;
+      car.reverseHoldTimer = 0;
+      if (manualGear === -1) {
+        wantReverse = rawAccel;
+      } else if (manualGear >= 1) {
+        wantThrottle = rawAccel;
+      }
+    } else if (rawAccel > 0.03 && rawBrake <= 0.08) {
       if (initVLong < -0.6) {
         wantBrake = rawAccel;
         car.reverseHoldTimer = 0;
@@ -3854,27 +4542,36 @@
         const maxLongGripR = surfaceMu * brakeMuRatio * hp.rearMuMult * loadRear;
 
         const normRpm = THREE.MathUtils.clamp((car.rpm - 850) / 7150, 0, 1);
-        const torqueShape =
+        const activeGearNum = isManualActive ? manualGear : car.gearNum;
+        const gearIdx = Math.max(0, Math.min(5, (activeGearNum > 0 ? activeGearNum : 1) - 1));
+        let torqueShape =
           sp.soundType === "ev"
             ? 1.0 - 0.12 * Math.min(1, speed / sp.topSpeed)
             : 0.74 + 0.32 * Math.sin(normRpm * Math.PI * 0.85);
-        const gearIdx = Math.max(0, Math.min(5, (car.gearNum > 0 ? car.gearNum : 1) - 1));
+        if (isManualActive && activeGearNum >= 3 && normRpm < 0.24) {
+          torqueShape *= 0.48 + normRpm * 2.1; // realistic low-RPM lugging in tall gears
+        }
         const gearScale = sp.soundType === "ev" ? 0.96 : 0.54 + (GEAR_RATIOS[gearIdx] / GEAR_RATIOS[0]) * 0.58;
 
         let driveForce = 0;
         const aeroTopBonus = (aeroMode === "DRS" ? 3.8 : 0) + (car.drafting ? 3.5 : 0);
         const topCap = car.inWater ? 24 : (usingNitro ? sp.nitroTopSpeed : sp.topSpeed) + aeroTopBonus;
+        const gearMaxMs = (BASE_GEAR_THRESH[gearIdx] * speedScale * (usingNitro ? 1.18 : 1.06)) / 3.6;
+        const effTopCap = isManualActive && activeGearNum >= 1 ? Math.min(topCap, gearMaxMs) : topCap;
 
-        if (car.throttlePedal > 0.01 && vLong < topCap) {
-          const speedLimiter = smoothstepLimit(vLong, topCap - 5, topCap);
+        if (isManualActive && activeGearNum === 0) {
+          if (Math.abs(vLong) > 0.4) driveForce = -Math.sign(vLong) * 140; // coasting in Neutral
+        } else if (car.throttlePedal > 0.01 && vLong < effTopCap) {
+          const speedLimiter = smoothstepLimit(vLong, effTopCap - (isManualActive ? 2.2 : 5.0), effTopCap);
           driveForce =
             (hp.maxDriveForce * gearScale * torqueShape * car.throttlePedal + (usingNitro ? hp.nitroForce : 0)) *
             speedLimiter;
         } else if (wantReverse > 0.02 && vLong > -22) {
           driveForce = -hp.maxDriveForce * 0.52 * wantReverse;
         } else if (Math.abs(vLong) > 0.4) {
-          const coastDrag = sp.soundType === "ev" ? 950 : 420;
-          driveForce = -Math.sign(vLong) * (coastDrag + Math.abs(vLong) * 26);
+          const downshiftBrake = isManualActive && activeGearNum >= 1 && vLong > gearMaxMs * 0.88 ? 2.25 : 1.0;
+          const coastDrag = (sp.soundType === "ev" ? 950 : 420) * downshiftBrake;
+          driveForce = -Math.sign(vLong) * (coastDrag + Math.abs(vLong) * 26 * downshiftBrake);
         }
 
         let brakeForceF = 0;
@@ -4194,13 +4891,26 @@
     car.suspVel += ((targetHeave - car.suspOffset) * sp.suspStiffness - car.suspVel * sp.suspDamping) * dt;
     car.suspOffset = THREE.MathUtils.clamp(car.suspOffset + car.suspVel * dt, -sp.suspTravel, sp.suspTravel);
 
-    const speedScale = sp.topSpeed / 74;
     const kmh = Math.abs(lastVLong) * 3.6;
     let gearStr = "N";
     let newGearNum = 0;
     let gearRatio = 0;
+    let hittingLimiter = false;
+    revLimiterPopTimer = Math.max(0, revLimiterPopTimer - dt);
 
-    if (lastVLong < -0.45 || wantReverse > 0.02) {
+    if (isManualActive) {
+      newGearNum = manualGear;
+      gearStr = manualGear === -1 ? "R" : manualGear === 0 ? "N" : String(manualGear);
+      if (manualGear === -1) {
+        gearRatio = Math.min(1, kmh / 72);
+      } else if (manualGear === 0) {
+        gearRatio = rawAccel > 0.04 ? Math.min(1.0, rawAccel) : 0;
+      } else {
+        const gHigh = BASE_GEAR_THRESH[manualGear - 1] * speedScale * (usingNitro ? 1.18 : 1.06);
+        gearRatio = THREE.MathUtils.clamp(kmh / Math.max(1, gHigh), 0, 1.03);
+        if (gearRatio >= 0.97 && car.throttlePedal > 0.15) hittingLimiter = true;
+      }
+    } else if (lastVLong < -0.45 || wantReverse > 0.02) {
       gearStr = "R";
       newGearNum = -1;
       gearRatio = Math.min(1, kmh / 72);
@@ -4223,18 +4933,38 @@
       gearRatio = minRatio + (1.0 - minRatio) * bandProg;
     }
 
-    if (newGearNum > car.gearNum && car.gearNum >= 1) {
-      audio.playGearShiftPop();
-      car.suspVel -= 0.12;
+    if (!isManualActive) {
+      if (newGearNum > car.gearNum && car.gearNum >= 1) {
+        audio.playGearShiftPop();
+        car.suspVel -= 0.12;
+      }
+      manualGear = newGearNum;
     }
     car.gearNum = newGearNum;
     car.gear = gearStr;
 
-    const targetRpm =
+    let targetRpm =
       sp.soundType === "ev"
         ? 900 + gearRatio * 14100
         : 850 + gearRatio * 7100 + (car.throttlePedal > 0.1 && newGearNum <= 1 ? 750 * car.throttlePedal : 0);
-    car.rpm = THREE.MathUtils.lerp(car.rpm, targetRpm, 12 * dt);
+
+    if (isManualActive && manualGear === 0) {
+      targetRpm = rawAccel > 0.04 ? 850 + rawAccel * 7150 : 850;
+      if (car.rpm > 7750 && rawAccel > 0.5) hittingLimiter = true;
+    }
+    if (hittingLimiter) {
+      targetRpm = 7680 + Math.sin(elapsed * 58) * 260;
+      if (revLimiterPopTimer <= 0) {
+        audio.playGearShiftPop();
+        revLimiterPopTimer = 0.18;
+      }
+    }
+
+    const rpmLerp = isManualActive && manualGear === 0 ? (rawAccel > 0.04 ? 7.5 : 4.2) : 12;
+    car.rpm = THREE.MathUtils.lerp(car.rpm, targetRpm, Math.min(1, rpmLerp * dt));
+
+    const gearBoxEl = document.getElementById("gear-box");
+    if (gearBoxEl) gearBoxEl.classList.toggle("rev-limit", hittingLimiter);
 
     car.drifting =
       car.grounded &&
@@ -4272,6 +5002,15 @@
     }
 
     frontWheelPivots.forEach((p) => (p.rotation.y = car.steerAngle));
+    if (steeringWheelPivot) {
+      steeringWheelPivot.rotation.z = car.steerAngle * 3.6;
+    }
+    if (cockpitRpmFill) {
+      const rpmMax = sp.soundType === "ev" ? 15000 : 8000;
+      const frac = THREE.MathUtils.clamp(car.rpm / rpmMax, 0.04, 1.0);
+      cockpitRpmFill.scale.x = frac;
+      cockpitRpmFill.material.color.setHex(frac > 0.88 ? 0xef4444 : frac > 0.68 ? 0xfacc15 : 0x22c55e);
+    }
     for (let i = 0; i < wheelMeshes.length; i++) {
       const wheelSpin = wheelIsRear[i] && handbrake ? 0 : (lastVLong * dt) / sp.wheelRadius;
       wheelMeshes[i].rotation.x -= wheelSpin;
@@ -4297,13 +5036,88 @@
     carBodyGroup.rotation.x = car.pitch + car.hitPitch;
     carBodyGroup.rotation.z = car.roll + car.hitRoll;
 
+    // Sync inverted carBodyGroup matrix for object-space liveries & mud shader
+    carGroup.updateMatrixWorld(true);
+    bodyShaderUniforms.uBodyInvMatrix.value.copy(carBodyGroup.matrixWorld).invert();
+
+    // Interactive Car Dirt & Rain / Puddle / Water Wash
+    const prevDirt = car.dirtLevel;
+    let washingNow = false;
+    if (car.inWater) {
+      car.dirtLevel = Math.max(0, car.dirtLevel - (0.45 + absSpeed * 0.04) * dt);
+      washingNow = prevDirt > 0.01;
+    } else if (car.grounded && car.surfaceClass === "offroad" && absSpeed > 1.2) {
+      const mudMult = 1.0 + roadMoisture * 0.85;
+      car.dirtLevel = Math.min(1, car.dirtLevel + (0.008 + absSpeed * 0.0024) * mudMult * dt);
+    } else {
+      let washRate = 0;
+      if (!car.inTunnel && weather.rainIntensity > 0.12) {
+        washRate += weather.rainIntensity * (0.042 + absSpeed * 0.0028);
+      }
+      if (car.grounded && puddleHitPeak > 0.16 && absSpeed > 6.0) {
+        washRate += puddleHitPeak * 0.16;
+      }
+      if (washRate > 0 && car.dirtLevel > 0) {
+        car.dirtLevel = Math.max(0, car.dirtLevel - washRate * dt);
+        washingNow = true;
+      }
+    }
+    // Drive-Through Car Wash Bay (rapid scrub + Nitro refill + soapy spray)
+    if (world.carWashZones) {
+      for (let i = 0; i < world.carWashZones.length; i++) {
+        const cw = world.carWashZones[i];
+        if (Math.abs(car.x - cw.x) < cw.halfW && Math.abs(car.z - cw.z) < cw.halfL && car.y < 3.2) {
+          const hadDirt = car.dirtLevel > 0.02;
+          car.dirtLevel = Math.max(0, car.dirtLevel - 0.72 * dt);
+          car.nitro = Math.min(100, car.nitro + 42 * dt);
+          washingNow = true;
+          if (Math.random() < 0.55) {
+            spawnParticle(car.x + (Math.random() - 0.5) * 2.2, car.y + 0.9 + Math.random() * 0.6, car.z + (Math.random() - 0.5) * 3.0, "spray");
+          }
+          if (puddleWhooshCooldown <= 0) {
+            audio.playPuddleWhoosh(16);
+            puddleWhooshCooldown = 0.55;
+          }
+          if (hadDirt && car.dirtLevel <= 0.02) {
+            audio.playChime(880, 1320);
+            showBanner(`${cw.name} · SHOWROOM SHINE!`);
+          }
+          break;
+        }
+      }
+    }
+
+    car.washing = washingNow;
+    bodyShaderUniforms.uCarDirt.value = car.dirtLevel;
+
+    // Persistent Odometer, Top Speed & Throttled Profile Save
+    const activeProfile = getCarProfile(activeCarId);
+    if (absSpeed > 0.35 && !modalPaused) {
+      activeProfile.odometerKm += (absSpeed * dt) / 1000;
+      profileDirty = true;
+    }
+    const curKmh = absSpeed * 3.6;
+    if (curKmh > activeProfile.topSpeedKmh) {
+      activeProfile.topSpeedKmh = curKmh;
+      profileDirty = true;
+    }
+    if (Math.abs(car.dirtLevel - (activeProfile.dirtLevel || 0)) > 0.02) {
+      activeProfile.dirtLevel = car.dirtLevel;
+      profileDirty = true;
+    }
+    profileSaveTimer += dt;
+    if (profileDirty && profileSaveTimer >= 5.0) {
+      profileSaveTimer = 0;
+      saveProfile();
+    }
+
     const wheelDroop = car.grounded ? 0 : -sp.suspTravel * 0.65;
     for (let i = 0; i < wheelPivots.length; i++) {
       wheelPivots[i].position.y = THREE.MathUtils.lerp(wheelPivots[i].position.y, sp.wheelRadius + wheelDroop, 12 * dt);
     }
 
     const brakingVisual = car.brakePedal > 0.08 || handbrake;
-    const preset = TIME_PRESETS[timeIndex];
+    const preset = activeTimeState;
     const headlightsOn = preset.headlights || weather.forceHeadlights || car.inTunnel || car.y < -1.5;
 
     const showVolBeams =
@@ -5018,9 +5832,12 @@
           circuitState.lastLap = completed;
           if (lapLastEl) lapLastEl.textContent = formatLapTime(completed);
 
+          const cpLap = getCarProfile(activeCarId);
+          cpLap.bestSectors = [...bestSecs];
           const prevBest = circuitState.bestLapsByCar[activeCarId];
           if (!prevBest || completed < prevBest) {
             circuitState.bestLapsByCar[activeCarId] = completed;
+            cpLap.bestLapSec = completed;
             if (lapBestEl) lapBestEl.textContent = formatLapTime(completed);
             audio.playChime(987, 1480);
             showBanner(`NEW BEST LAP: ${formatLapTime(completed)}!`);
@@ -5028,6 +5845,7 @@
             audio.playChime(784, 1046);
             showBanner(`LAP ${circuitState.lapNumber}: ${formatLapTime(completed)}`);
           }
+          saveProfile();
         } else {
           audio.playChime(660, 990);
           showBanner("LAP 1 STARTED — GO!");
@@ -5050,7 +5868,11 @@
 
         const bestSecs = circuitState.bestSectorsByCar[activeCarId] || [Infinity, Infinity, Infinity];
         const isBest = s1Time < bestSecs[0];
-        if (isBest) bestSecs[0] = s1Time;
+        if (isBest) {
+          bestSecs[0] = s1Time;
+          getCarProfile(activeCarId).bestSectors = [...bestSecs];
+          profileDirty = true;
+        }
         circuitState.bestSectorsByCar[activeCarId] = bestSecs;
 
         if (secEls[0]) {
@@ -5066,7 +5888,11 @@
 
         const bestSecs = circuitState.bestSectorsByCar[activeCarId] || [Infinity, Infinity, Infinity];
         const isBest = s2Time < bestSecs[1];
-        if (isBest) bestSecs[1] = s2Time;
+        if (isBest) {
+          bestSecs[1] = s2Time;
+          getCarProfile(activeCarId).bestSectors = [...bestSecs];
+          profileDirty = true;
+        }
         circuitState.bestSectorsByCar[activeCarId] = bestSecs;
 
         if (secEls[1]) {
@@ -5107,8 +5933,61 @@
 
   const _camDesiredPos = new THREE.Vector3();
   const _camDesiredLook = new THREE.Vector3();
+  const _cockpitLocalPos = new THREE.Vector3();
+  const _cockpitLocalLook = new THREE.Vector3();
+
+  let freeLookYaw = 0;
+  let freeLookPitch = 0;
+  let freeLookIdleTimer = 0;
+  let isMouseLooking = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
+  let wasLookingBack = false;
+
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || garageOpen || mapOpen) return;
+    isMouseLooking = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    freeLookIdleTimer = 0;
+    container.classList.add("freelook-drag");
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!isMouseLooking) return;
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    freeLookYaw = THREE.MathUtils.clamp(freeLookYaw - dx * 0.0055, -2.35, 2.35);
+    freeLookPitch = THREE.MathUtils.clamp(freeLookPitch + dy * 0.004, -0.35, 0.55);
+    freeLookIdleTimer = 0;
+  });
+
+  const endMouseLook = () => {
+    if (!isMouseLooking) return;
+    isMouseLooking = false;
+    container.classList.remove("freelook-drag");
+  };
+  window.addEventListener("pointerup", endMouseLook);
+  window.addEventListener("pointercancel", endMouseLook);
+  window.addEventListener("blur", endMouseLook);
 
   function updateCamera(dt, speed, usingNitro, elapsed) {
+    const mode = CAMERA_MODES[cameraModeIdx];
+    const inCockpit = !garageOpen && mode === "COCKPIT";
+
+    if (cockpitGroup) cockpitGroup.visible = inCockpit;
+    for (let i = 0; i < cockpitHideMeshes.length; i++) {
+      cockpitHideMeshes[i].visible = !inCockpit;
+    }
+
+    const desiredNear = inCockpit ? 0.10 : 0.45;
+    if (camera.near !== desiredNear) {
+      camera.near = desiredNear;
+      camera.updateProjectionMatrix();
+    }
+
     if (garageOpen) {
       const orbitR = activeSpec.isSixWheel ? 10.6 : 7.8;
       const orbitH = activeSpec.isSixWheel ? 3.8 : 2.6;
@@ -5122,22 +6001,46 @@
       return;
     }
 
-    const mode = CAMERA_MODES[cameraModeIdx];
+    const ext = controls ? controls.getInput() : { lookX: 0, lookY: 0, lookBack: false };
+    if (Math.abs(ext.lookX) > 0.02 || Math.abs(ext.lookY) > 0.02) {
+      freeLookYaw = THREE.MathUtils.clamp(freeLookYaw - ext.lookX * 2.5 * dt, -2.35, 2.35);
+      freeLookPitch = THREE.MathUtils.clamp(freeLookPitch - ext.lookY * 1.45 * dt, -0.35, 0.55);
+      freeLookIdleTimer = 0;
+    } else if (!isMouseLooking) {
+      freeLookIdleTimer += dt;
+      const recenterDelay = Math.abs(speed) > 1.5 ? 1.8 : 3.5;
+      if (freeLookIdleTimer > recenterDelay) {
+        const k = 1 - Math.exp(-5.5 * dt);
+        freeLookYaw = THREE.MathUtils.lerp(freeLookYaw, 0, k);
+        freeLookPitch = THREE.MathUtils.lerp(freeLookPitch, 0, k);
+      }
+    }
+
+    const lookBackActive = !mapOpen && (Boolean(keys.KeyK) || Boolean(ext.lookBack));
+    const lookBackToggled = lookBackActive !== wasLookingBack;
+    wasLookingBack = lookBackActive;
+
     const fx = -Math.sin(car.heading);
     const fz = -Math.cos(car.heading);
 
     const targetFov =
-      mode === "HOOD"
+      mode === "COCKPIT"
+        ? 68 + Math.min(8, Math.abs(speed) * 0.09) + (usingNitro ? 3.5 : 0)
+        : mode === "HOOD"
         ? 74
         : 60 + Math.min(13, Math.abs(speed) * 0.14) + (usingNitro ? 4 : 0) + (car.aeroMode === "DRS" ? 1.5 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 6 * dt);
     camera.updateProjectionMatrix();
 
+    const viewYaw = freeLookYaw + (lookBackActive ? Math.PI : 0);
+    const cosV = Math.cos(viewYaw);
+    const sinV = Math.sin(viewYaw);
+
     if (mode === "CHASE") {
       const velSpeed = Math.hypot(car.vx, car.vz);
       let camDirX = fx;
       let camDirZ = fz;
-      if (velSpeed > 10 && speed > 5 && car.drifting) {
+      if (velSpeed > 10 && speed > 5 && car.drifting && !lookBackActive && Math.abs(freeLookYaw) < 0.08) {
         const vxN = car.vx / velSpeed;
         const vzN = car.vz / velSpeed;
         camDirX = THREE.MathUtils.lerp(fx, vxN, 0.28);
@@ -5147,9 +6050,12 @@
         camDirZ /= len;
       }
 
+      const orbitDirX = camDirX * cosV + camDirZ * sinV;
+      const orbitDirZ = -camDirX * sinV + camDirZ * cosV;
+
       const baseDist = activeSpec.isSixWheel ? 12.6 : activeSpec.id === "formula" || activeSpec.id === "lmp" ? 8.6 : 9.1;
       const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(2.0, Math.abs(speed) * 0.024);
-      const heightOff = car.inTunnel
+      const baseHeight = car.inTunnel
         ? activeSpec.isSixWheel ? 4.2 : 3.0
         : activeSpec.isSixWheel
         ? 5.1
@@ -5158,34 +6064,57 @@
         : activeSpec.id === "formula" || activeSpec.id === "lmp"
         ? 3.05
         : 3.65;
+      const heightOff = Math.max(1.25, baseHeight + freeLookPitch * 5.2);
 
-      _camDesiredPos.set(car.x - camDirX * dist, car.y + heightOff, car.z - camDirZ * dist);
+      _camDesiredPos.set(car.x - orbitDirX * dist, car.y + heightOff, car.z - orbitDirZ * dist);
       _camDesiredLook.set(
-        car.x + camDirX * 7.2,
-        car.y + (activeSpec.isSixWheel ? 2.1 : 1.35) + Math.sin(car.slopePitch) * 3.2,
-        car.z + camDirZ * 7.2
+        car.x + orbitDirX * 7.2,
+        car.y + (activeSpec.isSixWheel ? 2.1 : 1.35) + (lookBackActive ? 0 : Math.sin(car.slopePitch) * 3.2),
+        car.z + orbitDirZ * 7.2
       );
 
       clampTunnelCam(_camDesiredPos);
 
-      camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-8.5 * dt));
-      clampTunnelCam(camPosCurrent);
-      camLookCurrent.lerp(_camDesiredLook, 1 - Math.exp(-11.5 * dt));
+      if (lookBackToggled) {
+        camPosCurrent.copy(_camDesiredPos);
+        camLookCurrent.copy(_camDesiredLook);
+      } else {
+        camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-8.5 * dt));
+        clampTunnelCam(camPosCurrent);
+        camLookCurrent.lerp(_camDesiredLook, 1 - Math.exp(-11.5 * dt));
+      }
+      camera.position.copy(camPosCurrent);
+      camera.lookAt(camLookCurrent);
+    } else if (mode === "COCKPIT") {
+      carGroup.updateMatrixWorld(true);
+      _cockpitLocalPos.set(cockpitEye.x, cockpitEye.y, cockpitEye.z);
+      camPosCurrent.copy(_cockpitLocalPos).applyMatrix4(carBodyGroup.matrixWorld);
+
+      const lx = -Math.sin(viewYaw);
+      const lz = -Math.cos(viewYaw);
+      const ly = Math.sin(THREE.MathUtils.clamp(-freeLookPitch, -0.35, 0.35)) - 0.04;
+      _cockpitLocalLook.set(cockpitEye.x + lx * 26, cockpitEye.y + ly * 26, cockpitEye.z + lz * 26);
+      camLookCurrent.copy(_cockpitLocalLook).applyMatrix4(carBodyGroup.matrixWorld);
+
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
     } else if (mode === "HOOD") {
+      const lookDirX = fx * cosV + fz * sinV;
+      const lookDirZ = -fx * sinV + fz * cosV;
       camPosCurrent.set(car.x + fx * 0.5, car.y + activeSpec.hoodEyeY + car.suspOffset, car.z + fz * 0.5);
       camLookCurrent.set(
-        car.x + fx * 28,
-        car.y + activeSpec.hoodEyeY - 0.3 + (car.slopePitch + car.pitch + car.hitPitch) * 14,
-        car.z + fz * 28
+        car.x + lookDirX * 28,
+        car.y + activeSpec.hoodEyeY - 0.3 + (lookBackActive ? 0 : (car.slopePitch + car.pitch + car.hitPitch) * 14) - freeLookPitch * 18,
+        car.z + lookDirZ * 28
       );
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
     } else {
-      const orbitH = car.inTunnel ? 6.5 : activeSpec.isSixWheel ? 29 : 26;
+      const orbitDirX = fx * cosV + fz * sinV;
+      const orbitDirZ = -fx * sinV + fz * cosV;
+      const orbitH = Math.max(5.5, (car.inTunnel ? 6.5 : activeSpec.isSixWheel ? 29 : 26) + freeLookPitch * 14);
       const orbitD = car.inTunnel ? 11 : activeSpec.isSixWheel ? 25 : 21;
-      _camDesiredPos.set(car.x - fx * orbitD, car.y + orbitH, car.z - fz * orbitD);
+      _camDesiredPos.set(car.x - orbitDirX * orbitD, car.y + orbitH, car.z - orbitDirZ * orbitD);
       clampTunnelCam(_camDesiredPos);
       camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-5 * dt));
       camLookCurrent.set(car.x, car.y + 1.1, car.z);
@@ -5366,6 +6295,8 @@
   const badgeAero = document.getElementById("badge-aero");
   const badgeDraft = document.getElementById("badge-draft");
   const aeroDfText = document.getElementById("aero-df-text");
+  const odoValueEl = document.getElementById("odo-value");
+  const dirtPillEl = document.getElementById("dirt-pill");
 
   const minimapCanvas = document.getElementById("minimap");
   const mapCtx = minimapCanvas.getContext("2d");
@@ -5608,6 +6539,8 @@
     aeroMode: "",
     dfKg: -1,
     coords: "",
+    odo: "",
+    dirt: "",
   };
 
   function updateHUD(vLong) {
@@ -5669,6 +6602,25 @@
       if (aeroDfText && car.downforceKg !== hudCache.dfKg) {
         hudCache.dfKg = car.downforceKg;
         aeroDfText.textContent = `${car.downforceKg} kg`;
+      }
+
+      if (odoValueEl) {
+        const odoStr = `ODO ${getCarProfile(activeCarId).odometerKm.toFixed(1)} km`;
+        if (odoStr !== hudCache.odo) {
+          hudCache.odo = odoStr;
+          odoValueEl.textContent = odoStr;
+        }
+      }
+      if (dirtPillEl) {
+        const dPct = Math.round(car.dirtLevel * 100);
+        const dCls = car.washing ? "washing" : dPct >= 55 ? "muddy" : dPct >= 12 ? "dusty" : "clean";
+        const dTxt = car.washing ? `WASHING ${dPct}%` : dPct >= 55 ? `MUDDY ${dPct}%` : dPct >= 12 ? `DUSTY ${dPct}%` : "CLEAN";
+        const dKey = `${dCls}:${dTxt}`;
+        if (dKey !== hudCache.dirt) {
+          hudCache.dirt = dKey;
+          dirtPillEl.textContent = dTxt;
+          dirtPillEl.className = `dirt-pill ${dCls}`;
+        }
       }
 
       const coordsStr = `X: ${Math.round(car.x)} | Z: ${Math.round(car.z)} | ALT: ${Math.round(car.y)}m`;
@@ -5741,8 +6693,11 @@
   bindButton("btn-traffic", toggleTraffic);
   bindButton("btn-weather", cycleWeather);
   bindButton("btn-time", cycleTimeOfDay);
+  bindButton("btn-cycle", toggleDynamicCycle);
+  bindButton("btn-trans", toggleTransmission);
   bindButton("btn-camera", cycleCamera);
   bindButton("btn-warp", cycleWarp);
+  syncTransmissionUI();
   bindButton("btn-sound", () => audio.toggle());
   bindButton("btn-reset", resetCar);
 
@@ -5763,7 +6718,30 @@
     world.setWaterUniform("uResolution", drawingBufferSize);
   });
 
-  applyEnvironment();
+  function restoreSavedSession() {
+    rtLevelIdx = profileStore.rtLevelIdx;
+    fpsModeIdx = profileStore.fpsModeIdx;
+    manualTransmission = profileStore.transmission === "MANUAL";
+    dynamicCycle = Boolean(profileStore.dynamicCycle);
+
+    Object.keys(profileStore.cars).forEach((cid) => {
+      const cp = profileStore.cars[cid];
+      if (cp.bestLapSec && isFinite(cp.bestLapSec)) {
+        circuitState.bestLapsByCar[cid] = cp.bestLapSec;
+      }
+      if (Array.isArray(cp.bestSectors) && cp.bestSectors.length === 3) {
+        circuitState.bestSectorsByCar[cid] = cp.bestSectors.map((v) => (v === null ? Infinity : v));
+      }
+    });
+
+    selectGarageCar(profileStore.activeCarId || "gt", true);
+  }
+
+  window.addEventListener("beforeunload", () => {
+    if (profileDirty) saveProfile();
+  });
+
+  restoreSavedSession();
   const clock = new THREE.Clock();
   let elapsed = 0;
   const _sunWorld = new THREE.Vector3();
@@ -5812,11 +6790,12 @@
 
     if (controls) controls.poll(dt);
 
+    updateDynamicCycle(dt);
     updateLiveWeather(dt);
     syncDynamicEnvironment();
 
     const weather = liveWeather;
-    const timePreset = TIME_PRESETS[timeIndex];
+    const timePreset = activeTimeState;
 
     world.skyUniforms.uTime.value = elapsed;
     world.setRoadUniform("uTime", elapsed);
@@ -5825,7 +6804,20 @@
     updateRoadMoisture(dt);
     const effectiveRoadWet = Math.max(roadMoisture, puddleLevel * 0.65);
     world.updateTrafficAndBoats(dt, elapsed, car, weather.waveStrength, effectiveRoadWet, trafficEnabled);
-    if (world.updatePedestrians) world.updatePedestrians(dt, elapsed, car, trafficEnabled, activeSpec);
+    if (world.updatePedestrians) {
+      world.updatePedestrians(dt, elapsed, car, trafficEnabled, activeSpec, weather.rainIntensity);
+    }
+    if (world.updateLivingWorld) {
+      world.updateLivingWorld(dt, elapsed, car, activeSpec, (propKind, hitSpd) => {
+        if (propKind === "hydrant") {
+          audio.playWaterSplash(Math.max(12, hitSpd));
+          showBanner("HYDRANT GEYSER!");
+        } else {
+          audio.playImpact(Math.max(6, hitSpd * 0.45));
+        }
+        if (controls) controls.rumble(0.28, 0.42, 90);
+      });
+    }
     const { vLong, usingNitro } = updatePhysics(dt, elapsed);
     updateGPS(dt, elapsed);
     updateCircuitTiming(dt);
