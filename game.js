@@ -20,7 +20,7 @@
   const container = document.getElementById("canvas-container");
   const scene = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.45, 5600);
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.45, 9200);
   const mirrorCamera = camera.clone();
 
   const renderer = new THREE.WebGLRenderer({
@@ -200,7 +200,7 @@
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     });
-    const cam = new THREE.CubeCamera(0.6, 5200, rt);
+    const cam = new THREE.CubeCamera(0.6, 8600, rt);
     scene.add(cam);
     return { rt, cam };
   }
@@ -5319,7 +5319,7 @@
     if (mapOpen) drawFullMap();
   }
 
-  const MAP_VIEW = { minX: -1240, maxX: 1960, minZ: -1540, maxZ: 1580 };
+  const MAP_VIEW = { minX: -2680, maxX: 3500, minZ: -3040, maxZ: 3000 };
   let fullMapCssW = 840;
   let fullMapCssH = 520;
   let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
@@ -5412,7 +5412,16 @@
           : isl.id === "pinecrest" ? "#152b24"
           : isl.id === "kuroshio" ? "#1b1533"
           : isl.id === "solara" ? "#292d22"
+          : isl.id ===isl.id === "palm" ? "#1c3b30"
+          : isl.id === "pinecrest" ? "#152b24"
+          : isl.id === "kuroshio" ? "#1b1533"
+          : isl.id === "solara" ? "#292d22"
           : isl.id === "apexia" ? "#121f38"
+          : isl.id === "redrock" ? "#3b2219"
+          : isl.id === "glacier" ? "#243a4d"
+          : isl.id === "portwest" ? "#192633"
+          : isl.id === "aeroport" ? "#1a2433"
+          : "#111b2e"; "apexia" ? "#121f38"
           : "#111b2e";
       fullMapCtx.strokeStyle = "rgba(125, 211, 252, 0.28)";
       fullMapCtx.lineWidth = 1.25;
@@ -5488,6 +5497,10 @@
     drawMapLabel(-860, 320, "KUROSHIO NEON", "#e2e8f0");
     drawMapLabel(1560, -1120, "SOLARA MESA", "#e2e8f0");
     drawMapLabel(980, 1080, "🏁 APEXIA GRAND PRIX CIRCUIT", "#fca5a5");
+    drawMapLabel(220, 2460, "✈️ HORIZON INTL AIRPORT (2.5KM RUNWAY)", "#93c5fd");
+    drawMapLabel(2820, -240, "🏜️ REDROCK DESERT", "#fdba74");
+    drawMapLabel(-2120, 140, "⚓ WESTPORT HARBOR", "#cbd5e1");
+    drawMapLabel(200, -2480, "❄️ GLACIER SUMMIT HIGHLANDS", "#e0f2fe");
 
     // 6) Active GPS Navigation Route Line + Destination Pin
     if (gpsDest && gpsPath.length > 0) {
@@ -6164,7 +6177,7 @@
       mirrorCamera.fov = camera.fov;
       mirrorCamera.aspect = camera.aspect;
       mirrorCamera.near = 0.85;
-      mirrorCamera.far = 5200;
+      mirrorCamera.far = 8600;
       mirrorCamera.updateProjectionMatrix();
 
       mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
@@ -6340,6 +6353,10 @@
           : isl.id === "kuroshio" ? "#1b1533"
           : isl.id === "solara" ? "#292d22"
           : isl.id === "apexia" ? "#121f38"
+          : isl.id === "redrock" ? "#3b2219"
+          : isl.id === "glacier" ? "#243a4d"
+          : isl.id === "portwest" ? "#192633"
+          : isl.id === "aeroport" ? "#1a2433"
           : "#111b2e";
       mapCtx.fillRect(ix, iz, iw, id);
       mapCtx.strokeStyle = "rgba(125, 211, 252, 0.25)";

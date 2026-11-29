@@ -802,8 +802,8 @@ body {
 
 .map-card {
   border-top: 3px solid #10b981;
+  max-width: 1120px;
 }
-
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -1043,9 +1043,9 @@ body {
 
 #full-map-canvas {
   width: 100%;
-  height: 56vh;
-  min-height: 300px;
-  max-height: 580px;
+  height: 64vh;
+  min-height: 340px;
+  max-height: 680px;
   display: block;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.28);

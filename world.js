@@ -5,7 +5,7 @@ window.HorizonWorld = (() => {
   // 1. 6-CITY ARCHIPELAGO, MULTI-LEVEL SKYWAYS, PRESETS & FAST TRAVEL
   // =========================================================================
   const CONFIG = {
-    WORLD_BOUNDS: { minX: -1360, maxX: 2060, minZ: -1660, maxZ: 1680 },
+    WORLD_BOUNDS: { minX: -2720, maxX: 3540, minZ: -3100, maxZ: 3060 },
     ROAD_WIDTH: 16,
     HIGHWAY_WIDTH: 22,
 
@@ -24,6 +24,23 @@ window.HorizonWorld = (() => {
       { id: "apexia", name: "APEXIA METROPOLIS", minX: -420, maxX: 1620, minZ: 640, maxZ: 1480 },
       { id: "kuroshio", name: "KUROSHIO NEON DISTRICT", minX: -1160, maxX: -540, minZ: -140, maxZ: 780 },
       { id: "solara", name: "SOLARA MESA TECH CITY", minX: 1220, maxX: 1880, minZ: -1460, maxZ: -780 },
+      { id: "aeroport", name: "HORIZON INTL AIRPORT", minX: -1200, maxX: 1620, minZ: 2040, maxZ: 2880 },
+      { id: "redrock", name: "REDROCK DESERT BASIN", minX: 2260, maxX: 3380, minZ: -1460, maxZ: 960 },
+      { id: "portwest", name: "WESTPORT MEGA-HARBOR", minX: -2560, maxX: -1680, minZ: -640, maxZ: 960 },
+      { id: "glacier", name: "GLACIER SUMMIT HIGHLANDS", minX: -1160, maxX: 1580, minZ: -2920, maxZ: -2020 },
+    ],
+
+    EXTRA_BRIDGES: [
+      { id: "br_apex_air", name: "APEXIA–AIRPORT EXPRESS BRIDGE", axis: "z", coord: 0, start: 1480, end: 2040, halfW: 11.0, peakH: 22.0 },
+      { id: "br_kuro_air", name: "KUROSHIO–AIRPORT BAY EXPRESSWAY", axis: "z", coord: -860, start: 780, end: 2040, halfW: 11.0, peakH: 26.0 },
+      { id: "br_palm_red", name: "PALM–REDROCK DESERT CAUSEWAY", axis: "x", coord: 0, start: 1660, end: 2260, halfW: 11.0, peakH: 22.0 },
+      { id: "br_sol_red",  name: "SOLARA–REDROCK MESA BRIDGE", axis: "x", coord: -960, start: 1880, end: 2260, halfW: 11.0, peakH: 18.0 },
+      { id: "br_apex_red", name: "APEXIA–REDROCK CANYON BRIDGE", axis: "x", coord: 685, start: 1620, end: 2260, halfW: 11.0, peakH: 20.0 },
+      { id: "br_wp_n",     name: "WESTPORT HARBOR BRIDGE", axis: "x", coord: 280, start: -1680, end: -1160, halfW: 11.0, peakH: 20.0 },
+      { id: "br_wp_s",     name: "WESTPORT SOUTH SPAN", axis: "x", coord: 720, start: -1680, end: -1160, halfW: 10.0, peakH: 18.0 },
+      { id: "br_kuro_glac", name: "NORTH BAY COASTAL EXPRESSWAY", axis: "z", coord: -620, start: -2020, end: -140, halfW: 11.0, peakH: 28.0 },
+      { id: "br_pine_glac", name: "PINECREST–GLACIER SKYBRIDGE", axis: "z", coord: 400, start: -2020, end: -1440, halfW: 11.0, peakH: 24.0 },
+      { id: "br_sol_glac",  name: "SOLARA–GLACIER HIGHLAND BRIDGE", axis: "z", coord: 1280, start: -2020, end: -1460, halfW: 11.0, peakH: 22.0 },
     ],
 
     BRIDGE: { startX: 320, endX: 960, z: 0, halfW: 11.0, peakH: 24.0 },
@@ -92,6 +109,11 @@ window.HorizonWorld = (() => {
     { name: "METRO CAR WASH", x: 85, y: 0.2, z: -256, heading: 0 },
     { name: "ALPINE TUNNEL", x: 0, y: 0.2, z: -295, heading: 0 },
     { name: "PINECREST", x: 0, y: 0.2, z: -960, heading: 0 },
+    { name: "AIRPORT RUNWAY", x: -1020, y: 0.2, z: 2460, heading: -Math.PI / 2 },
+    { name: "REDROCK DESERT", x: 2860, y: 0.2, z: 0, heading: 0 },
+    { name: "WESTPORT HARBOR", x: -2080, y: 0.2, z: 280, heading: Math.PI },
+    { name: "GLACIER SUMMIT", x: 0, y: 0.2, z: -2460, heading: -Math.PI / 2 },
+    { name: "NORTH BAY BRIDGE", x: -620, y: 0.2, z: -120, heading: 0 },
   ];
 
   const TIME_PRESETS = [
@@ -346,6 +368,18 @@ window.HorizonWorld = (() => {
         ? ((cfg.peakH * 1.55 * Math.PI) / span) * Math.pow(s, 0.55) * Math.cos(Math.PI * t)
         : 0;
     return { h, dhdz };
+  }
+
+  function evalExtraBridge(pos, cfg) {
+    const span = cfg.end - cfg.start;
+    const t = THREE.MathUtils.clamp((pos - cfg.start) / span, 0, 1);
+    const s = Math.sin(Math.PI * t);
+    const h = cfg.peakH * Math.pow(Math.max(0, s), 1.5);
+    const slope =
+      s > 0.0001
+        ? ((cfg.peakH * 1.5 * Math.PI) / span) * Math.pow(s, 0.5) * Math.cos(Math.PI * t)
+        : 0;
+    return { h, slope };
   }
 
   function evalEastViaduct(x) {
@@ -1612,7 +1646,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -1220.0 || p.x > 1940.0 || p.y < -1520.0 || p.y > 1540.0) return 80.0;
+          if (p.x < -2640.0 || p.x > 3460.0 || p.y < -3000.0 || p.y > 2960.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -1622,9 +1656,14 @@ window.HorizonWorld = (() => {
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
           float dTunnelRidge = boxDist2D(p, vec2(-145.0, -885.0), vec2(145.0, -335.0));
+          float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
+          float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
+          float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
+          float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
-          return min(dA, dB);
+          float dC = min(min(dAero, dRed), min(dWest, dGlac));
+          return min(min(dA, dB), dC);
         }
 
         void addGerstner(vec2 p, vec2 dir, float freq, float amp, float speed, float steep,
@@ -1824,7 +1863,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -1220.0 || p.x > 1940.0 || p.y < -1520.0 || p.y > 1540.0) return 80.0;
+          if (p.x < -2640.0 || p.x > 3460.0 || p.y < -3000.0 || p.y > 2960.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -1834,9 +1873,14 @@ window.HorizonWorld = (() => {
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
           float dTunnelRidge = boxDist2D(p, vec2(-145.0, -885.0), vec2(145.0, -335.0));
+          float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
+          float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
+          float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
+          float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
-          return min(dA, dB);
+          float dC = min(min(dAero, dRed), min(dWest, dGlac));
+          return min(min(dA, dB), dC);
         }
 
         void main() {
@@ -1978,6 +2022,7 @@ window.HorizonWorld = (() => {
   function buildWorld(scene, reflTarget, drawingBufferSize) {
     const {
       ISLANDS,
+      EXTRA_BRIDGES,
       BRIDGE,
       SOUTH_WEST_BRIDGE,
       SOUTH_EAST_BRIDGE,
@@ -2355,6 +2400,10 @@ window.HorizonWorld = (() => {
       apexia: createRealisticGrassMaterial(0x265429, 0x3f7537, 0x363c29),
       kuroshio: createRealisticGrassMaterial(0x204d2c, 0x326a3b, 0x2c3630),
       solara: createRealisticGrassMaterial(0x47682e, 0x738e3d, 0x705d3c),
+      aeroport: createRealisticGrassMaterial(0x2c522d, 0x436a38, 0x3a3e30),
+      redrock: createRealisticGrassMaterial(0x9a5330, 0xc27a48, 0x6e3b22),
+      portwest: createRealisticGrassMaterial(0x284b31, 0x3d6041, 0x3a403d),
+      glacier: createRealisticGrassMaterial(0xb4cae0, 0xdcebf7, 0x64748b),
     };
     const allGrassMats = Object.values(islandMaterials);
 
@@ -2449,7 +2498,7 @@ window.HorizonWorld = (() => {
     waterNearMesh.frustumCulled = false;
     waterGroup.add(waterNearMesh);
 
-    const farOuter = 4800;
+    const farOuter = 7200;
     const farHole = WATER_NEAR_SIZE * 0.5 - 0.5;
     const farShape = new THREE.Shape();
     farShape.moveTo(-farOuter, -farOuter);
@@ -2693,6 +2742,90 @@ window.HorizonWorld = (() => {
 
     // 7) Sheltered 4-Lane Alpine Tunnel Expressway Floor
     addFlatRoad("z", 0, TUNNEL.endZ, TUNNEL.startZ, HIGHWAY_WIDTH, 0.042, true);
+
+    // 7B) Bridge Landing Extensions on Existing Islands
+    addFlatRoad("z", 0, 1400, 1480, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", -860, 720, 780, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", -620, -140, -60, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 280, -1160, -1080, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 720, -1160, -1080, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 0, 1540, 1660, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", -960, 1760, 1880, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 685, 1280, 1620, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 400, -1440, -1140, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 1280, -1460, -1380, HIGHWAY_WIDTH, 0.038, true);
+    addIntersection(400, -1140, HIGHWAY_WIDTH + 0.8);
+    addIntersection(1834, -960, HIGHWAY_WIDTH + 0.6);
+    addIntersection(-1126, 280, HIGHWAY_WIDTH + 0.6);
+
+    // 8) Horizon International Airport (2.56 km Main Runway + Taxiway + Terminal Blvd)
+    addFlatRoad("x", 2460, -1080, 1480, 36, 0.038, true); // 2.56 km Vmax Runway!
+    addFlatRoad("x", 2220, -1080, 1480, HIGHWAY_WIDTH, 0.036, true);
+    addFlatRoad("x", 2720, -1080, 1480, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", -1080, 2220, 2720, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", -860, 2040, 2720, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 0, 2040, 2720, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 740, 2220, 2720, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", 1480, 2220, 2720, ROAD_WIDTH, 0.032, false);
+    [
+      [-1080, 2220], [-1080, 2460], [-1080, 2720],
+      [-860, 2220], [-860, 2460], [-860, 2720],
+      [0, 2220], [0, 2460], [0, 2720],
+      [740, 2220], [740, 2460], [740, 2720],
+      [1480, 2220], [1480, 2460], [1480, 2720],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, iz === 2460 ? 36.4 : HIGHWAY_WIDTH + 0.6));
+
+    // 9) Redrock Desert & Salt Flats Highways
+    addFlatRoad("z", 2440, -1360, 840, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 2860, -1360, 840, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 3240, -1360, 840, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("x", -1360, 2440, 3240, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("x", -960, 2260, 3240, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", -460, 2440, 3240, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("x", 0, 2260, 3240, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 685, 2260, 3240, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 840, 2440, 3240, ROAD_WIDTH, 0.032, false);
+    [
+      [2440, -1360], [2860, -1360], [3240, -1360],
+      [2440, -960], [2860, -960], [3240, -960],
+      [2440, -460], [2860, -460], [3240, -460],
+      [2440, 0], [2860, 0], [3240, 0],
+      [2440, 685], [2860, 685], [3240, 685],
+      [2440, 840], [2860, 840], [3240, 840],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
+
+    // 10) Westport Mega-Harbor Streets
+    addFlatRoad("z", -2420, -520, 860, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", -2080, -520, 860, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", -1820, -520, 860, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", -520, -2420, -1820, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("x", -100, -2420, -1820, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("x", 280, -2420, -1680, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 720, -2420, -1680, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", 860, -2420, -1820, ROAD_WIDTH, 0.032, false);
+    [
+      [-2420, -520], [-2080, -520], [-1820, -520],
+      [-2420, -100], [-2080, -100], [-1820, -100],
+      [-2420, 280], [-2080, 280], [-1820, 280],
+      [-2420, 720], [-2080, 720], [-1820, 720],
+      [-2420, 860], [-2080, 860], [-1820, 860],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
+
+    // 11) Glacier Summit Highlands Expressways
+    addFlatRoad("x", -2780, -1020, 1440, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", -2460, -1020, 1440, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("x", -2160, -1020, 1440, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", -1020, -2780, -2160, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", -620, -2780, -2020, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 0, -2780, -2160, ROAD_WIDTH, 0.032, false);
+    addFlatRoad("z", 400, -2780, -2020, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 1280, -2780, -2020, HIGHWAY_WIDTH, 0.038, true);
+    addFlatRoad("z", 1440, -2780, -2160, ROAD_WIDTH, 0.032, false);
+    [
+      [-1020, -2780], [-620, -2780], [0, -2780], [400, -2780], [1280, -2780], [1440, -2780],
+      [-1020, -2460], [-620, -2460], [0, -2460], [400, -2460], [1280, -2460], [1440, -2460],
+      [-1020, -2160], [-620, -2160], [0, -2160], [400, -2160], [1280, -2160], [1440, -2160],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
     // Sculpt subtle real-world 3D road crown, gentle concrete slab level variations & worn wheel ruts
     // (fades cleanly to 0 at every intersection, road end, and outer curb so zero seams appear)
@@ -3136,6 +3269,123 @@ window.HorizonWorld = (() => {
         });
       }
     })();
+
+    // 7B-EXTRA) Build All 10 Outer-Island Trans-Oceanic Mega-Bridges
+    EXTRA_BRIDGES.forEach((cfg) => {
+      const span = cfg.end - cfg.start;
+      const segs = Math.max(18, Math.min(72, Math.round(span / 26)));
+      const samples = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const pos = cfg.start + (i / segs) * span;
+        const { h, slope } = evalExtraBridge(pos, cfg);
+        const nLen = Math.hypot(slope, 1);
+        if (cfg.axis === "x") {
+          samples.push({ x: pos, y: h, z: cfg.coord, rx: 0, rz: 1, nx: -slope / nLen, ny: 1 / nLen, nz: 0 });
+        } else {
+          samples.push({ x: cfg.coord, y: h, z: pos, rx: -1, rz: 0, nx: 0, ny: 1 / nLen, nz: -slope / nLen });
+        }
+      }
+
+      roadGroup.add(buildElevatedRibbon(samples, cfg.halfW, roadMatBridge));
+      if (cfg.axis === "x") {
+        roadSegments.push({ x1: cfg.start, z1: cfg.coord, x2: cfg.end, z2: cfg.coord, w: cfg.halfW * 2, kind: "bridge" });
+      } else {
+        roadSegments.push({ x1: cfg.coord, z1: cfg.start, x2: cfg.coord, z2: cfg.end, w: cfg.halfW * 2, kind: "bridge" });
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const a = samples[i];
+        const b = samples[i + 1];
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        const pierTop = Math.min(a.y, b.y) - 1.35;
+
+        if (cfg.axis === "x") {
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          const pitch = Math.atan2(b.y - a.y, b.x - a.x);
+          pushOriented(girderBatch, mx, my - 1.24, cfg.coord, segLen + 0.4, 1.9, cfg.halfW * 2 + 1.8, 0, 0, pitch);
+          catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: cfg.coord });
+          if (i % 3 === 1) {
+            if (pierTop > 1.0) {
+              pushOriented(pierBatch, mx, (pierTop - 4) * 0.5, cfg.coord, 2.3, pierTop + 4, 2.3);
+              addCircleCollider(mx, cfg.coord, 1.4, -2, pierTop, false);
+            }
+            highwayLampBatch.push({ x: mx, y: my, z: cfg.coord - (cfg.halfW + 0.85), rotY: 0 });
+            highwayLampBatch.push({ x: mx, y: my, z: cfg.coord + (cfg.halfW + 0.85), rotY: Math.PI });
+          }
+          [-1, 1].forEach((side) => {
+            const rz = cfg.coord + side * (cfg.halfW + 0.52);
+            pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.05, 0.82, 0, 0, pitch);
+            pushOriented(railBatch, mx, my + 1.28, rz, segLen + 0.25, 0.22, 0.22, 0, 0, pitch);
+            addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.45, rz + 0.45, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.5, false);
+          });
+        } else {
+          const segLen = Math.hypot(b.z - a.z, b.y - a.y);
+          const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
+          pushOriented(girderBatch, cfg.coord, my - 1.24, mz, cfg.halfW * 2 + 1.8, 1.9, segLen + 0.4, pitch, 0, 0);
+          catsEyeAmberBatch.push({ x: cfg.coord, y: my + 0.08, z: mz });
+          if (i % 3 === 1) {
+            if (pierTop > 1.0) {
+              pushOriented(pierBatch, cfg.coord, (pierTop - 4) * 0.5, mz, 2.3, pierTop + 4, 2.3);
+              addCircleCollider(cfg.coord, mz, 1.4, -2, pierTop, false);
+            }
+            highwayLampBatch.push({ x: cfg.coord + (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
+            highwayLampBatch.push({ x: cfg.coord - (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
+          }
+          [-1, 1].forEach((side) => {
+            const rx = cfg.coord + side * (cfg.halfW + 0.52);
+            pushOriented(barrierBatch, rx, my + 0.52, mz, 0.82, 1.05, segLen + 0.25, pitch, 0, 0);
+            pushOriented(railBatch, rx, my + 1.28, mz, 0.22, 0.22, segLen + 0.25, pitch, 0, 0);
+            addAABB(rx - 0.45, rx + 0.45, Math.min(a.z, b.z), Math.max(a.z, b.z), Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.5, false);
+          });
+        }
+      }
+
+      // Iconic Cable-Stayed Pylon Towers along each Mega-Bridge
+      const towerFracs = span >= 900 ? [0.32, 0.68] : [0.5];
+      const pylonH = span >= 900 ? 78 : 62;
+      towerFracs.forEach((f) => {
+        const tp = cfg.start + span * f;
+        [-13.4, 13.4].forEach((off) => {
+          const lx = cfg.axis === "x" ? tp : cfg.coord + off;
+          const lz = cfg.axis === "x" ? cfg.coord + off : tp;
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(2.8, pylonH, 3.2), apexiaPylonMat);
+          leg.position.set(lx, pylonH * 0.5 - 4, lz);
+          scene.add(leg);
+          addAABB(lx - 1.5, lx + 1.5, lz - 1.7, lz + 1.7, -4, pylonH, false);
+
+          for (let k = -3; k <= 3; k++) {
+            if (k === 0) continue;
+            const cPos = THREE.MathUtils.clamp(tp + k * 34, cfg.start + 15, cfg.end - 15);
+            const deckH = evalExtraBridge(cPos, cfg).h + 1.0;
+            const pTop = new THREE.Vector3(lx, pylonH - 6, lz);
+            const pBot = cfg.axis === "x"
+              ? new THREE.Vector3(cPos, deckH, cfg.coord + off * 0.92)
+              : new THREE.Vector3(cfg.coord + off * 0.92, deckH, cPos);
+            const len = pTop.distanceTo(pBot);
+            const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, len, 6), cableMat);
+            cable.position.copy(pTop).add(pBot).multiplyScalar(0.5);
+            cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pBot.clone().sub(pTop).normalize());
+            scene.add(cable);
+          }
+        });
+
+        const cross = new THREE.Mesh(
+          cfg.axis === "x" ? new THREE.BoxGeometry(2.6, 2.5, 29.4) : new THREE.BoxGeometry(29.4, 2.5, 2.6),
+          apexiaPylonMat
+        );
+        cross.position.set(cfg.axis === "x" ? tp : cfg.coord, pylonH - 5, cfg.axis === "x" ? cfg.coord : tp);
+        scene.add(cross);
+        const neonBar = new THREE.Mesh(
+          cfg.axis === "x" ? new THREE.BoxGeometry(0.7, 0.7, 27.0) : new THREE.BoxGeometry(27.0, 0.7, 0.7),
+          neonMaterials[3]
+        );
+        neonBar.position.set(cfg.axis === "x" ? tp : cfg.coord, pylonH - 3.3, cfg.axis === "x" ? cfg.coord : tp);
+        scene.add(neonBar);
+      });
+    });
 
     // =========================================================================
     // 7C. MULTI-LEVEL URBAN SKYWAYS (WITH CLEAN MERGE OPENINGS FOR DIVERSIONS)
@@ -4068,6 +4318,26 @@ window.HorizonWorld = (() => {
       s_m_n: [1520, -1380], s_m_960: [1520, -960], s_m_s: [1520, -840],
       s_e_n: [1760, -1380], s_e_1140: [1760, -1140], s_e_960: [1760, -960], s_e_s: [1760, -840],
       sky_sol_mid: [1480, -1140],
+      // Horizon International Airport
+      air_w_n: [-1080, 2220], air_w_r: [-1080, 2460], air_w_s: [-1080, 2720],
+      air_k_n: [-860, 2220],  air_k_r: [-860, 2460],  air_k_s: [-860, 2720],
+      air_0_n: [0, 2220],     air_0_r: [0, 2460],     air_0_s: [0, 2720],
+      air_m_n: [740, 2220],   air_m_r: [740, 2460],   air_m_s: [740, 2720],
+      air_e_n: [1480, 2220],  air_e_r: [1480, 2460],  air_e_s: [1480, 2720],
+      // Redrock Desert Basin
+      rr_w_n: [2440, -1360], rr_m_n: [2860, -1360], rr_e_n: [3240, -1360],
+      rr_w_960: [2440, -960], rr_m_960: [2860, -960], rr_e_960: [3240, -960],
+      rr_w_0: [2440, 0],     rr_m_0: [2860, 0],     rr_e_0: [3240, 0],
+      rr_w_685: [2440, 685], rr_m_685: [2860, 685], rr_e_685: [3240, 685],
+      // Westport Mega-Harbor
+      wp_w_n: [-2420, -520], wp_m_n: [-2080, -520], wp_e_n: [-1820, -520],
+      wp_w_280: [-2420, 280], wp_m_280: [-2080, 280], wp_e_280: [-1820, 280],
+      wp_w_720: [-2420, 720], wp_m_720: [-2080, 720], wp_e_720: [-1820, 720],
+      // Glacier Summit Highlands
+      gl_w_n: [-1020, -2780], gl_k_n: [-620, -2780], gl_0_n: [0, -2780], gl_p_n: [400, -2780], gl_s_n: [1280, -2780],
+      gl_w_m: [-1020, -2460], gl_k_m: [-620, -2460], gl_0_m: [0, -2460], gl_p_m: [400, -2460], gl_s_m: [1280, -2460],
+      gl_w_s: [-1020, -2160], gl_k_s: [-620, -2160], gl_0_s: [0, -2160], gl_p_s: [400, -2160], gl_s_s: [1280, -2160],
+      pc_400_1140: [400, -1140],
     };
 
     Object.entries(navCoords).forEach(([k, [nx, nz]]) => addGpsNode(k, nx, nz));
@@ -4125,6 +4395,43 @@ window.HorizonWorld = (() => {
       ["s_w_n", "s_w_960"], ["s_w_960", "s_w_s"],
       ["s_m_n", "s_m_960"], ["s_m_960", "s_m_s"],
       ["s_e_n", "s_e_1140"], ["s_e_1140", "s_e_960"], ["s_e_960", "s_e_s"],
+      // Horizon Airport Links & Bridges
+      ["a_0_1400", "air_0_n"], ["k_m_720", "air_k_n"],
+      ["air_w_n", "air_k_n"], ["air_k_n", "air_0_n"], ["air_0_n", "air_m_n"], ["air_m_n", "air_e_n"],
+      ["air_w_r", "air_k_r"], ["air_k_r", "air_0_r"], ["air_0_r", "air_m_r"], ["air_m_r", "air_e_r"],
+      ["air_w_s", "air_k_s"], ["air_k_s", "air_0_s"], ["air_0_s", "air_m_s"], ["air_m_s", "air_e_s"],
+      ["air_w_n", "air_w_r"], ["air_w_r", "air_w_s"],
+      ["air_k_n", "air_k_r"], ["air_k_r", "air_k_s"],
+      ["air_0_n", "air_0_r"], ["air_0_r", "air_0_s"],
+      ["air_m_n", "air_m_r"], ["air_m_r", "air_m_s"],
+      ["air_e_n", "air_e_r"], ["air_e_r", "air_e_s"],
+      // Redrock Desert Links & Bridges
+      ["p_1540_0", "rr_w_0"], ["s_e_960", "rr_w_960"], ["a_se_685", "rr_w_685"],
+      ["rr_w_n", "rr_m_n"], ["rr_m_n", "rr_e_n"],
+      ["rr_w_960", "rr_m_960"], ["rr_m_960", "rr_e_960"],
+      ["rr_w_0", "rr_m_0"], ["rr_m_0", "rr_e_0"],
+      ["rr_w_685", "rr_m_685"], ["rr_m_685", "rr_e_685"],
+      ["rr_w_n", "rr_w_960"], ["rr_w_960", "rr_w_0"], ["rr_w_0", "rr_w_685"],
+      ["rr_m_n", "rr_m_960"], ["rr_m_960", "rr_m_0"], ["rr_m_0", "rr_m_685"],
+      ["rr_e_n", "rr_e_960"], ["rr_e_960", "rr_e_0"], ["rr_e_0", "rr_e_685"],
+      // Westport Harbor Links & Bridges
+      ["k_w_280", "wp_e_280"], ["k_w_720", "wp_e_720"],
+      ["wp_w_n", "wp_m_n"], ["wp_m_n", "wp_e_n"],
+      ["wp_w_280", "wp_m_280"], ["wp_m_280", "wp_e_280"],
+      ["wp_w_720", "wp_m_720"], ["wp_m_720", "wp_e_720"],
+      ["wp_w_n", "wp_w_280"], ["wp_w_280", "wp_w_720"],
+      ["wp_m_n", "wp_m_280"], ["wp_m_280", "wp_m_720"],
+      ["wp_e_n", "wp_e_280"], ["wp_e_280", "wp_e_720"],
+      // Glacier Summit Links & Bridges
+      ["k_e_n", "gl_k_s"], ["pc_e_1140", "pc_400_1140"], ["pc_400_1140", "gl_p_s"], ["s_w_n", "gl_s_s"],
+      ["gl_w_n", "gl_k_n"], ["gl_k_n", "gl_0_n"], ["gl_0_n", "gl_p_n"], ["gl_p_n", "gl_s_n"],
+      ["gl_w_m", "gl_k_m"], ["gl_k_m", "gl_0_m"], ["gl_0_m", "gl_p_m"], ["gl_p_m", "gl_s_m"],
+      ["gl_w_s", "gl_k_s"], ["gl_k_s", "gl_0_s"], ["gl_0_s", "gl_p_s"], ["gl_p_s", "gl_s_s"],
+      ["gl_w_n", "gl_w_m"], ["gl_w_m", "gl_w_s"],
+      ["gl_k_n", "gl_k_m"], ["gl_k_m", "gl_k_s"],
+      ["gl_0_n", "gl_0_m"], ["gl_0_m", "gl_0_s"],
+      ["gl_p_n", "gl_p_m"], ["gl_p_m", "gl_p_s"],
+      ["gl_s_n", "gl_s_m"], ["gl_s_m", "gl_s_s"],
     ].forEach(([a, b]) => linkGps(a, b));
 
     // Build all 13 complex corridors (Level -1 Underway & Subsea Tunnel, Level 0 Touge/Roundabout/U-Turns,
@@ -4158,6 +4465,18 @@ window.HorizonWorld = (() => {
       }
       if (x >= WEST_APEXIA_BRIDGE.startX - 2 && x <= WEST_APEXIA_BRIDGE.endX + 2 && Math.abs(z - WEST_APEXIA_BRIDGE.z) <= WEST_APEXIA_BRIDGE.halfW + pad) {
         if (Math.abs(y - evalSpanBridgeX(x, WEST_APEXIA_BRIDGE).h) < 4.2) return true;
+      }
+      for (let i = 0; i < EXTRA_BRIDGES.length; i++) {
+        const eb = EXTRA_BRIDGES[i];
+        if (eb.axis === "x") {
+          if (x >= eb.start - 2 && x <= eb.end + 2 && Math.abs(z - eb.coord) <= eb.halfW + pad) {
+            if (Math.abs(y - evalExtraBridge(x, eb).h) < 4.2) return true;
+          }
+        } else {
+          if (z >= eb.start - 2 && z <= eb.end + 2 && Math.abs(x - eb.coord) <= eb.halfW + pad) {
+            if (Math.abs(y - evalExtraBridge(z, eb).h) < 4.2) return true;
+          }
+        }
       }
       return false;
     }
@@ -4548,6 +4867,7 @@ window.HorizonWorld = (() => {
         if (isPointInTunnel(cx, cz, 0)) return false;
         if (cx > 970 && cx < 1650 && cz > 292 && cz < 362) return false;
         if (cx > 410 && cx < 1595 && cz > 708 && cz < 1465) return false;
+        if (cx > -1140 && cx < 1540 && cz > 2400 && cz < 2520) return false;
 
         // Clear all other flat roads (creates crisp 90-deg intersection corners)
         for (let k = 0; k < flatRoadRects.length; k++) {
@@ -5491,6 +5811,228 @@ window.HorizonWorld = (() => {
       }
     });
 
+    // 7) Horizon International Airport (Runway Markings, Terminal, Control Tower, Hangars & Parked Jets)
+    (function buildAirportDistrict() {
+      const stripMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      const rwyEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 3.0 });
+
+      // Crisp Runway Centerline Dashes + Threshold Piano Keys
+      const dashList = [];
+      for (let rx = -1000; rx <= 1400; rx += 42) {
+        dashList.push({ x: rx, y: 0.068, z: 2460, sx: 18, sy: 0.01, sz: 0.9 });
+      }
+      [-1052, 1452].forEach((tx) => {
+        for (let tz = -13; tz <= 13; tz += 3.2) {
+          dashList.push({ x: tx, y: 0.068, z: 2460 + tz, sx: 22, sy: 0.01, sz: 1.4 });
+        }
+      });
+      const dashInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stripMat, dashList.length);
+      dashInst.frustumCulled = false;
+      dashList.forEach((d, i) => {
+        dummy.position.set(d.x, d.y, d.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(d.sx, d.sy, d.sz);
+        dummy.updateMatrix();
+        dashInst.setMatrixAt(i, dummy.matrix);
+      });
+      dashInst.instanceMatrix.needsUpdate = true;
+      roadGroup.add(dashInst);
+
+      // Illuminated Runway Edge Lights
+      const edgeL = [];
+      for (let rx = -1060; rx <= 1460; rx += 60) {
+        edgeL.push([rx, 2441.5], [rx, 2478.5]);
+      }
+      const edgeInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 6, 6), rwyEdgeMat, edgeL.length);
+      edgeInst.frustumCulled = false;
+      edgeL.forEach(([ex, ez], i) => {
+        dummy.position.set(ex, 0.35, ez);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        edgeInst.setMatrixAt(i, dummy.matrix);
+      });
+      edgeInst.instanceMatrix.needsUpdate = true;
+      scene.add(edgeInst);
+
+      // Main Glass Airport Terminal + Concourse Wings (South of Z = 2720)
+      const term = new THREE.Mesh(new THREE.BoxGeometry(280, 22, 54), facadeMats.glass);
+      term.position.set(340, 11, 2810);
+      term.castShadow = true;
+      scene.add(term);
+      const termTrim = new THREE.Mesh(new THREE.BoxGeometry(282, 1.4, 56), neonMaterials[0]);
+      termTrim.position.set(340, 22.4, 2810);
+      scene.add(termTrim);
+      addAABB(200, 480, 2783, 2837, -2, 24, true);
+
+      // Air Traffic Control Tower
+      const atcShaft = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 8.2, 68, 12), facadeMats.solara);
+      atcShaft.position.set(-140, 34, 2805);
+      atcShaft.castShadow = true;
+      scene.add(atcShaft);
+      const atcCab = new THREE.Mesh(new THREE.CylinderGeometry(12.5, 8.5, 9.5, 14), facadeMats.cyber);
+      atcCab.position.set(-140, 71, 2805);
+      scene.add(atcCab);
+      const atcRing = new THREE.Mesh(new THREE.TorusGeometry(12.6, 0.45, 8, 24), neonMaterials[3]);
+      atcRing.rotation.x = Math.PI / 2;
+      atcRing.position.set(-140, 76, 2805);
+      scene.add(atcRing);
+      addCircleCollider(-140, 2805, 8.8, -2, 78, true);
+
+      // Jumbo Aircraft Hangars along North Apron (Z = 2115)
+      [-520, -320, 260, 480, 1020, 1220].forEach((hx) => {
+        pushT(boxBatches.warehouse, hx, 12, 2118, 72, 24, 52);
+        pushT(boxBatches.roof, hx, 25, 2118, 68, 2.2, 48);
+        addAABB(hx - 36, hx + 36, 2092, 2144, -2, 26, true);
+      });
+
+      // Parked Static Airliners at Terminal Gates
+      const jMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.35 });
+      const jTailMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+      [-480, 180, 420, 960].forEach((px) => {
+        const g = new THREE.Group();
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.1, 44, 10), jMat);
+        fuse.rotation.x = Math.PI / 2;
+        fuse.position.y = 4.2;
+        g.add(fuse);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(42, 0.65, 6.2), jMat);
+        wing.position.set(0, 3.6, -2);
+        g.add(wing);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.2, 6.5), jTailMat);
+        tail.position.set(0, 9.2, 18);
+        g.add(tail);
+        g.position.set(px, 0, 2605);
+        scene.add(g);
+        addAABB(px - 20, px + 20, 2583, 2627, -1, 14, true);
+      });
+    })();
+
+    // 8) Redrock Desert Basin (Sandstone Buttes, Desert Outpost & Solar Farms)
+    const redrockZones = [
+      [2480, 2820, -1320, -1000], [2900, 3200, -1320, -1000],
+      [2480, 2820, -920, -500],   [2900, 3200, -920, -500],
+      [2480, 2820, -420, -40],    [2900, 3200, -420, -40],
+      [2480, 2820, 40, 640],      [2900, 3200, 40, 640],
+    ];
+    const mesaMat = new THREE.MeshStandardMaterial({ color: 0xa04d2c, roughness: 0.94, metalness: 0.02 });
+    const mesaTopMat = new THREE.MeshStandardMaterial({ color: 0xc26e42, roughness: 0.92 });
+
+    redrockZones.forEach(([x0, x1, z0, z1]) => {
+      const cols = Math.max(1, Math.floor((x1 - x0) / 88));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 88));
+      const stepX = (x1 - x0) / cols;
+      const stepZ = (z1 - z0) / rows;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 14;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 14;
+          if (!isClearOfRoadsAndWater(px, pz, 26, 26)) continue;
+          const roll = rand();
+          if (roll < 0.48) {
+            // Iconic Flat-Top Redrock Sandstone Mesa Butte
+            const rTop = 12 + rand() * 14;
+            const rBot = rTop * 1.48;
+            const h = 24 + rand() * 52;
+            const butte = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 9), mesaMat);
+            butte.position.set(px, h * 0.5 - 1, pz);
+            butte.rotation.y = rand() * Math.PI;
+            butte.castShadow = true;
+            scene.add(butte);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 0.96, rTop * 1.02, 2.6, 9), mesaTopMat);
+            cap.position.set(px, h - 0.8, pz);
+            cap.rotation.y = butte.rotation.y;
+            scene.add(cap);
+            addCircleCollider(px, pz, rBot * 0.88, -2, h, true);
+          } else if (roll < 0.78) {
+            const h = 14 + rand() * 24;
+            pushT(boxBatches.solara, px, h * 0.5, pz, 24, h, 22);
+            pushT(neonBatches[4], px, h - 0.5, pz, 24.4, 0.8, 22.4);
+            addAABB(px - 12, px + 12, pz - 11, pz + 11, -2, h, true);
+          } else {
+            const h = 10 + rand() * 10;
+            pushT(boxBatches.warehouse, px, h * 0.5, pz, 26, h, 18);
+            addAABB(px - 13, px + 13, pz - 9, pz + 9, -2, h, true);
+          }
+        }
+      }
+    });
+
+    // 9) Westport Mega-Harbor (Shipping Containers, Warehouses & Industrial Silos)
+    const westportZones = [
+      [-2380, -2120, -480, -140], [-2040, -1860, -480, -140],
+      [-2380, -2120, -60, 240],   [-2040, -1860, -60, 240],
+      [-2380, -2120, 320, 680],   [-2040, -1860, 320, 680],
+    ];
+    westportZones.forEach(([x0, x1, z0, z1]) => {
+      const cols = Math.max(1, Math.floor((x1 - x0) / 56));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 56));
+      const stepX = (x1 - x0) / cols;
+      const stepZ = (z1 - z0) / rows;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
+          if (!isClearOfRoadsAndWater(px, pz, 16, 16)) continue;
+          const roll = rand();
+          if (roll < 0.42) {
+            const stacks = 2 + Math.floor(rand() * 3);
+            for (let s = 0; s < stacks; s++) {
+              const col = containerPalette[Math.floor(rand() * containerPalette.length)];
+              pushT(boxBatches.container, px, 2.2 + s * 4.5, pz, 22, 4.4, 9.0, 0, col);
+            }
+            addAABB(px - 11, px + 11, pz - 4.5, pz + 4.5, -2, stacks * 4.5, true);
+          } else if (roll < 0.78) {
+            const h = 14 + rand() * 14;
+            pushT(boxBatches.warehouse, px, h * 0.5, pz, 26, h, 24);
+            pushT(boxBatches.roof, px, h + 1.0, pz, 22, 2.0, 20);
+            addAABB(px - 13, px + 13, pz - 12, pz + 12, -2, h + 2, true);
+          } else {
+            const r = 8.0 + rand() * 3.0;
+            const h = 24 + rand() * 20;
+            pushT(cylBatches.silo, px, h * 0.5, pz, r, h, r);
+            addCircleCollider(px, pz, r + 0.2, -2, h, true);
+          }
+        }
+      }
+    });
+
+    // 10) Glacier Summit Highlands (Alpine Chalets, Dense Conifer Forest & Snow Peaks)
+    const glacierZones = [
+      [-980, -660, -2740, -2500], [-580, -40, -2740, -2500], [40, 360, -2740, -2500], [440, 1240, -2740, -2500],
+      [-980, -660, -2420, -2200], [-580, -40, -2420, -2200], [40, 360, -2420, -2200], [440, 1240, -2420, -2200],
+    ];
+    glacierZones.forEach(([x0, x1, z0, z1]) => {
+      const cols = Math.max(1, Math.floor((x1 - x0) / 76));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 76));
+      const stepX = (x1 - x0) / cols;
+      const stepZ = (z1 - z0) / rows;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 10;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 10;
+          if (!isClearOfRoadsAndWater(px, pz, 18, 18)) continue;
+          const roll = rand();
+          if (roll < 0.44) {
+            const h = 11 + rand() * 12;
+            pushT(boxBatches.alpine, px, h * 0.5, pz, 20, h, 18);
+            pushT(pitchedRoofBatch, px, h + 4.5, pz, 16, 9.0, 15, Math.PI / 4);
+            addAABB(px - 10, px + 10, pz - 9, pz + 9, -2, h + 9, true);
+          } else {
+            for (let t = 0; t < 3; t++) {
+              treeBatch.push({ x: px + (rand() - 0.5) * 26, z: pz + (rand() - 0.5) * 26, s: 1.15 + rand() * 0.75 });
+            }
+          }
+        }
+      }
+    });
+
+    // Dramatic Snow-Capped Glacier Peaks along the Northern Rim (Z = -2865)
+    [-920, -420, 180, 780, 1340].forEach((gx, idx) => {
+      const mtn = createSculptedMountainMesh(105 + (idx % 3) * 20, 155 + (idx % 3) * 35, gx, -2870, true);
+      mtn.position.set(gx, -4, -2875);
+      scene.add(mtn);
+    });
+
     [
       [-15, -180], [15, -180], [-15, -70], [15, -70], [-15, 70], [15, 70], [-15, 190], [15, 190],
       [-180, -15], [110, -15], [250, -15], [1020, -15], [1180, -15], [1410, -15],
@@ -5778,13 +6320,13 @@ window.HorizonWorld = (() => {
     farMtnGeo.setAttribute("color", new THREE.BufferAttribute(mCols, 3));
     farMtnGeo.computeVertexNormals();
 
-    const farMtnInst = new THREE.InstancedMesh(farMtnGeo, farMtnMat, 60);
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2;
-      const rad = 2650 + (i % 4) * 180;
-      const h = 95 + (i % 5) * 44;
-      const w = 260 + (i % 3) * 90;
-      dummy.position.set(450 + Math.cos(a) * rad, h * 0.5 - 4, Math.sin(a) * rad);
+    const farMtnInst = new THREE.InstancedMesh(farMtnGeo, farMtnMat, 72);
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const rad = 4550 + (i % 4) * 280;
+      const h = 155 + (i % 5) * 58;
+      const w = 380 + (i % 3) * 130;
+      dummy.position.set(420 + Math.cos(a) * rad, h * 0.5 - 4, Math.sin(a) * rad);
       dummy.rotation.set(0, a * 1.7, 0);
       dummy.scale.set(w, h, w * 0.82);
       dummy.updateMatrix();
@@ -6523,6 +7065,25 @@ window.HorizonWorld = (() => {
         }
       }
 
+      for (let i = 0; i < EXTRA_BRIDGES.length; i++) {
+        const eb = EXTRA_BRIDGES[i];
+        if (eb.axis === "x") {
+          if (x >= eb.start && x <= eb.end && Math.abs(z - eb.coord) <= eb.halfW + 0.6) {
+            const { h, slope } = evalExtraBridge(x, eb);
+            if (currentY >= h - 1.35) {
+              return { height: h, slopePitch: Math.atan(slope * carFX), surfaceType: "BRIDGE", onRoad: true, overWater: false, inTunnel: false, hitWall: false };
+            }
+          }
+        } else {
+          if (z >= eb.start && z <= eb.end && Math.abs(x - eb.coord) <= eb.halfW + 0.6) {
+            const { h, slope } = evalExtraBridge(z, eb);
+            if (currentY >= h - 1.35) {
+              return { height: h, slopePitch: Math.atan(slope * carFZ), surfaceType: "BRIDGE", onRoad: true, overWater: false, inTunnel: false, hitWall: false };
+            }
+          }
+        }
+      }
+
       // 5) NE Coastal Viaduct Highway
       if (x >= VIADUCT.eastStartX && x <= VIADUCT.curveCX && Math.abs(z + 1140) <= VIADUCT.halfW + 0.6) {
         const { h, dhdx } = evalEastViaduct(x);
@@ -7092,6 +7653,10 @@ window.HorizonWorld = (() => {
       [[-1080, 60], [220, 60], [220, 260], [0, 260], [0, 720], [-1080, 720]],
       [[1280, -1380], [1760, -1380], [1760, -840], [1280, -840]],
       [[-72, -240], [-72, 1200], [0, 1200], [0, -240]],
+      [[0, 1400], [0, 2220], [-860, 2220], [-860, 720], [0, 720]],
+      [[1540, 0], [2860, 0], [2860, -960], [1760, -960], [1760, -840], [1520, -840], [1520, -960], [2440, -960], [2440, 685], [1280, 685], [1280, 0]],
+      [[-2080, 280], [-860, 280], [-860, 720], [-2080, 720]],
+      [[-620, -60], [-620, -2460], [1280, -2460], [1280, -2160], [400, -2160], [400, -1140], [0, -1140], [0, -880], [0, -340], [0, 720], [-620, 720]],
     ];
 
     function buildSmoothLaneLoop(rawPts, reverse, laneOffset) {
@@ -7198,6 +7763,10 @@ window.HorizonWorld = (() => {
       { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 12 },
       { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 9 },
       { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[9], false, 3.8), count: 12 },
+      { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 14 },
+      { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 10 },
+      { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 14 },
     ];
 
     compiledLoops.forEach(({ loop, count }, loopIdx) => {
@@ -8601,6 +9170,10 @@ window.HorizonWorld = (() => {
       apexia: [0.20, 0.44, 0.20],
       kuroshio: [0.16, 0.40, 0.22],
       solara: [0.34, 0.50, 0.20],
+      aeroport: [0.22, 0.42, 0.20],
+      redrock: [0.56, 0.36, 0.18],
+      portwest: [0.20, 0.38, 0.22],
+      glacier: [0.76, 0.84, 0.90],
     };
 
     function classifyGrassPoint(wx, wz) {
@@ -8618,8 +9191,8 @@ window.HorizonWorld = (() => {
         }
       }
       if (!islandId) return null;
+      if (islandId === "glacier" || islandId === "redrock") return null;
       if (islandId === "palm" && wx > 975 && wx < 1645 && wz > 296 && wz < 360) return null;
-
       const tHoles = window.HorizonRoads && window.HorizonRoads.ISLAND_TRENCH_HOLES[islandId];
       if (tHoles) {
         for (let i = 0; i < tHoles.length; i++) {
@@ -9601,6 +10174,14 @@ window.HorizonWorld = (() => {
       }
       if (x >= WEST_APEXIA_BRIDGE.startX - 8 && x <= WEST_APEXIA_BRIDGE.endX + 8 && Math.abs(z - WEST_APEXIA_BRIDGE.z) <= 24) {
         return "KUROSHIO HARBOR LINK";
+      }
+      for (let i = 0; i < EXTRA_BRIDGES.length; i++) {
+        const eb = EXTRA_BRIDGES[i];
+        if (eb.axis === "x") {
+          if (x >= eb.start - 8 && x <= eb.end + 8 && Math.abs(z - eb.coord) <= 24) return eb.name;
+        } else {
+          if (z >= eb.start - 8 && z <= eb.end + 8 && Math.abs(x - eb.coord) <= 24) return eb.name;
+        }
       }
       if (
         (x >= VIADUCT.eastStartX && x <= VIADUCT.curveCX + 160 && Math.abs(z + 1140) <= 30) ||
