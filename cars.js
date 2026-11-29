@@ -418,11 +418,11 @@ window.HorizonCars = (() => {
       carBodyGroup.add(glass);
 
       const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW - 0.24, 0.08, 0.08), evCyanGlowMat);
-      frontStrip.position.set(0, baseY + 0.28, -halfL - 0.01);
+      frontStrip.position.set(0, baseY + 0.28, -halfL - 0.14);
       carBodyGroup.add(frontStrip);
 
       const rearStrip = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW - 0.24, 0.09, 0.08), brakeLightMat);
-      rearStrip.position.set(0, baseY + 0.34, halfL + 0.01);
+      rearStrip.position.set(0, baseY + 0.34, halfL + 0.14);
       carBodyGroup.add(rearStrip);
 
       activeWingPivot = new THREE.Group();
@@ -686,6 +686,7 @@ window.HorizonCars = (() => {
       ws.position.set(0, baseY + 2.02, -1.24);
       ws.rotation.x = -0.22;
       carBodyGroup.add(ws);
+      cockpitHideMeshes.push(ws);
 
       const grille = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 0.12), chromeMat);
       grille.position.set(0, baseY + 0.88, -halfL + 0.14);
@@ -725,24 +726,27 @@ window.HorizonCars = (() => {
     beamGeo.rotateX(Math.PI / 2);
     const lightSpan = carId === "formula" ? 0.42 : carId === "buggy" ? 0.52 : sp.bodyW * 0.33;
 
+    const frontPad = carId === "truck" ? 0.14 : carId === "formula" ? 0.04 : carId === "buggy" ? 0.0 : 0.12;
+    const rearPad = carId === "truck" ? 0.03 : carId === "formula" ? 0.04 : carId === "buggy" ? 0.0 : 0.12;
+
     [-lightSpan, lightSpan].forEach((lx) => {
       const hl = new THREE.Mesh(new THREE.BoxGeometry(carId === "formula" ? 0.22 : 0.44, 0.12, 0.08), headlightMat);
-      hl.position.set(lx, lightY, -halfL - 0.01);
+      hl.position.set(lx, lightY, -halfL - frontPad);
       carBodyGroup.add(hl);
 
       const cone = new THREE.Mesh(beamGeo, softBeamMat);
-      cone.position.set(lx, lightY - 0.14, -halfL - 4.1);
+      cone.position.set(lx, lightY - 0.14, -halfL - frontPad - 4.1);
       cone.rotation.x = -0.04;
       carBodyGroup.add(cone);
       volumetricBeams.push(cone);
 
       const tl = new THREE.Mesh(new THREE.BoxGeometry(carId === "formula" ? 0.26 : 0.52, 0.13, 0.08), brakeLightMat);
-      tl.position.set(lx, lightY + 0.04, halfL + 0.01);
+      tl.position.set(lx, lightY + 0.04, halfL + rearPad);
       carBodyGroup.add(tl);
     });
 
     const headSpot = new THREE.SpotLight(0xfff8e7, 3.2, 125, Math.PI / 4.5, 0.52, 1.15);
-    headSpot.position.set(0, lightY + 0.28, -halfL + 0.1);
+    headSpot.position.set(0, lightY + 0.28, -halfL - frontPad + 0.1);
     const headTarget = new THREE.Object3D();
     headTarget.position.set(0, 0.0, -34);
     carBodyGroup.add(headSpot);
@@ -750,19 +754,19 @@ window.HorizonCars = (() => {
     headSpot.target = headTarget;
 
     const rearGlowLight = new THREE.PointLight(0xff2222, 0.7, 10, 2);
-    rearGlowLight.position.set(0, 0.24, halfL + 1.05);
+    rearGlowLight.position.set(0, 0.24, halfL + rearPad + 1.0);
     carBodyGroup.add(rearGlowLight);
 
     const flameOffsets = carId === "formula" ? [0] : [-0.50, 0.50];
     flameOffsets.forEach((fx) => {
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 10), chromeMat);
       tip.rotation.x = Math.PI / 2;
-      tip.position.set(fx, baseY - 0.01, halfL + 0.02);
+      tip.position.set(fx, baseY - 0.01, halfL + rearPad + 0.01);
       carBodyGroup.add(tip);
 
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.25, 10), flameMat);
       cone.rotation.x = Math.PI / 2;
-      cone.position.set(fx, baseY - 0.01, halfL + 0.64);
+      cone.position.set(fx, baseY - 0.01, halfL + rearPad + 0.64);
       cone.visible = false;
       carBodyGroup.add(cone);
       flames.push(cone);

@@ -1204,8 +1204,8 @@
         float _carDirtMask = 0.0;
         if (uCarDirt > 0.01) {
           float _hFrac = clamp((vCarLocalPos.y - uDirtBaseY) / max(0.25, uDirtHeight), 0.0, 1.0);
-          float _nCoarse = _vcNoise2D(vCarLocalPos.xz * 2.4 + vec2(vCarLocalPos.y * 2.8, 3.1));
-          float _nSpeck = _vcNoise2D(vCarLocalPos.xz * 9.5 + vec2(vCarLocalPos.y * 11.2, 7.7));
+          float _nCoarse = _vcNoise2D(vec2(vCarLocalPos.x * 2.6 + vCarLocalPos.z * 2.1, vCarLocalPos.y * 3.1 - vCarLocalPos.z * 1.4) + vec2(1.7, 3.1));
+          float _nSpeck = _vcNoise2D(vec2(vCarLocalPos.x * 9.8 - vCarLocalPos.z * 7.4, vCarLocalPos.y * 10.6 + vCarLocalPos.z * 6.2) + vec2(5.3, 7.7));
           float _rearDust = smoothstep(0.35, 1.9, vCarLocalPos.z) * 0.26;
           float _archF = exp(-abs(vCarLocalPos.z + uWheelZ) * 1.9);
           float _archR = exp(-abs(vCarLocalPos.z - uWheelZ) * 1.9);
@@ -1243,6 +1243,7 @@
     const fin = PAINT_FINISHES[activeFinishId] || PAINT_FINISHES.metallic;
 
     const prevCoatOn = bodyMat.clearcoat > 0.01;
+    const prevEnvOn = Boolean(bodyMat.envMap);
     bodyMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
     bodyMat.metalness = rt.enabled ? fin.metalness : fin.metalness * 0.45;
     bodyMat.roughness = rt.enabled ? fin.roughness : Math.max(0.38, fin.roughness);
@@ -1253,7 +1254,7 @@
     bodyShaderUniforms.uPearlColor.value.copy(computePearlShiftColor(activePaintHex));
 
     const nextCoatOn = bodyMat.clearcoat > 0.01;
-    if (prevCoatOn !== nextCoatOn || !bodyMat.envMap) {
+    if (prevCoatOn !== nextCoatOn || prevEnvOn !== Boolean(bodyMat.envMap)) {
       bodyMat.needsUpdate = true;
     }
   }
@@ -6158,7 +6159,7 @@
 
     const basePlanarStep = fpsMode === "MAX" ? Math.max(2, rt.planarStep + 1) : rt.planarStep;
     const planarStep = controls && controls.isTouchDevice ? Math.max(2, basePlanarStep) : basePlanarStep;
-    const runPlanar = planarStep > 0 && frameCounter % planarStep === 0;
+    const runPlanar = planarStep > 0 && frameCounter % planarStep === 0 && !car.inTunnel && car.y > -1.2;
     if (runPlanar) {
       mirrorCamera.fov = camera.fov;
       mirrorCamera.aspect = camera.aspect;

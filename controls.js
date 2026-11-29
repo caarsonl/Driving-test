@@ -277,10 +277,15 @@ window.HorizonControls = (() => {
       padState.accel = 0;
       padState.brake = 0;
       padState.steer = 0;
+      padState.accel = 0;
+      padState.brake = 0;
+      padState.steer = 0;
+      padState.lookX = 0;
+      padState.lookY = 0;
       padState.handbrake = false;
       padState.nitro = false;
       padState.horn = false;
-      if (actions.onBanner) actions.onBanner("CONTROLLER DISCONNECTED");
+      padState.lookBack = false;
     }
   });
 

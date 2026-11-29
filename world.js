@@ -86,7 +86,7 @@ window.HorizonWorld = (() => {
     { name: "APEXIA GP CIRCUIT", x: 460, y: 0.2, z: 915, heading: Math.PI },
     { name: "APEXIA SKYLINE", x: 0, y: 0.2, z: 820, heading: Math.PI },
     { name: "SOLARA MESA", x: 1520, y: 0.2, z: -960, heading: -Math.PI / 2 },
-    { name: "SUSPENSION BRIDGE", x: 270, y: 0.2, z: 0, heading: -Math.PI / 2 },
+    { name: "SUSPENSION BRIDGE", x: 252, y: 0.2, z: 4.8, heading: -Math.PI / 2 },
     { name: "PALM ISLAND", x: 1030, y: 0.2, z: 0, heading: -Math.PI / 2 },
     { name: "SPIRAL GARAGE", x: -189.5, y: 0.2, z: -252, heading: 0 },
     { name: "METRO CAR WASH", x: 85, y: 0.2, z: -256, heading: 0 },
@@ -2847,8 +2847,8 @@ window.HorizonWorld = (() => {
         g.add(leg);
       });
 
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(spanHalf * 2 + 1.0, 0.7, 0.7), gantrySteelMat);
-      beam.position.set(0, 10.6, 0);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(spanHalf * 2 + 1.0, 0.62, 0.46), gantrySteelMat);
+      beam.position.set(0, 10.4, 0);
       g.add(beam);
 
       const signTex = createGantrySignTexture(title, subtitle, arrow);
@@ -2861,7 +2861,7 @@ window.HorizonWorld = (() => {
       });
       gantrySignMaterials.push(signMat);
 
-      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(15.2, 4.0, 0.35), [
+      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(14.8, 4.2, 0.76), [
         gantrySteelMat, gantrySteelMat, gantrySteelMat, gantrySteelMat, signMat, signMat,
       ]);
       signBoard.position.set(0, 10.4, 0);
@@ -2880,7 +2880,7 @@ window.HorizonWorld = (() => {
       });
     }
 
-    addHighwayGantry(292, 0, Math.PI / 2, "GOLDEN BAY BRIDGE", "PALM ISLAND MARINA");
+    addHighwayGantry(264, 0, Math.PI / 2, "GOLDEN BAY BRIDGE", "PALM ISLAND MARINA");
     addHighwayGantry(988, 0, -Math.PI / 2, "GOLDEN BAY BRIDGE", "METRO BAY CITY");
     addHighwayGantry(0, -315, 0, "ALPINE RIDGE TUNNEL", "PINECREST VALLEY");
     addHighwayGantry(0, -905, Math.PI, "ALPINE RIDGE TUNNEL", "METRO BAY CITY");
@@ -4569,6 +4569,10 @@ window.HorizonWorld = (() => {
         if (cx >= SKYWAY_SOLARA.rampUpStart - 4 && cx <= SKYWAY_SOLARA.rampDownEnd + 4 && Math.abs(cz - SKYWAY_SOLARA.coord) <= SKYWAY_SOLARA.halfW + hd + 1.8) {
           if (evalSkywayDeck(cx, SKYWAY_SOLARA).h < 6.5) return false;
         }
+        // Clear Drive-In Landmark driveway entries (Spiral Garage & Car Washes)
+        if (cx + hw > -196 && cx - hw < -183 && cz + hd > -254 && cz - hd < -238) return false;
+        if (cx + hw > 77 && cx - hw < 93 && cz + hd > -254 && cz - hd < -238) return false;
+        if (cx + hw > 1172 && cx - hw < 1188 && cz + hd > -294 && cz - hd < -278) return false;
         // Clear stunt ramps & existing sidewalks
         for (let r = 0; r < ramps.length; r++) {
           if (Math.abs(cx - ramps[r].x) < 15 && Math.abs(cz - ramps[r].z) < 15) return false;
@@ -5828,8 +5832,8 @@ window.HorizonWorld = (() => {
       const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: new THREE.Color(0xd1fae5), emissiveIntensity: 0.8 });
       gantrySignMaterials.push(signMat);
       [-4.88, 4.88].forEach((ox) => {
-        const board = new THREE.Mesh(new THREE.PlaneGeometry(18.5, 2.2), signMat);
-        board.position.set(tx + ox, 8.85, 0);
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 3.3), signMat);
+        board.position.set(tx + ox, 9.25, 0);
         board.rotation.y = ox < 0 ? -Math.PI / 2 : Math.PI / 2;
         scene.add(board);
       });
@@ -5916,8 +5920,8 @@ window.HorizonWorld = (() => {
       const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: new THREE.Color(0xbae6fd), emissiveIntensity: 0.9 });
       gantrySignMaterials.push(signMat);
       [-9.85, 9.85].forEach((oz) => {
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.55), signMat);
-        sign.position.set(0, 6.45, oz);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 2.6), signMat);
+        sign.position.set(0, 6.95, oz);
         sign.rotation.y = oz < 0 ? Math.PI : 0;
         grp.add(sign);
       });
@@ -6128,14 +6132,31 @@ window.HorizonWorld = (() => {
       roofSlab.castShadow = true;
       bridgeUndersideGroup.add(roofSlab);
 
-      // Decorative intermediate architectural floor band (y = 7.2m) on exterior facades
-      const midBand = new THREE.Mesh(new THREE.BoxGeometry(dW + 1.4, 1.1, dD + 1.4), pierMat);
-      midBand.position.set(dCX, 7.2, dCZ);
-      scene.add(midBand);
+      // Hollow perimeter mid-height architectural fascia beams (zero solid floating slab)
+      const bandParts = [
+        { x: dCX, z: G.deckMinZ - 0.35, sx: dW + 0.8, sz: 0.7 },
+        { x: dCX, z: G.deckMaxZ + 0.35, sx: dW + 0.8, sz: 0.7 },
+        { x: G.deckMaxX + 0.35, z: dCZ, sx: 0.7, sz: dD + 0.8 },
+      ];
+      bandParts.forEach((bp) => {
+        const bm = new THREE.Mesh(new THREE.BoxGeometry(bp.sx, 1.05, bp.sz), pierMat);
+        bm.position.set(bp.x, 7.2, bp.z);
+        scene.add(bm);
+      });
 
-      const neonEdge = new THREE.Mesh(new THREE.BoxGeometry(dW + 1.6, 0.35, dD + 1.6), neonMaterials[3]);
-      neonEdge.position.set(dCX, G.topY + 0.15, dCZ);
-      scene.add(neonEdge);
+      // Hollow perimeter neon accent rim along the rooftop outer slab fascia (leaves tarmac 100% open!)
+      const neonRimParts = [
+        { x: dCX, z: G.deckMinZ - 0.55, sx: dW + 1.2, sz: 0.28 },
+        { x: dCX, z: G.deckMaxZ + 0.55, sx: dW + 1.2, sz: 0.28 },
+        { x: G.deckMaxX + 0.55, z: dCZ, sx: 0.28, sz: dD + 1.2 },
+        { x: G.deckMinX - 0.55, z: G.deckMinZ + (bridgeZ - G.halfW - G.deckMinZ) * 0.5, sx: 0.28, sz: Math.max(1, bridgeZ - G.halfW - G.deckMinZ) },
+        { x: G.deckMinX - 0.55, z: (bridgeZ + G.halfW + G.deckMaxZ) * 0.5, sx: 0.28, sz: Math.max(1, G.deckMaxZ - (bridgeZ + G.halfW)) },
+      ];
+      neonRimParts.forEach((np) => {
+        const nm = new THREE.Mesh(new THREE.BoxGeometry(np.sx, 0.32, np.sz), neonMaterials[3]);
+        nm.position.set(np.x, G.topY - 0.16, np.z);
+        scene.add(nm);
+      });
 
       // Painted parking bay stripes on the rooftop lookout
       const stallMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
@@ -6221,6 +6242,7 @@ window.HorizonWorld = (() => {
         if (customRoads && customRoads.isNearAnyCorridor(p.x, p.z, 11)) continue;
         if (Math.abs(p.x + 72) < 15 || Math.abs(p.z - 60) < 15) continue;
         if (p.x > -234 && p.x < -110 && p.z > -328 && p.z < -246) continue;
+        if (p.x > 64 && p.x < 108 && p.z > -328 && p.z < -244) continue;
         pylonList.push({ x: p.x, y: 18.0, z: p.z, sx: 1.5, sy: 40.0, sz: 1.5, rx: 0, ry: 0, rz: 0 });
       }
       flushOrientedInst(structCylGeo, pierMat, pylonList, scene, false);
@@ -8010,7 +8032,7 @@ window.HorizonWorld = (() => {
             }
           }
         }
-        const targetAng = open ? 1.44 : 0.0;
+        const targetAng = open ? 1.54 : 0.0;
         arm.angle = THREE.MathUtils.lerp(arm.angle, targetAng, 1 - Math.exp(-(open ? 9.5 : 4.2) * dt));
         arm.pivot.rotation.x = -arm.dirZ * arm.angle;
         const hex = open ? 0x22c55e : 0xf59e0b;
@@ -8629,6 +8651,14 @@ window.HorizonWorld = (() => {
         const tp = circuitData.getTrackProgress(wx, wz);
         if (tp.distToCenter < CIRCUIT_HALF_W + 2.15) return null;
         inCircuitInfield = true;
+      }
+
+      if (wx >= -230 && wx <= -112 && wz >= -324 && wz <= -244) return null;
+      for (let i = 0; i < carWashZones.length; i++) {
+        const cw = carWashZones[i];
+        if (wx >= cw.apronMinX - 1.5 && wx <= cw.apronMaxX + 1.5 && wz >= cw.apronMinZ - 1.5 && wz <= cw.apronMaxZ + 1.5) {
+          return null;
+        }
       }
 
       for (let i = 0; i < ramps.length; i++) {
@@ -9537,6 +9567,15 @@ window.HorizonWorld = (() => {
     }
 
     function getZoneName(x, z, y = 0) {
+      if (x >= -228 && x <= -114 && z >= -322 && z <= -246) {
+        return y > 12.5 ? "METRO SKYLINE ROOFTOP DECK" : "METRO SPIRAL GARAGE";
+      }
+      for (let i = 0; i < carWashZones.length; i++) {
+        const cw = carWashZones[i];
+        if (x >= cw.apronMinX && x <= cw.apronMaxX && z >= cw.apronMinZ && z <= cw.apronMaxZ && y < 4.5) {
+          return cw.name;
+        }
+      }
       if (customRoads) {
         const cr = customRoads.sampleSurface(x, z, y, 0);
         if (cr && cr.zone && Math.abs(cr.height - y) < 3.5) return cr.zone;
