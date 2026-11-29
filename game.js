@@ -20,7 +20,7 @@
   const container = document.getElementById("canvas-container");
   const scene = new THREE.Scene();
 
-  const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 4600);
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.45, 5600);
   const mirrorCamera = camera.clone();
 
   const renderer = new THREE.WebGLRenderer({
@@ -200,7 +200,7 @@
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
     });
-    const cam = new THREE.CubeCamera(0.5, 4200, rt);
+    const cam = new THREE.CubeCamera(0.6, 5200, rt);
     scene.add(cam);
     return { rt, cam };
   }
@@ -334,47 +334,99 @@
         uniform vec3 uSunColor;
         varying vec2 vUv;
 
+        float fxaaLuma(vec3 c) {
+          return dot(c, vec3(0.299, 0.587, 0.114));
+        }
+
+        // FXAA 3.11 Quality Edge Search — smooths long diagonal rooflines, bridge cables & far road lines
         vec3 sampleFXAA(vec2 uv) {
-          vec3 lumaW = vec3(0.299, 0.587, 0.114);
-          vec3 rgbNW = texture2D(tScene, clamp(uv + vec2(-1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
-          vec3 rgbNE = texture2D(tScene, clamp(uv + vec2( 1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
-          vec3 rgbSW = texture2D(tScene, clamp(uv + vec2(-1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
-          vec3 rgbSE = texture2D(tScene, clamp(uv + vec2( 1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb;
           vec3 rgbM  = texture2D(tScene, uv).rgb;
+          float lumaM = fxaaLuma(rgbM);
 
-          float lumaNW = dot(rgbNW, lumaW);
-          float lumaNE = dot(rgbNE, lumaW);
-          float lumaSW = dot(rgbSW, lumaW);
-          float lumaSE = dot(rgbSE, lumaW);
-          float lumaM  = dot(rgbM,  lumaW);
+          float lumaN = fxaaLuma(texture2D(tScene, clamp(uv + vec2( 0.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaS = fxaaLuma(texture2D(tScene, clamp(uv + vec2( 0.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaE = fxaaLuma(texture2D(tScene, clamp(uv + vec2( 1.0,  0.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaW = fxaaLuma(texture2D(tScene, clamp(uv + vec2(-1.0,  0.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
 
-          float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
-          float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+          float lumaMin = min(lumaM, min(min(lumaN, lumaS), min(lumaE, lumaW)));
+          float lumaMax = max(lumaM, max(max(lumaN, lumaS), max(lumaE, lumaW)));
+          float range = lumaMax - lumaMin;
 
-          // Tighter edge detection catches subtle diagonal road lines, cables & window frames
-          if (lumaMax - lumaMin < max(0.020, lumaMax * 0.0625)) {
+          if (range < max(0.018, lumaMax * 0.055)) {
             return rgbM;
           }
 
-          vec2 dir;
-          dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));
-          dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));
+          float lumaNW = fxaaLuma(texture2D(tScene, clamp(uv + vec2(-1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaNE = fxaaLuma(texture2D(tScene, clamp(uv + vec2( 1.0,  1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaSW = fxaaLuma(texture2D(tScene, clamp(uv + vec2(-1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
+          float lumaSE = fxaaLuma(texture2D(tScene, clamp(uv + vec2( 1.0, -1.0) * uInvRes, vec2(0.001), vec2(0.999))).rgb);
 
-          float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 0.0078125);
-          float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
-          dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * uInvRes;
+          float lumaNS = lumaN + lumaS;
+          float lumaWE = lumaW + lumaE;
+          float subpixLuma = (lumaNS + lumaWE) * 0.25;
+          float subpixRange = clamp(abs(subpixLuma - lumaM) / range, 0.0, 1.0);
+          float subpixBlend = smoothstep(0.0, 1.0, subpixRange);
+          subpixBlend = subpixBlend * subpixBlend * 0.72;
 
-          vec3 rgbA = 0.5 * (
-            texture2D(tScene, clamp(uv + dir * (1.0 / 3.0 - 0.5), vec2(0.001), vec2(0.999))).rgb +
-            texture2D(tScene, clamp(uv + dir * (2.0 / 3.0 - 0.5), vec2(0.001), vec2(0.999))).rgb
-          );
-          vec3 rgbB = rgbA * 0.5 + 0.25 * (
-            texture2D(tScene, clamp(uv + dir * -0.5, vec2(0.001), vec2(0.999))).rgb +
-            texture2D(tScene, clamp(uv + dir *  0.5, vec2(0.001), vec2(0.999))).rgb
-          );
+          float edgeHorz = abs(-2.0 * lumaW + lumaNW + lumaSW) + abs(-2.0 * lumaM + lumaN + lumaS) * 2.0 + abs(-2.0 * lumaE + lumaNE + lumaSE);
+          float edgeVert = abs(-2.0 * lumaN + lumaNW + lumaNE) + abs(-2.0 * lumaM + lumaW + lumaE) * 2.0 + abs(-2.0 * lumaS + lumaSW + lumaSE);
+          bool isHorz = edgeHorz >= edgeVert;
 
-          float lumaB = dot(rgbB, lumaW);
-          return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
+          float luma1 = isHorz ? lumaS : lumaW;
+          float luma2 = isHorz ? lumaN : lumaE;
+          float grad1 = abs(luma1 - lumaM);
+          float grad2 = abs(luma2 - lumaM);
+          bool is1Steeper = grad1 >= grad2;
+          float gradScaled = 0.25 * max(grad1, grad2);
+
+          float stepLen = isHorz ? uInvRes.y : uInvRes.x;
+          float lumaLocalAvg = is1Steeper ? 0.5 * (luma1 + lumaM) : 0.5 * (luma2 + lumaM);
+          if (is1Steeper) stepLen = -stepLen;
+
+          vec2 curUv = uv;
+          if (isHorz) curUv.y += stepLen * 0.5;
+          else curUv.x += stepLen * 0.5;
+
+          vec2 offset = isHorz ? vec2(uInvRes.x, 0.0) : vec2(0.0, uInvRes.y);
+          vec2 uv1 = curUv - offset;
+          vec2 uv2 = curUv + offset;
+
+          float end1 = fxaaLuma(texture2D(tScene, clamp(uv1, vec2(0.001), vec2(0.999))).rgb) - lumaLocalAvg;
+          float end2 = fxaaLuma(texture2D(tScene, clamp(uv2, vec2(0.001), vec2(0.999))).rgb) - lumaLocalAvg;
+          bool reached1 = abs(end1) >= gradScaled;
+          bool reached2 = abs(end2) >= gradScaled;
+
+          for (int i = 0; i < 6; i++) {
+            if (reached1 && reached2) break;
+            float mult = (i < 2) ? 1.0 : (i < 4 ? 1.5 : 2.5);
+            if (!reached1) {
+              uv1 -= offset * mult;
+              end1 = fxaaLuma(texture2D(tScene, clamp(uv1, vec2(0.001), vec2(0.999))).rgb) - lumaLocalAvg;
+              reached1 = abs(end1) >= gradScaled;
+            }
+            if (!reached2) {
+              uv2 += offset * mult;
+              end2 = fxaaLuma(texture2D(tScene, clamp(uv2, vec2(0.001), vec2(0.999))).rgb) - lumaLocalAvg;
+              reached2 = abs(end2) >= gradScaled;
+            }
+          }
+
+          float dist1 = isHorz ? (uv.x - uv1.x) : (uv.y - uv1.y);
+          float dist2 = isHorz ? (uv2.x - uv.x) : (uv2.y - uv.y);
+          bool isDir1 = dist1 < dist2;
+          float distFinal = min(dist1, dist2);
+          float edgeThickness = max(dist1 + dist2, 0.0001);
+          float pixelOffset = -distFinal / edgeThickness + 0.5;
+
+          bool isLumaCenterSmaller = lumaM < lumaLocalAvg;
+          bool correctVar = ((isDir1 ? end1 : end2) < 0.0) != isLumaCenterSmaller;
+          float finalOffset = max(correctVar ? pixelOffset : 0.0, subpixBlend);
+
+          vec2 finalUv = uv;
+          if (isHorz) finalUv.y += finalOffset * stepLen;
+          else finalUv.x += finalOffset * stepLen;
+
+          return texture2D(tScene, clamp(finalUv, vec2(0.001), vec2(0.999))).rgb;
         }
 
         void main() {
@@ -558,6 +610,34 @@
   sunDisc.visible = false;
 
   const world = buildWorld(scene, reflTarget, drawingBufferSize);
+
+  // 16x Anisotropic Filtering + disable broken origin-based frustum culling on all InstancedMeshes
+  (function upgradeWorldRendering() {
+    const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    const seenTex = new Set();
+    const upgradeTex = (tex) => {
+      if (!tex || seenTex.has(tex) || tex.isRenderTargetTexture || tex.isCubeTexture) return;
+      seenTex.add(tex);
+      tex.anisotropy = maxAniso;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.needsUpdate = true;
+    };
+    scene.traverse((obj) => {
+      if (obj.isInstancedMesh) obj.frustumCulled = false;
+      if (!obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        upgradeTex(m.map);
+        upgradeTex(m.emissiveMap);
+        upgradeTex(m.roughnessMap);
+        upgradeTex(m.normalMap);
+        if (m.uniforms && m.uniforms.uRoadMap) upgradeTex(m.uniforms.uRoadMap.value);
+      }
+    });
+  })();
 
   // =========================================================================
   // 2. 13 ORIGINAL COPYRIGHT-FREE VEHICLES (DISTINCT AERO, AUDIO & MODELS)
@@ -2214,8 +2294,8 @@
     rtEnabled = rt.enabled;
 
     const fpsMode = FPS_MODES[fpsModeIdx];
-    const scaleMult = fpsMode === "MAX" ? 0.82 : fpsMode === "AUTO" ? dynScale : 1.0;
-    const dpr = Math.max(0.85, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
+    const scaleMult = fpsMode === "MAX" ? 0.88 : fpsMode === "AUTO" ? dynScale : 1.0;
+    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.03) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2310,7 +2390,6 @@
     chromeMat.envMapIntensity = rt.carEnv * 0.95;
     chromeMat.needsUpdate = true;
 
-    world.skyUniforms.uCloudSteps.value = rt.cloudSteps;
     world.setRoadUniform("uReflBoost", rt.reflBoost);
     world.setWaterUniform("uReflBoost", rt.reflBoost);
 
@@ -5155,8 +5234,8 @@
     if (runPlanar) {
       mirrorCamera.fov = camera.fov;
       mirrorCamera.aspect = camera.aspect;
-      mirrorCamera.near = camera.near;
-      mirrorCamera.far = 4200;
+      mirrorCamera.near = 0.85;
+      mirrorCamera.far = 5200;
       mirrorCamera.updateProjectionMatrix();
 
       mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);

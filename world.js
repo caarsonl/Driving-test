@@ -99,7 +99,7 @@ window.HorizonWorld = (() => {
       skyHorizon: 0xf47b47,
       skyBottom: 0x3b1d2e,
       fog: 0xb65549,
-      fogDensity: 0.0006,
+      fogDensity: 0.00042,
       sunColor: 0xffa85c,
       sunIntensity: 1.55,
       sunPos: [-360, 102, -280],
@@ -123,7 +123,7 @@ window.HorizonWorld = (() => {
       skyHorizon: 0x0d1b38,
       skyBottom: 0x040710,
       fog: 0x071024,
-      fogDensity: 0.00095,
+      fogDensity: 0.00046,
       sunColor: 0x7cb8ff,
       sunIntensity: 0.46,
       sunPos: [160, 310, -240],
@@ -147,7 +147,7 @@ window.HorizonWorld = (() => {
       skyHorizon: 0x99dafc,
       skyBottom: 0x60a5fa,
       fog: 0x9cd4f7,
-      fogDensity: 0.00048,
+      fogDensity: 0.00034,
       sunColor: 0xfff7e8,
       sunIntensity: 1.62,
       sunPos: [280, 380, 220],
@@ -1389,14 +1389,17 @@ window.HorizonWorld = (() => {
             (slabF.y < 0.02 ? 1.0 : (slabF.y > 0.98 ? -1.0 : 0.0)) * seamZ
           ) * 0.32;
 
-          vec2 asphaltBump = vec2(m0 - mX, m0 - mZ) * (1.0 / eM) * 0.20
-                           + vec2(g0 - gX, g0 - gZ) * (1.0 / eA) * 0.16
-                           + seamSlope;
+          // Distance-filtered bump & normal attenuation stops far-road shimmering & sawtooth aliasing
+          float farMicroFade = 1.0 - smoothstep(16.0, 95.0, camDist);
+          float farMacroFade = 1.0 - smoothstep(45.0, 260.0, camDist);
+          vec2 asphaltBump = vec2(m0 - mX, m0 - mZ) * (1.0 / eM) * 0.18 * farMacroFade
+                           + vec2(g0 - gX, g0 - gZ) * (1.0 / eA) * 0.15 * farMicroFade
+                           + seamSlope * farMicroFade;
           float roughAmt = mix(1.0, 0.62, localMoisture) * (1.0 - effectivePuddle * 0.97);
 
           vec3 N = normalize(
             normalize(vWorldNormal)
-            + vec3(asphaltBump.x * roughAmt + waterWaveSlope.x * 0.45, 0.0, asphaltBump.y * roughAmt + waterWaveSlope.y * 0.45)
+            + vec3(asphaltBump.x * roughAmt + waterWaveSlope.x * 0.45 * farMacroFade, 0.0, asphaltBump.y * roughAmt + waterWaveSlope.y * 0.45 * farMacroFade)
           );
 
           // Micro cavity AO inside concrete pores & expansion joints gives crisp 3D depth
@@ -1528,8 +1531,10 @@ window.HorizonWorld = (() => {
             }
           }
 
+          float sunScatter = pow(max(dot(-V, L), 0.0), 4.0) * (1.0 - inTunnel);
+          vec3 aerialFog = mix(uFogColor, mix(uFogColor, uSunColor, 0.55), sunScatter * 0.42);
           float fogFactor = (1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist)) * (1.0 - inTunnel * 0.78);
-          color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          color = mix(color, aerialFog, clamp(fogFactor, 0.0, 1.0));
 
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -1904,7 +1909,6 @@ window.HorizonWorld = (() => {
 
           float whitecap = smoothstep(0.36, 0.82, crestHeight * (0.72 + uWaveStrength * 0.35) + foamLace * 0.32)
                          * smoothstep(0.42, 1.25, uWaveStrength) * distAtten * foamLace * 0.62;
-
           vec3 toFrag = vWorldPos - uCarPos;
           float carDist = length(toFrag.xz);
 
@@ -1930,8 +1934,9 @@ window.HorizonWorld = (() => {
 
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
-            float rawGlitter = pow(NdotH, 560.0) * 2.8 * (0.45 + 0.55 * microFade) + pow(NdotH, 84.0) * 0.36 + pow(NdotH, 18.0) * 0.07;
-            color += uSunColor * (rawGlitter / (1.0 + rawGlitter * 0.55));
+            float glitterExp = mix(140.0, 520.0, microFade);
+            float rawGlitter = pow(NdotH, glitterExp) * (0.85 + 1.85 * microFade) + pow(NdotH, 68.0) * 0.34 + pow(NdotH, 16.0) * 0.08;
+            color += uSunColor * (rawGlitter / (1.0 + rawGlitter * 0.58));
 
             if (uHeadlightsOn > 0.5 && carDist < 72.0 && abs(toFrag.y) < 12.0) {
               vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
@@ -1952,8 +1957,11 @@ window.HorizonWorld = (() => {
           vec3 foamLit = vec3(0.88, 0.94, 0.99) * (0.42 + 0.58 * max(uSunColor.r, 0.35));
           color = mix(color, foamLit, totalFoam);
 
+          float sunScatter = pow(max(dot(-V, L), 0.0), 4.0);
+          vec3 aerialFog = mix(uFogColor, mix(uFogColor, uSunColor, 0.52), sunScatter * 0.45);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
-          color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          float horizonEase = smoothstep(950.0, 3400.0, camDist);
+          color = mix(color, aerialFog, clamp(max(fogFactor, horizonEase), 0.0, 1.0));
 
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -2993,7 +3001,7 @@ window.HorizonWorld = (() => {
       const pts = [];
       for (let x = 320; x <= 960; x += 10) pts.push(new THREE.Vector3(x, evalCableY(x), cz));
       const curve = new THREE.CatmullRomCurve3(pts);
-      scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.55, 6, false), cableMat));
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.64, 8, false), cableMat));
 
       for (let x = 340; x <= 940; x += 20) {
         if (Math.abs(x - 500) < 6 || Math.abs(x - 780) < 6) continue;
@@ -3001,7 +3009,7 @@ window.HorizonWorld = (() => {
         const dy = evalBridge(x).h;
         const h = cy - dy;
         if (h > 1.5) {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, h, 5), cableMat);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, h, 6), cableMat);
           rod.position.set(x, dy + h * 0.5, cz);
           scene.add(rod);
         }
@@ -3069,7 +3077,7 @@ window.HorizonWorld = (() => {
           const pTop = new THREE.Vector3(cfg.x + ox, pylonH - 6, midZ);
           const pBot = new THREE.Vector3(cfg.x + ox * 0.92, deckH, tz);
           const len = pTop.distanceTo(pBot);
-          const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, len, 5), cableMat);
+          const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, len, 6), cableMat);
           cable.position.copy(pTop).add(pBot).multiplyScalar(0.5);
           cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pBot.clone().sub(pTop).normalize());
           scene.add(cable);
@@ -3578,114 +3586,7 @@ window.HorizonWorld = (() => {
         } else if (sPierTop > 1.5 && mz >= -780) {
           pushOriented(pierBatch, 1280, (sPierTop - 4) * 0.5, mz, 2.4, sPierTop + 4, 2.4);
           addCircleCollider(1280, mz, 1.5, -2, sPierTop, false);
-        }function buildUrbanSkyway(cfg) {
-      const totalSpan = cfg.rampDownEnd - cfg.rampUpStart;
-      const segs = Math.max(40, Math.round(totalSpan / 9));
-      const samples = [];
-
-      for (let i = 0; i <= segs; i++) {
-        const c = cfg.rampUpStart + (i / segs) * totalSpan;
-        const { h, slope } = evalSkywayDeck(c, cfg);
-        const nLen = Math.hypot(slope, 1);
-        if (cfg.axis === "x") {
-          samples.push({ x: c, y: h, z: cfg.coord, rx: 0, rz: 1, nx: -slope / nLen, ny: 1 / nLen, nz: 0 });
-        } else {
-          samples.push({ x: cfg.coord, y: h, z: c, rx: -1, rz: 0, nx: 0, ny: 1 / nLen, nz: -slope / nLen });
         }
-      }
-
-      roadGroup.add(buildElevatedRibbon(samples, cfg.halfW, roadMatBridge));
-      if (cfg.axis === "x") {
-        roadSegments.push({ x1: cfg.rampUpStart, z1: cfg.coord, x2: cfg.rampDownEnd, z2: cfg.coord, w: cfg.halfW * 2, kind: "viaduct" });
-      } else {
-        roadSegments.push({ x1: cfg.coord, z1: cfg.rampUpStart, x2: cfg.coord, z2: cfg.rampDownEnd, w: cfg.halfW * 2, kind: "viaduct" });
-      }
-
-      for (let i = 0; i < segs; i++) {
-        const a = samples[i];
-        const b = samples[i + 1];
-        const mx = (a.x + b.x) * 0.5;
-        const my = (a.y + b.y) * 0.5;
-        const mz = (a.z + b.z) * 0.5;
-        const pierTop = Math.min(a.y, b.y) - 1.35;
-
-        if (cfg.axis === "x") {
-          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-          const pitch = Math.atan2(b.y - a.y, b.x - a.x);
-
-          pushOriented(girderBatch, mx, my - 1.12, cfg.coord, segLen + 0.35, 1.7, cfg.halfW * 2 + 1.6, 0, 0, pitch);
-          if (my > 5.0) {
-            [-1, 1].forEach((side) => {
-              const nz = cfg.coord + side * (cfg.halfW + 0.9);
-              if (!isMergeOpen(mx, nz, my, side) && !isMergeOpen(a.x, nz, a.y, side) && !isMergeOpen(b.x, nz, b.y, side)) {
-                pushOriented(skywayNeonBatch, mx, my - 0.65, nz, segLen + 0.2, 0.28, 0.22, 0, 0, pitch);
-              }
-            });
-          }
-
-          if (i % 2 === 0) catsEyeAmberBatch.push({ x: mx, y: my + 0.08, z: cfg.coord });
-          if (i % 6 === 2) {
-            const lampZ = cfg.coord - (cfg.halfW + 0.78);
-            if (!isMergeOpen(mx, lampZ, my, 0)) {
-              highwayLampBatch.push({ x: mx, y: my, z: lampZ, rotY: 0 });
-            }
-            if (pierTop > 4.0) {
-              [-1, 1].forEach((side) => {
-                const pz = cfg.coord + side * (cfg.halfW + 0.85);
-                if (isMergeOpen(mx, pz, my, 0) || isOnFlatRoad(mx, pz)) return;
-                pushOriented(pierBatch, mx, (pierTop - 3.0) * 0.5, pz, 1.1, pierTop + 3.0, 1.1);
-                addCircleCollider(mx, pz, 0.7, -2, pierTop, false);
-              });
-            }
-          }
-
-          [-1, 1].forEach((side) => {
-            const rz = cfg.coord + side * (cfg.halfW + 0.48);
-            if (isMergeOpen(mx, rz, my, side) || isMergeOpen(a.x, rz, a.y, side) || isMergeOpen(b.x, rz, b.y, side)) return;
-            pushOriented(barrierBatch, mx, my + 0.52, rz, segLen + 0.25, 1.04, 0.78, 0, 0, pitch);
-            pushOriented(railBatch, mx, my + 1.24, rz, segLen + 0.25, 0.2, 0.2, 0, 0, pitch);
-            addAABB(Math.min(a.x, b.x), Math.max(a.x, b.x), rz - 0.45, rz + 0.45, Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
-          });
-        } else {
-          const segLen = Math.hypot(b.z - a.z, b.y - a.y);
-          const pitch = -Math.atan2(b.y - a.y, b.z - a.z);
-
-          pushOriented(girderBatch, cfg.coord, my - 1.12, mz, cfg.halfW * 2 + 1.6, 1.7, segLen + 0.35, pitch, 0, 0);
-          if (my > 5.0) {
-            [-1, 1].forEach((side) => {
-              const nx = cfg.coord + side * (cfg.halfW + 0.9);
-              if (!isMergeOpen(nx, mz, my, side) && !isMergeOpen(nx, a.z, a.y, side) && !isMergeOpen(nx, b.z, b.y, side)) {
-                pushOriented(skywayNeonBatch, nx, my - 0.65, mz, 0.22, 0.28, segLen + 0.2, pitch, 0, 0);
-              }
-            });
-          }
-
-          if (i % 2 === 0) catsEyeAmberBatch.push({ x: cfg.coord, y: my + 0.08, z: mz });
-          if (i % 6 === 2) {
-            const lampX = cfg.coord + (cfg.halfW + 0.78);
-            if (!isMergeOpen(lampX, mz, my, 0)) {
-              highwayLampBatch.push({ x: lampX, y: my, z: mz, rotY: Math.PI / 2 });
-            }
-            if (pierTop > 4.0 && Math.abs(mz - SKYWAY_EW.coord) > 18) {
-              [-1, 1].forEach((side) => {
-                const px = cfg.coord + side * (cfg.halfW + 0.85);
-                if (isMergeOpen(px, mz, my, 0) || isOnFlatRoad(px, mz)) return;
-                pushOriented(pierBatch, px, (pierTop - 3.0) * 0.5, mz, 1.1, pierTop + 3.0, 1.1);
-                addCircleCollider(px, mz, 0.7, -2, pierTop, false);
-              });
-            }
-          }
-
-          [-1, 1].forEach((side) => {
-            const rx = cfg.coord + side * (cfg.halfW + 0.48);
-            if (isMergeOpen(rx, mz, my, side) || isMergeOpen(rx, a.z, a.y, side) || isMergeOpen(rx, b.z, b.y, side)) return;
-            pushOriented(barrierBatch, rx, my + 0.52, mz, 0.78, 1.04, segLen + 0.25, pitch, 0, 0);
-            pushOriented(railBatch, rx, my + 1.24, mz, 0.2, 0.2, segLen + 0.25, pitch, 0, 0);
-            addAABB(rx - 0.45, rx + 0.45, Math.min(a.z, b.z), Math.max(a.z, b.z), Math.min(a.y, b.y) - 1.5, Math.max(a.y, b.y) + 3.4, false);
-          });
-        }
-      }
-    }
         highwayLampBatch.push({ x: 1280 + (VIADUCT.halfW + 0.8), y: my, z: mz, rotY: Math.PI / 2 });
       }
 
@@ -5645,6 +5546,44 @@ window.HorizonWorld = (() => {
       buildInstanced(unitCylGeo, spireMetalMat, antennaList, false, false);
       buildInstanced(unitBoxGeo, neonMaterials[1], beaconList, false, false);
       buildInstanced(unitCylGeo, heliMat, heliList, false, true);
+
+      // Soft baked contact AO pads under every skyscraper (1 draw call, zero depth-buffer noise)
+      const aoCanvas = document.createElement("canvas");
+      aoCanvas.width = 128;
+      aoCanvas.height = 128;
+      const aCtx = aoCanvas.getContext("2d");
+      const aGrad = aCtx.createRadialGradient(64, 64, 24, 64, 64, 62);
+      aGrad.addColorStop(0.0, "rgba(4, 8, 16, 0.72)");
+      aGrad.addColorStop(0.68, "rgba(4, 8, 16, 0.45)");
+      aGrad.addColorStop(1.0, "rgba(4, 8, 16, 0.0)");
+      aCtx.fillStyle = aGrad;
+      aCtx.fillRect(0, 0, 128, 128);
+      const bldgAoTex = new THREE.CanvasTexture(aoCanvas);
+      const bldgAoMat = new THREE.MeshBasicMaterial({
+        map: bldgAoTex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const bldgAoGeo = new THREE.PlaneGeometry(1, 1);
+      bldgAoGeo.rotateX(-Math.PI / 2);
+
+      if (minimapBuildings.length) {
+        const aoInst = new THREE.InstancedMesh(bldgAoGeo, bldgAoMat, minimapBuildings.length);
+        aoInst.frustumCulled = false;
+        for (let i = 0; i < minimapBuildings.length; i++) {
+          const b = minimapBuildings[i];
+          dummy.position.set(b.x, 0.026, b.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(b.w + 7.5, 1, b.d + 7.5);
+          dummy.updateMatrix();
+          aoInst.setMatrixAt(i, dummy.matrix);
+        }
+        aoInst.instanceMatrix.needsUpdate = true;
+        groundGroup.add(aoInst);
+      }
     })();
 
     // Coastal Shoreline Riprap Boulders along island seawalls (breaks up flat seawall edges)
