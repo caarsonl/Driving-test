@@ -133,6 +133,7 @@ window.HorizonCars = (() => {
     const flames = [];
     let policeLightbar = null;
     let activeWingPivot = null;
+    const cockpitHideMeshes = [];
 
     if (carId === "formula") {
       // AEROFORMULA R1 — Smooth Tapered Nosecone, Sculpted Sidepods, Curved Halo & Multi-Element Wings
