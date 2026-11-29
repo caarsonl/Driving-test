@@ -1308,7 +1308,6 @@
   let cockpitRpmFill = null;
   let cockpitEye = { x: -0.34, y: 1.18, z: 0.05 };
   let cockpitHideMeshes = [];
-  const cockpitHideMeshes = [];
   const SHARED_CAR_MATS = new Set([
     bodyMat,
     secondaryWhiteMat,
