@@ -211,10 +211,13 @@
 
   // --- Self-Contained FXAA Anti-Aliasing + Dual-Pass Bloom & Filmic Grading ---
   const postProcess = (() => {
+    const supportsHalfFloatRT =
+      renderer.capabilities.isWebGL2 && Boolean(renderer.extensions.get("EXT_color_buffer_float"));
     const rtOpts = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      type: supportsHalfFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
     };
     const bw = Math.max(128, Math.floor(drawingBufferSize.x * 0.25));
     const bh = Math.max(128, Math.floor(drawingBufferSize.y * 0.25));
@@ -317,6 +320,7 @@
         uSunScreenPos: { value: new THREE.Vector2(0.5, 0.5) },
         uSunRayStrength: { value: 0.0 },
         uSunColor: { value: new THREE.Color(0xffb46b) },
+        uExposure: { value: 1.14 },
       },
       depthTest: false,
       depthWrite: false,
@@ -332,6 +336,7 @@
         uniform vec2 uSunScreenPos;
         uniform float uSunRayStrength;
         uniform vec3 uSunColor;
+        uniform float uExposure;
         varying vec2 vUv;
 
         float fxaaLuma(vec3 c) {
@@ -486,8 +491,9 @@
             col += sunAdd * uSunRayStrength;
           }
 
-          // Balanced single-pass tone roll-off + gentle shadow lift (keeps tarmac & shadows rich, never muddy)
-          col = col / (1.0 + max(col - vec3(0.78), vec3(0.0)) * 0.54);
+          // ACES Filmic tone mapping + dynamic exposure (consistent with RT: OFF renderer.toneMapping)
+          col *= max(0.05, uExposure);
+          col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col += (1.0 - smoothstep(0.0, 0.20, luma)) * 0.022;
           col = mix(vec3(luma), col, uUltraFX > 0.5 ? 1.10 : 1.05);
@@ -505,14 +511,16 @@
 
     return {
       resize(w, h) {
-        sceneTarget.setSize(w, h);
-        const nbw = Math.max(128, Math.floor(w * 0.25));
-        const nbh = Math.max(128, Math.floor(h * 0.25));
+        const sw = Math.max(1, Math.floor(w || 1));
+        const sh = Math.max(1, Math.floor(h || 1));
+        sceneTarget.setSize(sw, sh);
+        const nbw = Math.max(128, Math.floor(sw * 0.25));
+        const nbh = Math.max(128, Math.floor(sh * 0.25));
         bloomTargetA.setSize(nbw, nbh);
         bloomTargetB.setSize(nbw, nbh);
         brightBlurHMat.uniforms.uTexel.value.set(1 / nbw, 1 / nbh);
         blurVMat.uniforms.uTexel.value.set(1 / nbw, 1 / nbh);
-        compositeMat.uniforms.uInvRes.value.set(1 / w, 1 / h);
+        compositeMat.uniforms.uInvRes.value.set(1 / sw, 1 / sh);
       },
       render(
         mainScene,
@@ -541,6 +549,7 @@
         compositeMat.uniforms.uVignette.value = vignette;
         compositeMat.uniforms.uSunRayStrength.value = sunRayStrength;
         compositeMat.uniforms.uUltraFX.value = ultraFX ? 1.0 : 0.0;
+        compositeMat.uniforms.uExposure.value = renderer.toneMappingExposure;
         if (sunScreenPos) compositeMat.uniforms.uSunScreenPos.value.copy(sunScreenPos);
         if (sunColor) compositeMat.uniforms.uSunColor.value.copy(sunColor);
         quadMesh.material = compositeMat;
@@ -1019,6 +1028,28 @@
   // --- Persistent Player Profile (localStorage) ---
   const PROFILE_KEY = "vc3d_profile_v1";
 
+  function sanitizeCarProfile(carId, raw) {
+    const sp = VEHICLE_SPECS[carId] || VEHICLE_SPECS.gt;
+    const src = raw && typeof raw === "object" ? raw : {};
+    const validColor = (v, def) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : def);
+    const num = (v, def = 0) => (typeof v === "number" && isFinite(v) && v >= 0 ? v : def);
+    let bestSectors = null;
+    if (Array.isArray(src.bestSectors) && src.bestSectors.length === 3) {
+      bestSectors = src.bestSectors.map((v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null));
+    }
+    return {
+      odometerKm: num(src.odometerKm, 0),
+      topSpeedKmh: num(src.topSpeedKmh, 0),
+      bestLapSec: typeof src.bestLapSec === "number" && isFinite(src.bestLapSec) && src.bestLapSec > 0 ? src.bestLapSec : null,
+      bestSectors,
+      paintHex: validColor(src.paintHex, sp.defaultColor),
+      finishId: typeof src.finishId === "string" && src.finishId ? src.finishId : "metallic",
+      liveryId: typeof src.liveryId === "string" && src.liveryId ? src.liveryId : "clean",
+      accentHex: validColor(src.accentHex, "#f8fafc"),
+      dirtLevel: THREE.MathUtils.clamp(num(src.dirtLevel, 0), 0, 1),
+    };
+  }
+
   function loadProfile() {
     const fallback = {
       activeCarId: "gt",
@@ -1032,13 +1063,20 @@
       const raw = localStorage.getItem(PROFILE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+      const cleanCars = {};
+      if (parsed.cars && typeof parsed.cars === "object" && !Array.isArray(parsed.cars)) {
+        Object.keys(parsed.cars).forEach((cid) => {
+          if (VEHICLE_SPECS[cid]) cleanCars[cid] = sanitizeCarProfile(cid, parsed.cars[cid]);
+        });
+      }
       return {
         activeCarId: VEHICLE_SPECS[parsed.activeCarId] ? parsed.activeCarId : "gt",
         transmission: parsed.transmission === "MANUAL" ? "MANUAL" : "AUTO",
         rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : 2,
         fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
         dynamicCycle: Boolean(parsed.dynamicCycle),
-        cars: parsed.cars && typeof parsed.cars === "object" ? parsed.cars : {},
+        cars: cleanCars,
       };
     } catch (_) {
       return fallback;
@@ -1051,18 +1089,7 @@
 
   function getCarProfile(carId) {
     if (!profileStore.cars[carId]) {
-      const sp = VEHICLE_SPECS[carId] || VEHICLE_SPECS.gt;
-      profileStore.cars[carId] = {
-        odometerKm: 0,
-        topSpeedKmh: 0,
-        bestLapSec: null,
-        bestSectors: null,
-        paintHex: sp.defaultColor,
-        finishId: "metallic",
-        liveryId: "clean",
-        accentHex: "#f8fafc",
-        dirtLevel: 0,
-      };
+      profileStore.cars[carId] = sanitizeCarProfile(carId, null);
     }
     return profileStore.cars[carId];
   }
@@ -1554,7 +1581,8 @@
     if (mode === "splash") {
       p.mesh.material.color.setHex(getMistTint(0xdbeafe));
       p.baseAlpha = 0.42;
-      p.mesh.scale.setScalar(0.95);
+      p.baseScale = 0.95;
+      p.mesh.scale.setScalar(p.baseScale);
       p.maxLife = 0.46;
       p.life = p.maxLife;
       p.vx = (Math.random() - 0.5) * 5.2;
@@ -1565,7 +1593,8 @@
     } else if (mode === "spray") {
       p.mesh.material.color.setHex(getMistTint(0xcbd5e1));
       p.baseAlpha = 0.22;
-      p.mesh.scale.setScalar(0.85);
+      p.baseScale = 0.85;
+      p.mesh.scale.setScalar(p.baseScale);
       p.maxLife = 0.36;
       p.life = p.maxLife;
       p.vx = (Math.random() - 0.5) * 1.6;
@@ -1576,7 +1605,8 @@
     } else {
       p.mesh.material.color.setHex(getMistTint(0xe2e8f0));
       p.baseAlpha = 0.34;
-      p.mesh.scale.setScalar(1.0);
+      p.baseScale = 1.0;
+      p.mesh.scale.setScalar(p.baseScale);
       p.maxLife = 0.62;
       p.life = p.maxLife;
       p.vx = (Math.random() - 0.5) * 1.2;
@@ -1635,14 +1665,16 @@
   scene.add(dropletInst);
 
   const droplets = Array.from({ length: MAX_DROPLETS }, () => ({
-    x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4, scale: 1.0,
+    x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4, scale: 1.0, floorY: 0.04,
   }));
   let dropletCursor = 0;
+  let dropletsDirty = false;
   const _dropDummy = new THREE.Object3D();
   const _dropVelDir = new THREE.Vector3();
   const _dropUp = new THREE.Vector3(0, 1, 0);
 
   function spawnDropletBurst(x, y, z, outX, outZ, carVx, carVz, speed, count) {
+    dropletsDirty = true;
     for (let i = 0; i < count; i++) {
       const d = droplets[dropletCursor];
       dropletCursor = (dropletCursor + 1) % MAX_DROPLETS;
@@ -1652,6 +1684,7 @@
       d.x = x + outX * (0.1 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.35;
       d.y = y + 0.10 + Math.random() * 0.18;
       d.z = z + outZ * (0.1 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.35;
+      d.floorY = y + 0.04;
       d.vx = carVx * (0.28 + Math.random() * 0.35) + outX * outPush + (Math.random() - 0.5) * 2.2;
       d.vy = upPush;
       d.vz = carVz * (0.28 + Math.random() * 0.35) + outZ * outPush + (Math.random() - 0.5) * 2.2;
@@ -1662,6 +1695,7 @@
   }
 
   function updateDroplets(dt) {
+    if (!dropletsDirty) return;
     let anyAlive = false;
     const isNight = activeTimeState.nightMix > 0.65;
     dropletMat.color.setHex(isNight ? 0x94b8d8 : 0xedf7ff);
@@ -1669,7 +1703,6 @@
     for (let i = 0; i < MAX_DROPLETS; i++) {
       const d = droplets[i];
       if (d.life > 0) {
-        anyAlive = true;
         d.life -= dt;
         d.vy -= 15.8 * dt;
         d.vx *= Math.exp(-1.1 * dt);
@@ -1678,7 +1711,7 @@
         d.y += d.vy * dt;
         d.z += d.vz * dt;
 
-        if (d.y < 0.04) {
+        if (d.life <= 0 || d.y < d.floorY) {
           d.life = 0;
           _dropDummy.scale.set(0, 0, 0);
           _dropDummy.updateMatrix();
@@ -1686,6 +1719,7 @@
           continue;
         }
 
+        anyAlive = true;
         const r = Math.max(0, d.life / d.maxLife);
         const spd = Math.hypot(d.vx, d.vy, d.vz) || 0.01;
         _dropVelDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
@@ -1703,7 +1737,8 @@
       }
     }
     dropletInst.visible = anyAlive;
-    if (anyAlive) dropletInst.instanceMatrix.needsUpdate = true;
+    dropletInst.instanceMatrix.needsUpdate = true;
+    dropletsDirty = anyAlive;
   }
 
   function spawnPuddleFan(x, y, z, outX, outZ, carVx, carVz, speed) {
@@ -1715,7 +1750,8 @@
     p.mesh.position.set(x + outX * 0.22, y + 0.16, z + outZ * 0.22);
     p.mesh.visible = true;
     p.baseAlpha = 0.54;
-    p.mesh.scale.setScalar(0.95 + Math.min(1.1, speed * 0.025));
+    p.baseScale = 0.95 + Math.min(1.1, speed * 0.025);
+    p.mesh.scale.setScalar(p.baseScale);
     p.maxLife = 0.28 + Math.random() * 0.16;
     p.life = p.maxLife;
     const fanPush = 2.8 + Math.min(7.8, speed * 0.24) * (0.75 + Math.random() * 0.45);
@@ -1756,9 +1792,11 @@
 
   const sparkPool = [];
   for (let i = 0; i < MAX_SPARKS; i++) {
-    sparkPool.push({ x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4 });
+    sparkPool.push({ x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4, floorY: 0.06 });
   }
   let sparkCursor = 0;
+  let sparkFrameTag = -1;
+  let sparkFrameBudget = 0;
 
   const sparkLight = new THREE.PointLight(0xff9a2e, 0, 18, 2);
   sparkLight.position.set(0, -100, 0);
@@ -1767,13 +1805,20 @@
   const sparkFlashPos = new THREE.Vector3(0, -100, 0);
 
   function spawnCollisionSparks(x, y, z, nx, nz, inheritVx, inheritVz, count, power) {
-    for (let i = 0; i < count; i++) {
+    if (sparkFrameTag !== frameCounter) {
+      sparkFrameTag = frameCounter;
+      sparkFrameBudget = 24;
+    }
+    const emitCount = Math.min(count, sparkFrameBudget);
+    sparkFrameBudget -= emitCount;
+    for (let i = 0; i < emitCount; i++) {
       const s = sparkPool[sparkCursor];
       sparkCursor = (sparkCursor + 1) % MAX_SPARKS;
       const spread = 3.5 + power * 0.42;
       s.x = x + (Math.random() - 0.5) * 0.35;
       s.y = y + 0.35 + Math.random() * 0.55;
       s.z = z + (Math.random() - 0.5) * 0.35;
+      s.floorY = y + 0.05;
       s.vx = inheritVx * 0.45 + nx * (2.5 + Math.random() * spread) + (Math.random() - 0.5) * spread * 1.1;
       s.vy = 2.2 + Math.random() * (3.5 + power * 0.25);
       s.vz = inheritVz * 0.45 + nz * (2.5 + Math.random() * spread) + (Math.random() - 0.5) * spread * 1.1;
@@ -1799,7 +1844,7 @@
         s.y += s.vy * dt;
         s.z += s.vz * dt;
 
-        const floorY = Math.max(0.06, sparkFlashPos.y - 0.65);
+        const floorY = s.floorY;
         if (s.y < floorY && s.vy < 0) {
           s.y = floorY;
           s.vy = -s.vy * 0.46;
@@ -2064,10 +2109,19 @@
       if (this.userMuted || this.enabled) return;
       this.init();
       if (!this.ctx) return;
-      if (this.ctx.state === "suspended") this.ctx.resume();
-      this.enabled = true;
-      soundLabel.textContent = "ON";
-      soundBtn.classList.add("active");
+      const markReady = () => {
+        if (this.userMuted || this.enabled || !this.ctx || this.ctx.state !== "running") return;
+        this.enabled = true;
+        soundLabel.textContent = "ON";
+        soundBtn.classList.add("active");
+      };
+      if (this.ctx.state === "running") {
+        markReady();
+      } else if (this.ctx.state === "suspended") {
+        try {
+          Promise.resolve(this.ctx.resume()).then(markReady).catch(() => {});
+        } catch (_) {}
+      }
     },
 
     toggle() {
@@ -2459,8 +2513,10 @@
     profileDirty = true;
     const lbl = document.getElementById("cycle-label");
     const btn = document.getElementById("btn-cycle");
+    const timeLbl = document.getElementById("time-label");
     if (lbl) lbl.textContent = dynamicCycle ? "AUTO" : "OFF";
     if (btn) btn.classList.toggle("active", dynamicCycle);
+    if (timeLbl) timeLbl.textContent = dynamicCycle ? formatClock24(timeOfDay) : activeTimeState.name;
     showBanner(dynamicCycle ? "DYNAMIC 24H CYCLE: ON" : "DYNAMIC 24H CYCLE: OFF");
   }
 
@@ -2587,6 +2643,7 @@
   const _envAmbRoad = new THREE.Color();
   const _envWaterDeep = new THREE.Color();
   const _envWaterShallow = new THREE.Color();
+  const _envHemiGroundMix = new THREE.Color(0x334155);
   const _envSunDir = new THREE.Vector3();
 
   function syncDynamicEnvironment() {
@@ -2628,7 +2685,7 @@
     }
 
     hemiLight.color.setHex(t.hemiSky);
-    hemiLight.groundColor.setHex(t.hemiGround).lerp(new THREE.Color(0x334155), 0.35);
+    hemiLight.groundColor.setHex(t.hemiGround).lerp(_envHemiGroundMix, 0.35);
     hemiLight.intensity = (t.hemiIntensity + 0.22) * (0.72 + 0.28 * w.skyDarken);
 
     fillLight.color.setHex(t.name === "SUNSET" ? 0x93b4f5 : t.name === "NIGHT" ? 0x3b659e : 0xbfe0ff);
@@ -2648,7 +2705,8 @@
     world.setRoadUniform("uHeadlightsOn", headlightsOn ? 1.0 : 0.0);
     world.setRoadUniform("uRainIntensity", w.rainIntensity);
     const hasPlanarRT = rtEnabled && RT_PRESETS[rtLevelIdx].planarScale > 0;
-    world.setRoadUniform("uRTEnabled", hasPlanarRT ? 1.0 : 0.0);
+    const roadPlanarActive = hasPlanarRT && !car.inTunnel && car.y > -1.2;
+    world.setRoadUniform("uRTEnabled", roadPlanarActive ? 1.0 : 0.0);
 
     _envWaterDeep.setHex(t.waterDeep).multiplyScalar(0.75 + 0.25 * w.skyDarken);
     _envWaterShallow.setHex(t.waterShallow).multiplyScalar(0.75 + 0.25 * w.skyDarken);
@@ -2721,6 +2779,15 @@
     cubeRigs = [makeCubeRig(size), makeCubeRig(size)];
     cubeReadIdx = 0;
     cubeRenderTarget = cubeRigs[cubeReadIdx].rt;
+    lastCubeFrame = -999;
+  }
+
+  function setMatEnvMap(m, tex, intensity) {
+    const hadEnv = Boolean(m.envMap);
+    const hasEnv = Boolean(tex);
+    m.envMap = tex;
+    m.envMapIntensity = intensity;
+    if (hadEnv !== hasEnv) m.needsUpdate = true;
   }
 
   function applyEnvironment() {
@@ -2731,7 +2798,8 @@
 
     const fpsMode = FPS_MODES[fpsModeIdx];
     const scaleMult = fpsMode === "MAX" ? 0.88 : fpsMode === "AUTO" ? dynScale : 1.0;
-    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio, rt.dprCap) * scaleMult);
+    const minDpr = fpsMode === "OFF" ? 1.0 : 0.72;
+    const dpr = Math.max(minDpr, Math.min(window.devicePixelRatio || 1, rt.dprCap) * scaleMult);
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.03) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2742,7 +2810,11 @@
     }
 
     if (rt.enabled && rt.planarScale > 0) {
-      const pScale = rt.planarScale * (fpsMode === "MAX" ? 0.58 : Math.min(1.0, scaleMult + 0.08));
+      const basePlanar =
+        window.HorizonControls && window.HorizonControls.isTouchDevice
+          ? Math.min(0.5, rt.planarScale)
+          : rt.planarScale;
+      const pScale = basePlanar * (fpsMode === "MAX" ? 0.58 : Math.min(1.0, scaleMult + 0.08));
       const rw = Math.max(192, Math.floor(window.innerWidth * pScale));
       const rh = Math.max(192, Math.floor(window.innerHeight * pScale));
       if (Math.abs(reflTarget.width - rw) > 8 || Math.abs(reflTarget.height - rh) > 8) {
@@ -2764,37 +2836,35 @@
       m.emissiveIntensity = t.windowGlow;
       const isGlass = world.glassFacadeMats && world.glassFacadeMats.includes(m);
       if (!isGlass) {
-        m.envMap = rt.allBldgEnv > 0 ? cubeRenderTarget.texture : null;
-        m.envMapIntensity = rt.allBldgEnv || 0.0;
-        m.needsUpdate = true;
+        setMatEnvMap(m, rt.allBldgEnv > 0 ? cubeRenderTarget.texture : null, rt.allBldgEnv || 0.0);
       }
     });
     world.neonMaterials.forEach((m) => (m.emissiveIntensity = t.neonGlow * (rt.ultraFX ? 1.18 : 1.0)));
 
     if (world.glassFacadeMats) {
       world.glassFacadeMats.forEach((m) => {
-        m.envMap = rt.enabled && rt.glassEnv > 0 ? cubeRenderTarget.texture : null;
-        m.envMapIntensity = rt.glassEnv;
-        m.needsUpdate = true;
+        setMatEnvMap(m, rt.enabled && rt.glassEnv > 0 ? cubeRenderTarget.texture : null, rt.glassEnv);
       });
     }
     if (world.aiGlassMat) {
-      world.aiGlassMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-      world.aiGlassMat.envMapIntensity = rt.ultraFX ? 1.8 : rt.enabled ? 0.95 : 0.0;
-      world.aiGlassMat.needsUpdate = true;
+      setMatEnvMap(
+        world.aiGlassMat,
+        rt.enabled ? cubeRenderTarget.texture : null,
+        rt.ultraFX ? 1.8 : rt.enabled ? 0.95 : 0.0
+      );
     }
     if (world.envReflectiveMats) {
       world.envReflectiveMats.forEach((m) => {
-        m.envMap = rt.enabled && rt.cubeSize > 0 ? cubeRenderTarget.texture : null;
-        m.envMapIntensity = rt.ultraFX ? 1.05 : rt.enabled ? 0.65 : 0.0;
-        m.needsUpdate = true;
+        setMatEnvMap(
+          m,
+          rt.enabled && rt.cubeSize > 0 ? cubeRenderTarget.texture : null,
+          rt.ultraFX ? 1.05 : rt.enabled ? 0.65 : 0.0
+        );
       });
     }
     if (world.sidewalkMat) {
-      world.sidewalkMat.envMap = rt.ultraFX ? cubeRenderTarget.texture : null;
-      world.sidewalkMat.envMapIntensity = rt.ultraFX ? 0.22 : 0.0;
       world.sidewalkMat.roughness = rt.ultraFX ? 0.80 : 0.88;
-      world.sidewalkMat.needsUpdate = true;
+      setMatEnvMap(world.sidewalkMat, rt.ultraFX ? cubeRenderTarget.texture : null, rt.ultraFX ? 0.22 : 0.0);
     }
 
     const fpsBtn = document.getElementById("btn-fps");
@@ -2809,18 +2879,12 @@
 
     applyPaintFinish();
 
-    secondaryWhiteMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-    secondaryWhiteMat.envMapIntensity = rt.carEnv * 0.8;
-    secondaryWhiteMat.needsUpdate = true;
+    setMatEnvMap(secondaryWhiteMat, rt.enabled ? cubeRenderTarget.texture : null, rt.carEnv * 0.8);
 
-    cabinMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-    cabinMat.envMapIntensity = rt.carEnv * 1.15;
     cabinMat.roughness = rt.enabled ? 0.04 : 0.45;
-    cabinMat.needsUpdate = true;
+    setMatEnvMap(cabinMat, rt.enabled ? cubeRenderTarget.texture : null, rt.carEnv * 1.15);
 
-    chromeMat.envMap = rt.enabled ? cubeRenderTarget.texture : null;
-    chromeMat.envMapIntensity = rt.carEnv * 0.95;
-    chromeMat.needsUpdate = true;
+    setMatEnvMap(chromeMat, rt.enabled ? cubeRenderTarget.texture : null, rt.carEnv * 0.95);
 
     world.setRoadUniform("uReflBoost", rt.reflBoost);
     world.setWaterUniform("uReflBoost", rt.reflBoost);
@@ -2833,7 +2897,7 @@
     volumetricBeams.forEach((b) => (b.visible = rt.enabled && headlightsOn));
     if (headSpot) headSpot.intensity = rt.enabled && headlightsOn ? 3.4 : headlightsOn ? 1.4 : 0;
 
-    document.getElementById("time-label").textContent = dynamicCycle ? formatClock24(timeOfDay) : TIME_PRESETS[timeIndex].name;
+    document.getElementById("time-label").textContent = dynamicCycle ? formatClock24(timeOfDay) : activeTimeState.name;
     const cycLbl = document.getElementById("cycle-label");
     const cycBtn = document.getElementById("btn-cycle");
     if (cycLbl) cycLbl.textContent = dynamicCycle ? "AUTO" : "OFF";
@@ -3053,6 +3117,7 @@
     fpsModeIdx = (fpsModeIdx + 1) % FPS_MODES.length;
     profileStore.fpsModeIdx = fpsModeIdx;
     profileDirty = true;
+    lastCubeFrame = -999;
     dynScale = 1.0;
     applyEnvironment();
     const m = FPS_MODES[fpsModeIdx];
@@ -3246,6 +3311,16 @@
 
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
+  });
+
+  function clearKeys() {
+    for (const code in keys) {
+      keys[code] = false;
+    }
+  }
+  window.addEventListener("blur", clearKeys);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearKeys();
   });
 
   window.addEventListener("pointerdown", (e) => {
@@ -3748,6 +3823,15 @@
     resetSkidRibbon();
     if (world.resetWaterSim) world.resetWaterSim(renderer, x, z);
     pendingWaterImpact = 0;
+    if (circuitState) {
+      circuitState.prevRelDist = null;
+      circuitState.lapNumber = 0;
+      circuitState.lapTime = 0;
+      circuitState.sectorStartTime = 0;
+      circuitState.sectorIdx = 0;
+      if (lapNumEl) lapNumEl.textContent = "OUT LAP";
+      resetSectorPills();
+    }
 
     const fx = -Math.sin(car.heading);
     const fz = -Math.cos(car.heading);
@@ -5172,7 +5256,7 @@
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += p.vz * dt;
         const ratio = Math.max(0, p.life / p.maxLife);
-        p.mesh.scale.setScalar(0.75 + (1 - ratio) * (p.grow || 1.4));
+        p.mesh.scale.setScalar((p.baseScale || 1.0) * (0.75 + (1 - ratio) * (p.grow || 1.4)));
         p.mesh.material.opacity = ratio * (p.baseAlpha || 0.3);
         if (p.life <= 0) p.mesh.visible = false;
       }
@@ -5412,16 +5496,11 @@
           : isl.id === "pinecrest" ? "#152b24"
           : isl.id === "kuroshio" ? "#1b1533"
           : isl.id === "solara" ? "#292d22"
-          : isl.id ===isl.id === "palm" ? "#1c3b30"
-          : isl.id === "pinecrest" ? "#152b24"
-          : isl.id === "kuroshio" ? "#1b1533"
-          : isl.id === "solara" ? "#292d22"
           : isl.id === "apexia" ? "#121f38"
           : isl.id === "redrock" ? "#3b2219"
           : isl.id === "glacier" ? "#243a4d"
           : isl.id === "portwest" ? "#192633"
           : isl.id === "aeroport" ? "#1a2433"
-          : "#111b2e"; "apexia" ? "#121f38"
           : "#111b2e";
       fullMapCtx.strokeStyle = "rgba(125, 211, 252, 0.28)";
       fullMapCtx.lineWidth = 1.25;
@@ -5584,21 +5663,32 @@
   document.getElementById("btn-map-clear").addEventListener("click", () => clearGPSDestination());
   document.getElementById("btn-gps-clear").addEventListener("click", () => clearGPSDestination());
   document.getElementById("minimap-panel").addEventListener("click", () => toggleMap(true));
+  function samplePinSurface(px, pz, heading = 0) {
+    const isSubseaPin =
+      px >= 1515 && px <= 1545 &&
+      pz >= -830 && pz <= -298;
+    const isUnderwayPin =
+      px >= 155 && px <= 175 &&
+      pz >= -168 && pz <= 214 &&
+      Math.abs(pz) > 14 &&
+      Math.abs(pz - 60) > 14 &&
+      Math.abs(pz - 120) > 12;
+
+    if (isSubseaPin || isUnderwayPin) {
+      let surf = world.sampleSurface(px, pz, isSubseaPin ? -3.0 : -2.0, heading);
+      if (!surf.onRoad) {
+        const rampSurf = world.sampleSurface(px, pz, 1.5, heading);
+        if (rampSurf.onRoad) surf = rampSurf;
+      }
+      return surf;
+    }
+    return world.sampleSurface(px, pz, 38, heading);
+  }
+
   if (btnMapWarp) {
     btnMapWarp.addEventListener("click", () => {
       if (!gpsDest) return;
-      const isSubseaPin =
-        gpsDest.x >= 1515 && gpsDest.x <= 1545 &&
-        gpsDest.z >= -830 && gpsDest.z <= -298;
-      const isUnderwayPin =
-        gpsDest.x >= 155 && gpsDest.x <= 175 &&
-        gpsDest.z >= -168 && gpsDest.z <= 214 &&
-        Math.abs(gpsDest.z) > 14 &&
-        Math.abs(gpsDest.z - 60) > 14 &&
-        Math.abs(gpsDest.z - 120) > 12;
-
-      const probeY = isSubseaPin ? -3.0 : isUnderwayPin ? -2.0 : 38;
-      const surf = world.sampleSurface(gpsDest.x, gpsDest.z, probeY, car.heading);
+      const surf = samplePinSurface(gpsDest.x, gpsDest.z, car.heading);
       const spawnY = surf.onRoad ? surf.height + 0.2 : Math.max(0.2, surf.height + 0.2);
       teleportCar(gpsDest.x, spawnY, gpsDest.z, car.heading, `ARRIVED: ${gpsDest.name}`);
       clearGPSDestination(true);
@@ -5692,6 +5782,7 @@
     let segStartX = car.x;
     let segStartZ = car.z;
     let segAccum = 0;
+    let chevronProbeY = car.y + 1.5;
 
     for (let i = 0; i < gpsPath.length && chevIdx < MAX_GPS_CHEVRONS; i++) {
       const endX = gpsPath[i].x;
@@ -5699,13 +5790,14 @@
       const segLen = Math.hypot(endX - segStartX, endZ - segStartZ);
       if (segLen > 1.0) {
         const yaw = Math.atan2(-(endX - segStartX), -(endZ - segStartZ));
-        let d = Math.max(8.0, flowOffset) - (segAccum % spacing);
-        if (d < 0) d += spacing;
+        let d = (((flowOffset - (segAccum % spacing)) % spacing) + spacing) % spacing;
+        if (i === 0 && d < 6.0) d += spacing;
         while (d < segLen && chevIdx < MAX_GPS_CHEVRONS) {
           const t = d / segLen;
           const cx = segStartX + (endX - segStartX) * t;
           const cz = segStartZ + (endZ - segStartZ) * t;
-          const surf = world.sampleSurface(cx, cz, car.y + 8, yaw);
+          const surf = world.sampleSurface(cx, cz, chevronProbeY, yaw);
+          if (surf.onRoad) chevronProbeY = surf.height + 1.5;
           const m = gpsChevrons[chevIdx++];
           m.visible = true;
           m.position.set(cx, surf.height + 0.34, cz);
@@ -5722,9 +5814,9 @@
       gpsChevrons[i].visible = false;
     }
 
-    const destSurf = world.sampleSurface(gpsDest.x, gpsDest.z, 38, 0);
+    const destSurf = samplePinSurface(gpsDest.x, gpsDest.z, 0);
     destBeaconGroup.visible = true;
-    destBeaconGroup.position.set(gpsDest.x, Math.max(0, destSurf.height), gpsDest.z);
+    destBeaconGroup.position.set(gpsDest.x, destSurf.onRoad ? destSurf.height : Math.max(0, destSurf.height), gpsDest.z);
     const pulse = 0.88 + 0.24 * Math.sin(elapsed * 5.0);
     destRing.scale.set(pulse, pulse, 1);
   }
@@ -5779,6 +5871,8 @@
   onCarSwapped = (carId) => {
     const best = circuitState.bestLapsByCar[carId] || null;
     if (lapBestEl) lapBestEl.textContent = formatLapTime(best);
+    circuitState.lastLap = null;
+    if (lapLastEl) lapLastEl.textContent = formatLapTime(null);
     circuitState.lapNumber = 0;
     circuitState.lapTime = 0;
     circuitState.sectorStartTime = 0;
@@ -5830,7 +5924,7 @@
       const prev = circuitState.prevRelDist;
 
       if (prev > totalLen * 0.8 && relDist < totalLen * 0.2) {
-        if (circuitState.lapNumber >= 1 && circuitState.lapTime > 12.0) {
+        if (circuitState.lapNumber >= 1 && circuitState.sectorIdx === 2 && circuitState.lapTime > 12.0) {
           const s3Time = circuitState.lapTime - circuitState.sectorStartTime;
           const bestSecs = circuitState.bestSectorsByCar[activeCarId] || [Infinity, Infinity, Infinity];
           const isBestS3 = s3Time < bestSecs[2];
@@ -6006,8 +6100,10 @@
       const orbitH = activeSpec.isSixWheel ? 3.8 : 2.6;
       const ang = car.heading + elapsed * 0.45;
       _camDesiredPos.set(car.x + Math.sin(ang) * orbitR, car.y + orbitH, car.z + Math.cos(ang) * orbitR);
+      clampTunnelCam(_camDesiredPos);
       _camDesiredLook.set(car.x, car.y + (activeSpec.isSixWheel ? 1.6 : 1.0), car.z);
       camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-5 * dt));
+      clampTunnelCam(camPosCurrent);
       camLookCurrent.lerp(_camDesiredLook, 1 - Math.exp(-6 * dt));
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
@@ -6130,6 +6226,7 @@
       _camDesiredPos.set(car.x - orbitDirX * orbitD, car.y + orbitH, car.z - orbitDirZ * orbitD);
       clampTunnelCam(_camDesiredPos);
       camPosCurrent.lerp(_camDesiredPos, 1 - Math.exp(-5 * dt));
+      clampTunnelCam(camPosCurrent);
       camLookCurrent.set(car.x, car.y + 1.1, car.z);
       camera.position.copy(camPosCurrent);
       camera.lookAt(camLookCurrent);
@@ -6719,15 +6816,18 @@
   bindButton("btn-reset", resetCar);
 
   window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (w < 1 || h < 1) return;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(w, h);
 
     const rt = RT_PRESETS[rtLevelIdx];
     const activeReflScale = rt.enabled ? (controls && controls.isTouchDevice ? Math.min(0.5, rt.planarScale) : rt.planarScale) : 0.36;
     reflTarget.setSize(
-      Math.max(256, Math.floor(window.innerWidth * activeReflScale)),
-      Math.max(256, Math.floor(window.innerHeight * activeReflScale))
+      Math.max(256, Math.floor(w * activeReflScale)),
+      Math.max(256, Math.floor(h * activeReflScale))
     );
     renderer.getDrawingBufferSize(drawingBufferSize);
     postProcess.resize(drawingBufferSize.x, drawingBufferSize.y);
@@ -6807,8 +6907,12 @@
 
     if (controls) controls.poll(dt);
 
-    updateDynamicCycle(dt);
-    updateLiveWeather(dt);
+    const modalPaused = garageOpen || mapOpen;
+
+    if (!modalPaused) {
+      updateDynamicCycle(dt);
+      updateLiveWeather(dt);
+    }
     syncDynamicEnvironment();
 
     const weather = liveWeather;
@@ -6818,29 +6922,40 @@
     world.setRoadUniform("uTime", elapsed);
     world.setWaterUniform("uTime", elapsed);
 
-    updateRoadMoisture(dt);
-    const effectiveRoadWet = Math.max(roadMoisture, puddleLevel * 0.65);
-    world.updateTrafficAndBoats(dt, elapsed, car, weather.waveStrength, effectiveRoadWet, trafficEnabled);
-    if (world.updatePedestrians) {
-      world.updatePedestrians(dt, elapsed, car, trafficEnabled, activeSpec, weather.rainIntensity);
+    let vLong = 0;
+    let usingNitro = false;
+    if (!modalPaused) {
+      updateRoadMoisture(dt);
+      const effectiveRoadWet = Math.max(roadMoisture, puddleLevel * 0.65);
+      world.updateTrafficAndBoats(dt, elapsed, car, weather.waveStrength, effectiveRoadWet, trafficEnabled);
+      if (world.updatePedestrians) {
+        world.updatePedestrians(dt, elapsed, car, trafficEnabled, activeSpec, weather.rainIntensity);
+      }
+      if (world.updateLivingWorld) {
+        world.updateLivingWorld(dt, elapsed, car, activeSpec, (propKind, hitSpd) => {
+          if (propKind === "hydrant") {
+            audio.playWaterSplash(Math.max(12, hitSpd));
+            showBanner("HYDRANT GEYSER!");
+          } else {
+            audio.playImpact(Math.max(6, hitSpd * 0.45));
+          }
+          if (controls) controls.rumble(0.28, 0.42, 90);
+        });
+      }
+      const phys = updatePhysics(dt, elapsed);
+      vLong = phys.vLong;
+      usingNitro = phys.usingNitro;
+      updateGPS(dt, elapsed);
+      updateCircuitTiming(dt);
+      updateSparks(dt);
+      updateDroplets(dt);
+    } else {
+      world.skyDome.position.set(car.x, 0, car.z);
+      updateTexelSnappedSun(car.x, car.y, car.z, timePreset.sunPos);
+      audio.update(activeSpec.idleRpm || 850, 0, 0, 0, false, false, false, weather.rainAudio, 0, car.inTunnel, elapsed, 0);
     }
-    if (world.updateLivingWorld) {
-      world.updateLivingWorld(dt, elapsed, car, activeSpec, (propKind, hitSpd) => {
-        if (propKind === "hydrant") {
-          audio.playWaterSplash(Math.max(12, hitSpd));
-          showBanner("HYDRANT GEYSER!");
-        } else {
-          audio.playImpact(Math.max(6, hitSpd * 0.45));
-        }
-        if (controls) controls.rumble(0.28, 0.42, 90);
-      });
-    }
-    const { vLong, usingNitro } = updatePhysics(dt, elapsed);
-    updateGPS(dt, elapsed);
-    updateCircuitTiming(dt);
-    updateSparks(dt);
-    updateDroplets(dt);
     updateCamera(dt, vLong, usingNitro, elapsed);
+    camera.updateMatrixWorld();
 
     const flash = world.updateWeather(dt, weather, camera.position, car, car.inTunnel, () => audio.playThunder());
     flashOverlay.style.opacity = car.inTunnel ? "0" : (flash * 0.65).toFixed(3);

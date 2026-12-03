@@ -177,8 +177,8 @@ window.HorizonRoads = (() => {
         [1014, 0.0, -138.0],
         [1048, 0.0, -140.0],
       ],
-      gpsConnectStart: "br_e",
-      gpsConnectEnd: "p_1080_0",
+      gpsConnectStart: "br_palm_div",
+      gpsConnectEnd: "cr_palm_roundabout_20",
     },
     {
       id: "metro_underway",
@@ -284,8 +284,10 @@ window.HorizonRoads = (() => {
         const a = (k / 12) * Math.PI * 2;
         return [1080 + Math.cos(a) * 32, 0.0, -140 + Math.sin(a) * 32];
       }),
-      gpsConnectStart: "p_1080_0",
-      gpsConnectEnd: "p_1080_n",
+      gpsExtraLinks: [
+        ["cr_palm_roundabout_10", "p_1080_0"],
+        ["cr_palm_roundabout_30", "p_1080_n"],
+      ],
     },
     {
       id: "palm_diagonal",
@@ -302,8 +304,8 @@ window.HorizonRoads = (() => {
         [1190, 0.0, -262],
         [1190, 0.0, -280],
       ],
-      gpsConnectStart: "p_1080_n",
-      gpsConnectEnd: "p_1280_n",
+      gpsConnectStart: "cr_palm_roundabout_35",
+      gpsConnectEnd: "p_1190_n",
     },
     {
       id: "palm_corniche",
@@ -344,6 +346,7 @@ window.HorizonRoads = (() => {
       lowGuardrail: true,
       neonIdx: 2,
       piers: true,
+      minPierY: 3.4,
       pts: [
         [-1080, 0.0, 520],
         [-1106, 0.0, 520],
@@ -638,7 +641,7 @@ window.HorizonRoads = (() => {
   }
 
   // Upward-facing (+Y) ribbon: ground ends sit at y=0.024 (tucked cleanly under flat streets & intersections)
-  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0, groundRibbonY = 0.024) {
+  function buildSplineRibbon(samples, halfW, mat, tileLen = 20.0, groundRibbonY = 0.024, elevRibbonY = 0.04) {
     const positions = [];
     const normals = [];
     const uvs = [];
@@ -654,7 +657,7 @@ window.HorizonRoads = (() => {
       const rz = s.z + s.rz * s.rightOff;
 
       const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : smooth01(-s.y / 0.5);
-      const yOff = THREE.MathUtils.lerp(groundRibbonY, 0.04, elevBlend);
+      const yOff = THREE.MathUtils.lerp(groundRibbonY, elevRibbonY, elevBlend);
 
       const curW = Math.max(0.05, s.leftOff + s.rightOff);
       const ratio = THREE.MathUtils.clamp(curW / fullW, 0.01, 1.0);
@@ -841,6 +844,22 @@ window.HorizonRoads = (() => {
         const deckIdx = [];
         const slabDepth = 1.65;
 
+        function pushOutwardQuad(ia, ib, ic, id, outX, outY, outZ) {
+          const ax = deckPos[ia * 3], ay = deckPos[ia * 3 + 1], az = deckPos[ia * 3 + 2];
+          const bx = deckPos[ib * 3], by = deckPos[ib * 3 + 1], bz = deckPos[ib * 3 + 2];
+          const cx = deckPos[ic * 3], cy = deckPos[ic * 3 + 1], cz = deckPos[ic * 3 + 2];
+          const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+          const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+          const nx = e1y * e2z - e1z * e2y;
+          const ny = e1z * e2x - e1x * e2z;
+          const nz = e1x * e2y - e1y * e2x;
+          if (nx * outX + ny * outY + nz * outZ >= 0) {
+            deckIdx.push(ia, ib, ic, ia, ic, id);
+          } else {
+            deckIdx.push(ia, ic, ib, ia, id, ic);
+          }
+        }
+
         for (let i = 0; i < goreSlices.length; i++) {
           const g = goreSlices[i];
           gorePos.push(g.hx, g.s.y + 0.048, g.hz, g.ix, g.s.y + 0.048, g.iz);
@@ -862,9 +881,14 @@ window.HorizonRoads = (() => {
 
             const db = (i - 1) * 4;
             const dn = i * 4;
-            deckIdx.push(db + 2, dn + 2, db + 3, db + 3, dn + 2, dn + 3);
-            deckIdx.push(db + 0, db + 2, dn + 0, dn + 0, db + 2, dn + 2);
-            deckIdx.push(db + 1, dn + 1, db + 3, db + 3, dn + 1, dn + 3);
+            const midHIx = (p.ix + g.ix - p.hx - g.hx) * 0.5;
+            const midHIz = (p.iz + g.iz - p.hz - g.hz) * 0.5;
+            // Bottom face (-Y)
+            pushOutwardQuad(db + 2, dn + 2, dn + 3, db + 3, 0, -1, 0);
+            // H-side wall (faces away from I)
+            pushOutwardQuad(db + 0, dn + 0, dn + 2, db + 2, -midHIx, 0, -midHIz);
+            // I-side wall (faces away from H)
+            pushOutwardQuad(db + 1, db + 3, dn + 3, dn + 1, midHIx, 0, midHIz);
 
             goreQuads.push({
               ax: p.hx, az: p.hz,
@@ -881,8 +905,13 @@ window.HorizonRoads = (() => {
           }
         }
 
-        const lastD = (goreSlices.length - 1) * 4;
-        deckIdx.push(lastD + 0, lastD + 1, lastD + 2, lastD + 1, lastD + 3, lastD + 2);
+        const lastIdx = goreSlices.length - 1;
+        const lastD = lastIdx * 4;
+        const prevS = goreSlices[lastIdx - 1];
+        const lastS = goreSlices[lastIdx];
+        const endOutX = (lastS.hx + lastS.ix - prevS.hx - prevS.ix) * 0.5;
+        const endOutZ = (lastS.hz + lastS.iz - prevS.hz - prevS.iz) * 0.5;
+        pushOutwardQuad(lastD + 0, lastD + 1, lastD + 3, lastD + 2, endOutX, 0, endOutZ);
 
         const gGeo = new THREE.BufferGeometry();
         gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gorePos, 3));
@@ -964,7 +993,8 @@ window.HorizonRoads = (() => {
     const pierBatch = [];
     const ceilingStripBatch = [];
     const wallStripBatch = [];
-    const neonBatch = [];
+    const neonBatches = new Map();
+    const pendingGpsLinks = [];
 
     const allSegments = [];
     const segGrid = new Map();
@@ -1014,11 +1044,11 @@ window.HorizonRoads = (() => {
     PRE_SAMPLED.forEach(({ cfg, samples, totalHorizDist }) => {
       const roadMat = matLookup[cfg.matKey] || roadMatCity;
       const gY = cfg.groundRibbonY !== undefined ? cfg.groundRibbonY : 0.024;
-      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, gY);
+      const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, gY, 0.04);
       roadGroup.add(ribbon);
 
       if (!cfg.startMerge && !cfg.endMerge && cfg.kind !== "bridge" && cfg.kind !== "viaduct") {
-        const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, 0.056);
+        const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, 0.056, 0.064);
         shadowRibbon.receiveShadow = true;
         roadShadowGroup.add(shadowRibbon);
       }
@@ -1089,12 +1119,17 @@ window.HorizonRoads = (() => {
         const distMid = (a.dist + b.dist) * 0.5;
 
         let hasOverpassAbove = false;
+        let overlapsGroundCrossing = false;
         if (cfg.overpassCrossings) {
+          const segMinZ = Math.min(a.z, b.z) - 0.25;
+          const segMaxZ = Math.max(a.z, b.z) + 0.25;
           for (let k = 0; k < cfg.overpassCrossings.length; k++) {
             const ov = cfg.overpassCrossings[k];
             if (Math.abs(mz - ov.z) <= ov.halfW) {
               hasOverpassAbove = true;
-              break;
+            }
+            if (ov.addDeck && segMaxZ >= ov.z - ov.halfW - 0.3 && segMinZ <= ov.z + ov.halfW + 0.3) {
+              overlapsGroundCrossing = true;
             }
           }
         }
@@ -1147,6 +1182,9 @@ window.HorizonRoads = (() => {
           });
 
           if (cfg.neonIdx !== undefined && my > 4.0) {
+            const matIdx = ((cfg.neonIdx % neonMaterials.length) + neonMaterials.length) % neonMaterials.length;
+            if (!neonBatches.has(matIdx)) neonBatches.set(matIdx, []);
+            const bucket = neonBatches.get(matIdx);
             [-1, 1].forEach((side) => {
               if (a.openSide === side || b.openSide === side) return;
               const offA = (side === -1 ? a.leftOff : a.rightOff) + 0.65;
@@ -1157,7 +1195,7 @@ window.HorizonRoads = (() => {
               if (overlapsAnyRoad(cfg.id, nx, my, nz, 0.75)) return;
               const eDx = bxN - axN, eDz = bzN - azN;
               const eH = Math.hypot(eDx, eDz) || 0.001;
-              neonBatch.push({
+              bucket.push({
                 x: nx,
                 y: my - 0.65,
                 z: nz,
@@ -1171,7 +1209,7 @@ window.HorizonRoads = (() => {
             });
           }
 
-          if (cfg.piers && my > 5.2 && actualW > cfg.halfW * 1.5 && i % 5 === 2) {
+          if (cfg.piers && my > (cfg.minPierY !== undefined ? cfg.minPierY : 5.2) && actualW > cfg.halfW * 1.5 && i % 5 === 2) {
             const onStreet = isOnFlatRoad && isOnFlatRoad(gx, gz);
             const onLowerBridge =
               (Math.abs(gx) < 16 && gz > 370 && gz < 650) ||
@@ -1219,7 +1257,7 @@ window.HorizonRoads = (() => {
         if (wallTops && wallTops[i] !== null && wallTops[i + 1] !== null) {
           const topAvg = (wallTops[i] + wallTops[i + 1]) * 0.5;
           const inSubseaTube = Boolean(cfg.isTubeTunnel && mz >= cfg.tubeMinZ && mz <= cfg.tubeMaxZ);
-          const colMaxY = hasOverpassAbove ? -0.6 : inSubseaTube ? my + 4.5 : topAvg + 1.0;
+          const colMaxY = hasOverpassAbove || overlapsGroundCrossing ? -0.6 : inSubseaTube ? my + 4.5 : topAvg + 1.0;
 
           [-1, 1].forEach((side) => {
             const wx = mx + a.rx * side * (cfg.halfW + 0.48);
@@ -1287,17 +1325,33 @@ window.HorizonRoads = (() => {
 
       if (addGpsNode && linkGps) {
         const step = Math.max(4, Math.floor(cfg.segs / 7));
-        let prevKey = cfg.gpsConnectStart || null;
-        for (let i = step; i < cfg.segs; i += step) {
+        const startIdx = cfg.closed ? 0 : step;
+        let firstKey = null;
+        let prevKey = null;
+        for (let i = startIdx; i < cfg.segs; i += step) {
           const s = samples[i];
           const k = `cr_${cfg.id}_${i}`;
           addGpsNode(k, s.x, s.z);
-          if (prevKey) linkGps(prevKey, k);
+          if (!firstKey) firstKey = k;
+          if (prevKey) pendingGpsLinks.push([prevKey, k]);
           prevKey = k;
         }
-        if (prevKey && cfg.gpsConnectEnd) linkGps(prevKey, cfg.gpsConnectEnd);
+        if (cfg.closed && firstKey && prevKey && firstKey !== prevKey) {
+          pendingGpsLinks.push([prevKey, firstKey]);
+        }
+        if (firstKey && cfg.gpsConnectStart) pendingGpsLinks.push([cfg.gpsConnectStart, firstKey]);
+        if (prevKey && cfg.gpsConnectEnd) pendingGpsLinks.push([prevKey, cfg.gpsConnectEnd]);
+        if (cfg.gpsExtraLinks) {
+          cfg.gpsExtraLinks.forEach(([aKey, bKey]) => pendingGpsLinks.push([aKey, bKey]));
+        }
       }
     });
+
+    if (linkGps) {
+      for (let i = 0; i < pendingGpsLinks.length; i++) {
+        linkGps(pendingGpsLinks[i][0], pendingGpsLinks[i][1]);
+      }
+    }
 
     const dummy = new THREE.Object3D();
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1327,7 +1381,9 @@ window.HorizonRoads = (() => {
     flushInst(cylGeo, pierMat, pierBatch, scene, true);
     flushInst(boxGeo, underLightMat, ceilingStripBatch, scene, false);
     flushInst(boxGeo, wallLedMat, wallStripBatch, scene, false);
-    flushInst(boxGeo, neonMaterials[3], neonBatch, scene, false);
+    neonBatches.forEach((list, matIdx) => {
+      flushInst(boxGeo, neonMaterials[matIdx] || neonMaterials[3], list, scene, false);
+    });
 
     function querySegmentsNear(x, z) {
       const gx = Math.floor(x / SEG_CELL);
@@ -1485,7 +1541,12 @@ window.HorizonRoads = (() => {
         if (h > maxHeight) continue;
         const px = s.x1 + s.dx * t;
         const pz = s.z1 + s.dz * t;
-        const lim = s.halfW + pad;
+        const segHalfW = Math.max(
+          s.halfW,
+          THREE.MathUtils.lerp(s.leftA, s.leftB, t),
+          THREE.MathUtils.lerp(s.rightA, s.rightB, t)
+        );
+        const lim = segHalfW + pad;
         if ((x - px) * (x - px) + (z - pz) * (z - pz) <= lim * lim) return true;
       }
       return false;
@@ -1499,7 +1560,12 @@ window.HorizonRoads = (() => {
         const t = THREE.MathUtils.clamp(((x - s.x1) * s.dx + (z - s.z1) * s.dz) / s.lenSqXZ, 0, 1);
         const px = s.x1 + s.dx * t;
         const pz = s.z1 + s.dz * t;
-        const lim = s.halfW + pad;
+        const segHalfW = Math.max(
+          s.halfW,
+          THREE.MathUtils.lerp(s.leftA, s.leftB, t),
+          THREE.MathUtils.lerp(s.rightA, s.rightB, t)
+        );
+        const lim = segHalfW + pad;
         if ((x - px) * (x - px) + (z - pz) * (z - pz) <= lim * lim) return true;
       }
       return false;
