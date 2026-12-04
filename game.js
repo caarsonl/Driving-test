@@ -1280,6 +1280,8 @@
       rtLevelIdx: 2,
       fpsModeIdx: 1,
       dynamicCycle: false,
+      speedoStyle: "modern",
+      speedUnit: "KM/H",
       cars: {},
     };
     try {
@@ -1299,6 +1301,8 @@
         rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : 2,
         fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
         dynamicCycle: Boolean(parsed.dynamicCycle),
+        speedoStyle: ["modern", "analog", "cyber", "f1", "retro", "minimal"].includes(parsed.speedoStyle) ? parsed.speedoStyle : "modern",
+        speedUnit: parsed.speedUnit === "MPH" ? "MPH" : "KM/H",
         cars: cleanCars,
       };
     } catch (_) {
@@ -3554,9 +3558,14 @@
     }
     if (code === "Escape") {
       if (mapOpen) { toggleMap(false); return; }
+      if (speedoOpen) { toggleSpeedoModal(false); return; }
       if (garageOpen) { toggleGarage(false); return; }
     }
-    if (garageOpen || mapOpen) return;
+    if (code === "KeyO" && !garageOpen && !mapOpen) {
+      cycleSpeedoStyle();
+      return;
+    }
+    if (garageOpen || mapOpen || speedoOpen) return;
 
     if (code === "KeyL") toggleSiren();
     if (code === "KeyU") toggleTransmission();
@@ -4743,7 +4752,7 @@
     const weather = liveWeather;
     const sp = activeSpec;
     const hp = HANDLING_PROFILES[sp.id] || HANDLING_PROFILES.gt;
-    const modalPaused = garageOpen || mapOpen;
+    const modalPaused = garageOpen || mapOpen || speedoOpen;
 
     const ext = controls
       ? controls.getInput()
@@ -6948,6 +6957,561 @@
   // =========================================================================
   // 9. HUD TELEMETRY & 6-CITY MINIMAP (WITH GP CIRCUIT, TUNNELS & GPS ROUTE)
   // =========================================================================
+  const SPEEDO_STYLES = [
+    { id: "modern",  label: "MODERN",  title: "Modern HUD" },
+    { id: "analog",  label: "ANALOG",  title: "Analog GT" },
+    { id: "cyber",   label: "CYBER",   title: "Cyber Neon" },
+    { id: "f1",      label: "F1 RACE", title: "F1 / GP Race" },
+    { id: "retro",   label: "RETRO",   title: "80s Retro JDM" },
+    { id: "minimal", label: "MINIMAL", title: "Minimal Pro" },
+  ];
+  let activeSpeedoStyle = profileStore.speedoStyle || "modern";
+  let activeSpeedUnit = profileStore.speedUnit || "KM/H";
+  let speedoOpen = false;
+  let speedoNeedsRedraw = true;
+  let lastSpeedoKey = "";
+
+  const telemetryPanelEl = document.getElementById("telemetry-panel");
+  const speedoModernBody = document.getElementById("speedo-modern-body");
+  const speedoCanvasWrap = document.getElementById("speedo-canvas-wrap");
+  const speedoCanvas = document.getElementById("speedo-canvas");
+  const speedoCtx = speedoCanvas ? speedoCanvas.getContext("2d") : null;
+  const speedoLabelEl = document.getElementById("speedo-label");
+  const speedUnitLabelEl = document.getElementById("speed-unit-label");
+  const speedoModal = document.getElementById("speedo-modal");
+
+  function syncSpeedoUI() {
+    const def = SPEEDO_STYLES.find((s) => s.id === activeSpeedoStyle) || SPEEDO_STYLES[0];
+    if (speedoLabelEl) speedoLabelEl.textContent = def.label;
+    if (speedUnitLabelEl) speedUnitLabelEl.textContent = activeSpeedUnit;
+    if (telemetryPanelEl) {
+      SPEEDO_STYLES.forEach((s) => telemetryPanelEl.classList.remove(`speedo-style-${s.id}`));
+      telemetryPanelEl.classList.add(`speedo-style-${def.id}`);
+    }
+    const isModern = def.id === "modern";
+    if (speedoModernBody) speedoModernBody.classList.toggle("hidden", !isModern);
+    if (speedoCanvasWrap) speedoCanvasWrap.classList.toggle("hidden", isModern);
+    document.querySelectorAll(".speedo-card").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.speedo === def.id);
+    });
+    const btnKmh = document.getElementById("btn-unit-kmh");
+    const btnMph = document.getElementById("btn-unit-mph");
+    if (btnKmh) btnKmh.classList.toggle("selected", activeSpeedUnit === "KM/H");
+    if (btnMph) btnMph.classList.toggle("selected", activeSpeedUnit === "MPH");
+    speedoNeedsRedraw = true;
+    hudCache.speed = -1;
+    if (activeSpeedoStyle !== "modern" && typeof car !== "undefined" && typeof activeSpec !== "undefined") {
+      const unitMult = activeSpeedUnit === "MPH" ? 2.23694 : 3.6;
+      const spd = Math.round(Math.hypot(car.vx || 0, car.vz || 0) * unitMult);
+      const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
+      const rpm = Math.round((car.rpm || 850) / 25) * 25;
+      drawCustomSpeedometer(spd, activeSpeedUnit, rpm, rpmMax, car.gear || "N", Math.round(car.nitro ?? 100));
+    }
+  }
+
+  function setSpeedoStyle(styleId, announce = true) {
+    const def = SPEEDO_STYLES.find((s) => s.id === styleId);
+    if (!def) return;
+    activeSpeedoStyle = def.id;
+    profileStore.speedoStyle = def.id;
+    saveProfile();
+    syncSpeedoUI();
+    if (announce) showBanner(`SPEEDOMETER: ${def.title.toUpperCase()}`);
+  }
+
+  function cycleSpeedoStyle() {
+    const idx = SPEEDO_STYLES.findIndex((s) => s.id === activeSpeedoStyle);
+    const next = SPEEDO_STYLES[(idx + 1) % SPEEDO_STYLES.length];
+    setSpeedoStyle(next.id, true);
+  }
+
+  function setSpeedUnit(unit) {
+    activeSpeedUnit = unit === "MPH" ? "MPH" : "KM/H";
+    profileStore.speedUnit = activeSpeedUnit;
+    saveProfile();
+    syncSpeedoUI();
+    showBanner(`SPEED UNIT: ${activeSpeedUnit}`);
+  }
+
+  function toggleSpeedoModal(forceState = null) {
+    speedoOpen = forceState !== null ? forceState : !speedoOpen;
+    if (speedoOpen) {
+      if (garageOpen) toggleGarage(false);
+      if (mapOpen) toggleMap(false);
+    }
+    if (speedoModal) speedoModal.classList.toggle("hidden", !speedoOpen);
+    syncSpeedoUI();
+  }
+
+  function drawCustomSpeedometer(spd, unitLabel, rpm, rpmMax, gear, nitroPct) {
+    if (!speedoCtx || activeSpeedoStyle === "modern") return;
+    const W = speedoCanvas.width;
+    const H = speedoCanvas.height;
+    const ctx = speedoCtx;
+    ctx.clearRect(0, 0, W, H);
+
+    const rpmFrac = THREE.MathUtils.clamp(rpm / Math.max(1000, rpmMax), 0, 1);
+    const maxDispSpd = unitLabel === "MPH" ? 260 : 420;
+    const spdFrac = THREE.MathUtils.clamp(spd / maxDispSpd, 0, 1);
+    const nitroFrac = THREE.MathUtils.clamp(nitroPct / 100, 0, 1);
+    const isRedline = rpmFrac >= 0.85;
+
+    if (activeSpeedoStyle === "analog") {
+      // 1) ANALOG GT — Classic Circular Motorsport Dial with Sweeping Red Needle
+      const cx = W * 0.5;
+      const cy = H * 0.53;
+      const R = 152;
+
+      const bgGrad = ctx.createRadialGradient(cx, cy - 28, 12, cx, cy, R);
+      bgGrad.addColorStop(0, "#1c2433");
+      bgGrad.addColorStop(0.84, "#0b101b");
+      bgGrad.addColorStop(1, "#05070d");
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brushed chrome bezel
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#475569";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.55)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 7, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const startA = Math.PI * 0.78;
+      const endA = Math.PI * 2.22;
+      const spanA = endA - startA;
+
+      // Outer RPM tachometer arc (with crimson redline zone)
+      ctx.lineCap = "round";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 18, startA, endA);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.36)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 18, startA + spanA * 0.82, endA);
+      ctx.stroke();
+
+      if (rpmFrac > 0.01) {
+        ctx.strokeStyle = isRedline ? "#ef4444" : rpmFrac > 0.65 ? "#f59e0b" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(cx, cy, R - 18, startA, startA + spanA * rpmFrac);
+        ctx.stroke();
+      }
+
+      // Speed ticks & numerals around inner dial
+      const stepCount = 14;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= stepCount * 2; i++) {
+        const f = i / (stepCount * 2);
+        const a = startA + f * spanA;
+        const isMajor = i % 2 === 0;
+        const rOut = R - 30;
+        const rIn = isMajor ? R - 46 : R - 38;
+        ctx.strokeStyle = f > 0.82 ? "#f87171" : isMajor ? "#e2e8f0" : "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = isMajor ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+        ctx.stroke();
+
+        if (isMajor && (i / 2) % 2 === 0) {
+          const val = Math.round((i / (stepCount * 2)) * maxDispSpd);
+          ctx.fillStyle = f > 0.82 ? "#fca5a5" : "#cbd5e1";
+          ctx.font = "700 15px Segoe UI, system-ui, sans-serif";
+          ctx.fillText(String(val), cx + Math.cos(a) * (R - 63), cy + Math.sin(a) * (R - 63));
+        }
+      }
+
+      // Recessed LCD digital readout box (speed + gear)
+      ctx.fillStyle = "rgba(6, 12, 22, 0.92)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.38)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - 58, cy + 44, 116, 62, 10) : ctx.rect(cx - 58, cy + 44, 116, 62);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 32px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(spd), cx - 14, cy + 68);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 11px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(unitLabel, cx - 14, cy + 93);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "900 28px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(gear), cx + 36, cy + 74);
+
+      // Bottom nitro arc
+      const nStart = Math.PI * 0.34;
+      const nEnd = Math.PI * 0.66;
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.18)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - 18, nStart, nEnd);
+      ctx.stroke();
+      if (nitroFrac > 0.01) {
+        ctx.strokeStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.arc(cx, cy, R - 18, nEnd - (nEnd - nStart) * nitroFrac, nEnd);
+        ctx.stroke();
+      }
+
+      // Sweeping luminous motorsport needle
+      const needleA = startA + spdFrac * spanA;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(needleA);
+      ctx.fillStyle = "#ef4444";
+      ctx.shadowColor = "rgba(239, 68, 68, 0.85)";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(-22, -4.5);
+      ctx.lineTo(R - 36, -1.6);
+      ctx.lineTo(R - 36, 1.6);
+      ctx.lineTo(-22, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Center cap
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Live indicator lamps (ABS / TCS / DRS / DRIFT)
+      const lamps = [
+        { txt: "ABS", on: car.absActive, col: "#ef4444", x: 52, y: 40 },
+        { txt: "TCS", on: car.tcsActive, col: "#38bdf8", x: 52, y: 66 },
+        { txt: "DRS", on: car.aeroMode === "DRS", col: "#22c55e", x: W - 52, y: 40 },
+        { txt: "DRF", on: car.drifting, col: "#f59e0b", x: W - 52, y: 66 },
+      ];
+      lamps.forEach((l) => {
+        ctx.fillStyle = l.on ? l.col : "rgba(148, 163, 184, 0.16)";
+        ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+        ctx.fillText(l.txt, l.x, l.y);
+      });
+    } else if (activeSpeedoStyle === "cyber") {
+      // 2) CYBER NEON — Angled Vector HUD with Glowing Cyan/Magenta Segmented Arc
+      const cx = W * 0.5;
+      const cy = H * 0.58;
+      const R = 148;
+      const startA = Math.PI * 0.84;
+      const endA = Math.PI * 2.16;
+      const segs = 28;
+
+      // Subtle holographic hex grid accent
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.10)";
+      ctx.lineWidth = 1.5;
+      for (let gx = 40; gx < W; gx += 48) {
+        ctx.beginPath(); ctx.moveTo(gx, 16); ctx.lineTo(gx - 24, H - 16); ctx.stroke();
+      }
+
+      // Segmented glowing RPM arc
+      for (let i = 0; i < segs; i++) {
+        const f0 = i / segs;
+        const f1 = (i + 0.72) / segs;
+        const a0 = startA + f0 * (endA - startA);
+        const a1 = startA + f1 * (endA - startA);
+        const lit = f0 < rpmFrac;
+        ctx.lineWidth = lit ? 22 : 16;
+        ctx.strokeStyle = lit
+          ? f0 > 0.82 ? "#f43f5e" : f0 > 0.55 ? "#ec4899" : "#22d3ee"
+          : "rgba(30, 41, 59, 0.75)";
+        ctx.shadowColor = lit ? ctx.strokeStyle : "transparent";
+        ctx.shadowBlur = lit ? 14 : 0;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R - 18, a0, a1);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+
+      // Center neon speed readout
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ecfeff";
+      ctx.shadowColor = "rgba(34, 211, 238, 0.75)";
+      ctx.shadowBlur = 16;
+      ctx.font = "900 84px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(spd), cx, cy - 8);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "#22d3ee";
+      ctx.font = "800 16px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(`${unitLabel}  ·  ${rpm} RPM`, cx, cy + 44);
+
+      // Glowing hexagonal gear core
+      const gx = cx;
+      const gy = cy + 96;
+      ctx.fillStyle = "rgba(236, 72, 153, 0.22)";
+      ctx.strokeStyle = "#ec4899";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const ha = (k / 6) * Math.PI * 2 - Math.PI / 6;
+        const px = gx + Math.cos(ha) * 32;
+        const py = gy + Math.sin(ha) * 32;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 28px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(gear), gx, gy + 1);
+
+      // Plasma nitro side bar
+      const nx = 34, ny = H - 36, nw = W - 68, nh = 12;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(nx, ny, nw, nh);
+      const nGrad = ctx.createLinearGradient(nx, 0, nx + nw, 0);
+      nGrad.addColorStop(0, "#06b6d4");
+      nGrad.addColorStop(1, "#ec4899");
+      ctx.fillStyle = nGrad;
+      ctx.fillRect(nx, ny, nw * nitroFrac, nh);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 12px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`NITRO ${nitroPct}%`, nx, ny - 10);
+      ctx.textAlign = "right";
+      ctx.fillStyle = car.drifting ? "#facc15" : "#a855f7";
+      ctx.fillText(car.drifting ? "DRIFT OVERDRIVE" : car.aeroMode === "DRS" ? "DRS ACTIVE" : "SYSTEM ONLINE", nx + nw, ny - 10);
+    } else if (activeSpeedoStyle === "f1") {
+      // 3) F1 / GP RACE — Carbon Steering-Wheel Telemetry with 15 Sequential Shift LEDs
+      ctx.fillStyle = "#090b10";
+      ctx.strokeStyle = "#3f3f46";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(12, 12, W - 24, H - 24, 18) : ctx.rect(12, 12, W - 24, H - 24);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top 15 Sequential F1 Shift LEDs (5 Green -> 5 Red -> 5 Blue/Violet)
+      const ledCount = 15;
+      const ledSpan = W - 84;
+      const flashRedline = isRedline && Math.floor(performance.now() / 85) % 2 === 0;
+      for (let i = 0; i < ledCount; i++) {
+        const f = i / (ledCount - 1);
+        const lx = 42 + f * ledSpan;
+        const ly = 44;
+        const lit = flashRedline || rpmFrac >= 0.35 + f * 0.60;
+        const col = i < 5 ? "#22c55e" : i < 10 ? "#ef4444" : "#38bdf8";
+        ctx.fillStyle = lit ? col : "rgba(63, 63, 70, 0.55)";
+        ctx.shadowColor = lit ? col : "transparent";
+        ctx.shadowBlur = lit ? 12 : 0;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // Central giant Gear Box + Flanking Speed & RPM boxes
+      const drawCell = (x, y, w, h, title, value, valColor, fontPx) => {
+        ctx.fillStyle = "#141821";
+        ctx.strokeStyle = "#27272a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x, y, w, h, 10) : ctx.rect(x, y, w, h);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+        ctx.fillText(title, x + w * 0.5, y + 20);
+        ctx.fillStyle = valColor;
+        ctx.font = `900 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillText(value, x + w * 0.5, y + h * 0.62);
+      };
+
+      drawCell(26, 74, 166, 152, unitLabel, String(spd), "#f8fafc", 56);
+      drawCell(204, 74, 132, 152, "GEAR", String(gear), "#facc15", 86);
+      drawCell(348, 74, 166, 152, "RPM", String(rpm), isRedline ? "#f87171" : "#38bdf8", 38);
+
+      // Bottom telemetry strip: DRS / ERS NITRO / AERO KG
+      const drsOn = car.aeroMode === "DRS";
+      const abOn = car.aeroMode === "AIRBRK";
+      ctx.fillStyle = drsOn ? "#16a34a" : abOn ? "#ea580c" : "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(26, 244, 128, 86, 10) : ctx.rect(26, 244, 128, 86);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = drsOn || abOn ? "#ffffff" : "#64748b";
+      ctx.font = "900 26px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(abOn ? "AIRBRK" : "DRS", 90, 288);
+
+      // ERS / Nitro Bar
+      ctx.fillStyle = "#141821";
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(168, 244, 212, 86, 10) : ctx.rect(168, 244, 212, 86);
+      ctx.fill();
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(`ERS / NITRO  ${nitroPct}%`, 274, 266);
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(184, 286, 180, 26);
+      ctx.fillStyle = "#22d3ee";
+      ctx.fillRect(184, 286, 180 * nitroFrac, 26);
+
+      drawCell(392, 244, 122, 86, "DOWNFORCE", `${car.downforceKg}kg`, "#e2e8f0", 24);
+    } else if (activeSpeedoStyle === "retro") {
+      // 4) 80s RETRO JDM — Glowing Vacuum-Fluorescent Digital Cluster (AE86 / 300ZX vibe)
+      ctx.fillStyle = "#050d08";
+      ctx.strokeStyle = "#14532d";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(10, 10, W - 20, H - 20, 14) : ctx.rect(10, 10, W - 20, H - 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sweeping 24-bar VFD rising RPM curve across top half
+      const bars = 24;
+      for (let i = 0; i < bars; i++) {
+        const f = i / (bars - 1);
+        const bx = 30 + f * (W - 74);
+        const barH = 26 + Math.pow(f, 0.72) * 86;
+        const by = 150 - barH;
+        const lit = f <= rpmFrac;
+        const col = f > 0.82 ? "#ef4444" : f > 0.62 ? "#f59e0b" : "#22c55e";
+        ctx.fillStyle = lit ? col : "rgba(34, 197, 94, 0.12)";
+        ctx.shadowColor = lit ? col : "transparent";
+        ctx.shadowBlur = lit ? 10 : 0;
+        ctx.fillRect(bx, by, 14, barH);
+      }
+      ctx.shadowBlur = 0;
+
+      // Retro scale markers
+      ctx.fillStyle = "#86efac";
+      ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("x1000 RPM", 30, 34);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(`${rpm} RPM`, W - 30, 34);
+
+      // Glowing 80s digital speed readout + amber gear display
+      ctx.fillStyle = "#4ade80";
+      ctx.shadowColor = "rgba(74, 222, 128, 0.7)";
+      ctx.shadowBlur = 16;
+      ctx.font = "900 96px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(spd).padStart(3, "0"), 340, 242);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "800 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(unitLabel, 352, 266);
+
+      // Amber Gear VFD block
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(426, 184, 82, 92);
+      ctx.fillStyle = "#fbbf24";
+      ctx.shadowColor = "rgba(251, 191, 36, 0.7)";
+      ctx.shadowBlur = 12;
+      ctx.font = "900 58px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(gear), 467, 234);
+      ctx.shadowBlur = 0;
+
+      // Retro segmented nitro fuel gauge along bottom
+      ctx.fillStyle = "#86efac";
+      ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("BOOST / NITRO", 30, 316);
+      for (let s = 0; s < 16; s++) {
+        const lit = s / 16 < nitroFrac;
+        ctx.fillStyle = lit ? "#38bdf8" : "rgba(56, 189, 248, 0.14)";
+        ctx.fillRect(160 + s * 22, 304, 16, 20);
+      }
+
+      // Subtle CRT scanline sheen
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      for (let sy = 14; sy < H - 14; sy += 6) ctx.fillRect(14, sy, W - 28, 2);
+    } else {
+      // 5) MINIMAL PRO — Ultra-Clean Floating Translucent Arc (Forza/GT vibe)
+      const cx = W * 0.5;
+      const cy = H * 0.62;
+      const R = 148;
+      const startA = Math.PI * 0.92;
+      const endA = Math.PI * 2.08;
+      const spanA = endA - startA;
+
+      ctx.lineCap = "round";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, startA, endA);
+      ctx.stroke();
+
+      // Redline zone tint
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, startA + spanA * 0.84, endA);
+      ctx.stroke();
+
+      if (rpmFrac > 0.01) {
+        ctx.strokeStyle = isRedline ? "#ef4444" : "#ffffff";
+        ctx.shadowColor = isRedline ? "rgba(239, 68, 68, 0.8)" : "rgba(255, 255, 255, 0.55)";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, startA, startA + spanA * rpmFrac);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // Floating bold speed
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+      ctx.shadowBlur = 10;
+      ctx.font = "900 94px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(spd), cx, cy - 12);
+
+      ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
+      ctx.font = "800 16px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(unitLabel, cx, cy + 44);
+      ctx.shadowBlur = 0;
+
+      // Floating circular gear badge
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 94, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "900 24px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(gear), cx, cy + 95);
+
+      // Slim nitro filament beneath arc
+      const nw = 180;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.fillRect(cx - nw * 0.5, cy + 132, nw, 5);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(cx - nw * 0.5, cy + 132, nw * nitroFrac, 5);
+    }
+  }
+
   const speedEl = document.getElementById("speed-value");
   const gearEl = document.getElementById("gear-value");
   const rpmFill = document.getElementById("rpm-fill");
@@ -7268,7 +7832,8 @@
   };
 
   function updateHUD(vLong) {
-    const spd = Math.round(Math.abs(vLong) * 3.6);
+    const unitMult = activeSpeedUnit === "MPH" ? 2.23694 : 3.6;
+    const spd = Math.round(Math.abs(vLong) * unitMult);
     if (spd !== hudCache.speed) {
       hudCache.speed = spd;
       speedEl.textContent = spd;
@@ -7278,10 +7843,10 @@
       gearEl.textContent = car.gear;
     }
 
+    const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
     const rpm = Math.round(car.rpm / 25) * 25;
     if (rpm !== hudCache.rpm) {
       hudCache.rpm = rpm;
-      const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
       rpmText.textContent = rpm;
       rpmFill.style.width = `${Math.min(100, (rpm / rpmMax) * 100)}%`;
     }
@@ -7291,6 +7856,15 @@
       hudCache.nitro = nitroInt;
       nitroFill.style.width = `${nitroInt}%`;
       nitroText.textContent = `${nitroInt}%`;
+    }
+
+    if (activeSpeedoStyle !== "modern") {
+      const sKey = `${activeSpeedoStyle}:${activeSpeedUnit}:${spd}:${rpm}:${car.gear}:${nitroInt}:${car.aeroMode}:${car.drifting}:${car.absActive}:${car.tcsActive}`;
+      if (speedoNeedsRedraw || sKey !== lastSpeedoKey || (activeSpeedoStyle === "f1" && rpm / rpmMax >= 0.85)) {
+        speedoNeedsRedraw = false;
+        lastSpeedoKey = sKey;
+        drawCustomSpeedometer(spd, activeSpeedUnit, rpm, rpmMax, car.gear, nitroInt);
+      }
     }
 
     if (frameCounter % 4 === 0) {
@@ -7420,6 +7994,21 @@
   bindButton("btn-cycle", toggleDynamicCycle);
   bindButton("btn-trans", toggleTransmission);
   bindButton("btn-camera", cycleCamera);
+  bindButton("btn-speedo", () => toggleSpeedoModal());
+  bindButton("btn-speedo-quick", () => toggleSpeedoModal());
+  bindButton("btn-speedo-close", () => toggleSpeedoModal(false));
+  bindButton("btn-speedo-done", () => toggleSpeedoModal(false));
+  const speedoBackdropEl = document.getElementById("speedo-backdrop");
+  if (speedoBackdropEl) speedoBackdropEl.addEventListener("click", () => toggleSpeedoModal(false));
+  document.querySelectorAll(".speedo-card").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      setSpeedoStyle(card.dataset.speedo, true);
+    });
+  });
+  bindButton("btn-unit-kmh", () => setSpeedUnit("KM/H"));
+  bindButton("btn-unit-mph", () => setSpeedUnit("MPH"));
+  syncSpeedoUI();
   bindButton("btn-warp", cycleWarp);
   syncTransmissionUI();
   bindButton("btn-sound", () => audio.toggle());
@@ -7552,7 +8141,7 @@
 
     if (controls) controls.poll(dt);
 
-    const modalPaused = garageOpen || mapOpen;
+    const modalPaused = garageOpen || mapOpen || speedoOpen;
 
     if (!modalPaused) {
       updateDynamicCycle(dt);

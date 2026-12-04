@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -33,6 +33,7 @@
       <button id="btn-traffic" class="hud-btn active" title="Toggle Traffic & Boats [P]">TRAFFIC: <span id="traffic-label">ON</span></button>
       <button id="btn-trans" class="hud-btn" title="Toggle Auto / Manual Shifting [U] (Q/E to shift)">SHIFT: <span id="trans-label">AUTO</span></button>
       <button id="btn-camera" class="hud-btn" title="Switch Camera View [C]">CAM: <span id="cam-label">CHASE</span></button>
+      <button id="btn-speedo" class="hud-btn" title="Choose Speedometer Style [O to Cycle]">DIAL: <span id="speedo-label">MODERN</span></button>
       <button id="btn-warp" class="hud-btn" title="Fast Travel [X]">TRAVEL: <span id="warp-label">METRO BAY</span></button>
       <button id="btn-sound" class="hud-btn" title="Toggle Audio [M]">AUDIO: <span id="sound-label">MUTED</span></button>
       <button id="btn-reset" class="hud-btn" title="Reset Vehicle [R]">RESET [R]</button>
@@ -84,62 +85,71 @@
   </div>
 
   <!-- Bottom-Right Speedometer, Telemetry & Aero Panel -->
-  <div id="telemetry-panel">
+  <div id="telemetry-panel" class="speedo-style-modern">
     <div class="surface-row">
       <span id="surface-pill" class="surface-pill dry">DRY ASPHALT</span>
-      <span id="grip-readout" class="grip-readout">GRIP 100%</span>
-    </div>
-
-    <div class="speed-cluster">
-      <div id="gear-box" class="gear-box">
-        <span id="gear-mode-lbl" class="gear-lbl">AUTO</span>
-        <span id="gear-value">N</span>
-      </div>
-      <div class="speed-box">
-        <span id="speed-value">0</span>
-        <span class="speed-unit">KM/H</span>
-      </div>
-      <div class="assist-grid">
-        <span id="badge-abs" class="assist-badge">ABS</span>
-        <span id="badge-tcs" class="assist-badge">TCS</span>
-        <span id="badge-drift" class="assist-badge">DRIFT</span>
-        <span id="badge-aero" class="assist-badge">DRS</span>
-        <span id="badge-draft" class="assist-badge">DRAFT</span>
+      <div class="surface-row-right">
+        <span id="grip-readout" class="grip-readout">GRIP 100%</span>
+        <button id="btn-speedo-quick" class="speedo-switch-btn" title="Choose Speedometer Style [O]">DIAL ▾</button>
       </div>
     </div>
 
-    <div class="bar-row">
-      <div class="bar-meta">
-        <span>RPM</span>
-        <span id="rpm-text">850</span>
+    <div id="speedo-canvas-wrap" class="hidden">
+      <canvas id="speedo-canvas" width="540" height="360"></canvas>
+    </div>
+
+    <div id="speedo-modern-body">
+      <div class="speed-cluster">
+        <div id="gear-box" class="gear-box">
+          <span id="gear-mode-lbl" class="gear-lbl">AUTO</span>
+          <span id="gear-value">N</span>
+        </div>
+        <div class="speed-box">
+          <span id="speed-value">0</span>
+          <span id="speed-unit-label" class="speed-unit">KM/H</span>
+        </div>
+        <div class="assist-grid">
+          <span id="badge-abs" class="assist-badge">ABS</span>
+          <span id="badge-tcs" class="assist-badge">TCS</span>
+          <span id="badge-drift" class="assist-badge">DRIFT</span>
+          <span id="badge-aero" class="assist-badge">DRS</span>
+          <span id="badge-draft" class="assist-badge">DRAFT</span>
+        </div>
       </div>
-      <div class="bar-track"><div id="rpm-fill" class="bar-fill rpm"></div></div>
-    </div>
 
-    <div class="bar-row">
-      <div class="bar-meta">
-        <span>NITRO [SHIFT]</span>
-        <span id="nitro-text">100%</span>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span>RPM</span>
+          <span id="rpm-text">850</span>
+        </div>
+        <div class="bar-track"><div id="rpm-fill" class="bar-fill rpm"></div></div>
       </div>
-      <div class="bar-track"><div id="nitro-fill" class="bar-fill nitro"></div></div>
-    </div>
 
-    <div class="bar-row">
-      <div class="bar-meta">
-        <span>ROAD WETNESS <em id="wetness-trend" class="trend-tag">DRY</em></span>
-        <span id="wetness-text">0%</span>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span>NITRO [SHIFT]</span>
+          <span id="nitro-text">100%</span>
+        </div>
+        <div class="bar-track"><div id="nitro-fill" class="bar-fill nitro"></div></div>
       </div>
-      <div class="bar-track"><div id="wetness-fill" class="bar-fill wetness"></div></div>
-    </div>
 
-    <div class="aero-row">
-      <span>AERO DOWNFORCE</span>
-      <span id="aero-df-text">0 kg</span>
-    </div>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span>ROAD WETNESS <em id="wetness-trend" class="trend-tag">DRY</em></span>
+          <span id="wetness-text">0%</span>
+        </div>
+        <div class="bar-track"><div id="wetness-fill" class="bar-fill wetness"></div></div>
+      </div>
 
-    <div class="odo-row">
-      <span id="odo-value">ODO 0.0 km</span>
-      <span id="dirt-pill" class="dirt-pill clean">CLEAN</span>
+      <div class="aero-row">
+        <span>AERO DOWNFORCE</span>
+        <span id="aero-df-text">0 kg</span>
+      </div>
+
+      <div class="odo-row">
+        <span id="odo-value">ODO 0.0 km</span>
+        <span id="dirt-pill" class="dirt-pill clean">CLEAN</span>
+      </div>
     </div>
   </div>
 
@@ -270,6 +280,60 @@
     </div>
   </div>
 
+  <!-- Speedometer Style Selector Modal [O to quick-cycle] -->
+  <div id="speedo-modal" class="modal hidden">
+    <div id="speedo-backdrop" class="modal-backdrop"></div>
+    <div class="modal-card speedo-modal-card">
+      <div class="modal-header">
+        <h2>SPEEDOMETER STYLE</h2>
+        <button id="btn-speedo-close" class="modal-close">✕</button>
+      </div>
+
+      <div class="speedo-unit-bar">
+        <span class="speedo-unit-title">SPEED UNIT</span>
+        <div class="speedo-unit-pills">
+          <button id="btn-unit-kmh" class="style-chip selected" data-unit="KM/H">KM/H</button>
+          <button id="btn-unit-mph" class="style-chip" data-unit="MPH">MPH</button>
+        </div>
+      </div>
+
+      <div class="speedo-grid">
+        <button class="speedo-card selected" data-speedo="modern">
+          <div class="speedo-preview prev-modern"><span>248</span><small>KM/H · TELEMETRY</small></div>
+          <div class="speedo-card-title">Modern HUD</div>
+          <div class="speedo-card-desc">Full telemetry card with RPM, nitro, wetness & aero</div>
+        </button>
+        <button class="speedo-card" data-speedo="analog">
+          <div class="speedo-preview prev-analog"><span>◎</span><small>ANALOG NEEDLE</small></div>
+          <div class="speedo-card-title">Analog GT</div>
+          <div class="speedo-card-desc">Classic circular motorsport dial with sweeping red needle</div>
+        </button>
+        <button class="speedo-card" data-speedo="cyber">
+          <div class="speedo-preview prev-cyber"><span>⚡</span><small>NEON VECTOR</small></div>
+          <div class="speedo-card-title">Cyber Neon</div>
+          <div class="speedo-card-desc">Glowing cyan/magenta segmented arc & hex gear core</div>
+        </button>
+        <button class="speedo-card" data-speedo="f1">
+          <div class="speedo-preview prev-f1"><span>G7</span><small>15-LED SHIFT BAR</small></div>
+          <div class="speedo-card-title">F1 / GP Race</div>
+          <div class="speedo-card-desc">Carbon steering-wheel telemetry with sequential shift LEDs</div>
+        </button>
+        <button class="speedo-card" data-speedo="retro">
+          <div class="speedo-preview prev-retro"><span>888</span><small>80s VFD JDM</small></div>
+          <div class="speedo-card-title">80s Retro JDM</div>
+          <div class="speedo-card-desc">Vintage glowing green/amber bar-graph digital dash</div>
+        </button>
+        <button class="speedo-card" data-speedo="minimal">
+          <div class="speedo-preview prev-minimal"><span>◠</span><small>CLEAN FLOATING</small></div>
+          <div class="speedo-card-title">Minimal Pro</div>
+          <div class="speedo-card-desc">Ultra-clean floating arc for maximum road visibility</div>
+        </button>
+      </div>
+
+      <button id="btn-speedo-done" class="primary-action-btn compact">APPLY & DRIVE</button>
+    </div>
+  </div>
+
   <!-- Full-Screen Interactive 6-City GPS Map Modal [F] -->
   <div id="map-modal" class="modal hidden">
     <div id="map-backdrop" class="modal-backdrop"></div>
@@ -348,10 +412,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=24"></script>
-  <script src="world.js?v=24"></script>
-  <script src="cars.js?v=24"></script>
-  <script src="controls.js?v=24"></script>
-  <script src="game.js?v=24"></script>
+  <script src="roads.js?v=25"></script>
+  <script src="world.js?v=25"></script>
+  <script src="cars.js?v=25"></script>
+  <script src="controls.js?v=25"></script>
+  <script src="game.js?v=25"></script>
 </body>
 </html>
