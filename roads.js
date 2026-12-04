@@ -1045,11 +1045,15 @@ window.HorizonRoads = (() => {
       const roadMat = matLookup[cfg.matKey] || roadMatCity;
       const gY = cfg.groundRibbonY !== undefined ? cfg.groundRibbonY : 0.024;
       const ribbon = buildSplineRibbon(samples, cfg.halfW, roadMat, 20.0, gY, 0.04);
+      ribbon.updateMatrix();
+      ribbon.matrixAutoUpdate = false;
       roadGroup.add(ribbon);
 
       if (!cfg.startMerge && !cfg.endMerge && cfg.kind !== "bridge" && cfg.kind !== "viaduct") {
         const shadowRibbon = buildSplineRibbon(samples, cfg.halfW, roadShadowMat, 20.0, 0.056, 0.064);
         shadowRibbon.receiveShadow = true;
+        shadowRibbon.updateMatrix();
+        shadowRibbon.matrixAutoUpdate = false;
         roadShadowGroup.add(shadowRibbon);
       }
 
@@ -1372,6 +1376,8 @@ window.HorizonRoads = (() => {
         inst.setMatrixAt(i, dummy.matrix);
       }
       inst.instanceMatrix.needsUpdate = true;
+      inst.updateMatrix();
+      inst.matrixAutoUpdate = false;
       targetParent.add(inst);
     }
 
