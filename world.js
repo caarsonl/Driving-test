@@ -1693,7 +1693,7 @@ window.HorizonWorld = (() => {
           float openWaterMask = smoothstep(0.0, 5.0, landDist);
           float shoreCalm = (0.14 + 0.86 * smoothstep(2.0, 32.0, max(0.0, landDist))) * openWaterMask;
 
-          wp.y -= 3.0 * (1.0 - openWaterMask);
+          wp.y -= 3.0 * (1.0 - openWaterMask) * patchFade;
 
           float ampScale = uWaveStrength * patchFade * shoreCalm;
           vec3 disp = vec3(0.0);
@@ -1811,12 +1811,12 @@ window.HorizonWorld = (() => {
           // Layer 1: Rolling medium-scale wind chop
           vec2 p1 = r1 * (p * 0.14) + vec2(t * 0.42, t * 0.24);
           vec3 n1 = noise2DGrad(p1);
-          vec2 g1 = transpose(r1) * n1.yz * 0.14;
+          vec2 g1 = (n1.yz * r1) * 0.14;
 
           // Layer 2: Cross-swells warped by Layer 1
           vec2 p2 = r2 * (p * 0.34 + n1.yz * 1.15) + vec2(-t * 0.68, t * 0.52);
           vec3 n2 = noise2DGrad(p2);
-          vec2 g2 = transpose(r2) * n2.yz * 0.34;
+          vec2 g2 = (n2.yz * r2) * 0.34;
 
           float h = n1.x * 0.55 + n2.x * 0.32;
           vec2 grad = g1 * 1.25 + g2 * 0.68;
@@ -1825,7 +1825,7 @@ window.HorizonWorld = (() => {
           if (detailFade > 0.04) {
             vec2 p3 = r3 * (p * 0.92 + n2.yz * 0.55) + vec2(t * 1.15, -t * 0.88);
             vec3 n3 = noise2DGrad(p3);
-            vec2 g3 = transpose(r3) * n3.yz * 0.92;
+            vec2 g3 = (n3.yz * r3) * 0.92;
             h += n3.x * 0.13 * detailFade;
             grad += g3 * 0.24 * detailFade;
           }
@@ -3020,7 +3020,7 @@ window.HorizonWorld = (() => {
     addHighwayGantry(435, -1140, Math.PI / 2, "COASTAL VIADUCT", "SOLARA MESA · PALM");
     addHighwayGantry(1280, -355, 0, "COASTAL VIADUCT", "PINECREST · SOLARA");
     addHighwayGantry(0, 368, Math.PI, "APEXIA SKYWAY BRIDGE", "APEXIA METROPOLIS & GP");
-    addHighwayGantry(1280, 336, Math.PI, "GRAND PRIX BRIDGE", "APEXIA GP CIRCUIT");
+    addHighwayGantry(1280, 356, Math.PI, "GRAND PRIX BRIDGE", "APEXIA GP CIRCUIT");
     addHighwayGantry(-565, 720, Math.PI / 2, "KUROSHIO HARBOR LINK", "APEXIA METROPOLIS");
     addHighwayGantry(-395, 720, -Math.PI / 2, "KUROSHIO HARBOR LINK", "KUROSHIO NEON DISTRICT");
     addHighwayGantry(-72, 185, 0, "METRO-APEXIA SKYWAY", "UPPER LEVEL +22M", "↑", 22.0, 9.6);
@@ -4290,9 +4290,9 @@ window.HorizonWorld = (() => {
       m_mw_240n: [-130, -240], m_mw_0: [-130, 0], m_mw_120: [-130, 120],
       m_e_240n: [220, -240], m_e_0: [220, 0], m_e_60: [220, 60], m_e_120: [220, 120], m_e_260: [220, 260],
       m_ns_n: [-72, -240],
-      br_w: [320, 0], br_mid: [640, 0], br_e: [960, 0],
+      br_w: [320, 0], br_mid: [640, 0], br_palm_div: [855, 0], br_e: [960, 0],
       p_1080_0: [1080, 0], p_1280_0: [1280, 0], p_1540_0: [1540, 0],
-      p_1080_n: [1080, -280], p_1280_n: [1280, -280], p_1540_n: [1540, -280],
+      p_1080_n: [1080, -280], p_1190_n: [1190, -280], p_1280_n: [1280, -280], p_1540_n: [1540, -280],
       p_1080_s: [1080, 260], p_1280_s: [1280, 260], p_1280_se: [1280, 360], p_1280_v: [1280, -380],
       tun_mid: [0, -610], pc_0_s: [0, -880], pc_0_1020: [0, -1020], pc_0_1140: [0, -1140], pc_0_1340: [0, -1340],
       pc_w_1020: [-300, -1020], pc_w_1340: [-300, -1340],
@@ -4351,10 +4351,10 @@ window.HorizonWorld = (() => {
       ["m_w_240n", "m_w_0"], ["m_w_0", "m_w_120"], ["m_w_120", "m_w_260"],
       ["m_mw_240n", "m_mw_0"], ["m_mw_0", "m_mw_120"],
       ["m_e_240n", "m_e_0"], ["m_e_0", "m_e_60"], ["m_e_60", "m_e_120"], ["m_e_120", "m_e_260"],
-      ["br_w", "br_mid"], ["br_mid", "br_e"], ["br_e", "p_1080_0"],
+      ["br_w", "br_mid"], ["br_mid", "br_palm_div"], ["br_palm_div", "br_e"], ["br_e", "p_1080_0"],
       ["p_1080_0", "p_1280_0"], ["p_1280_0", "p_1540_0"],
-      ["p_1080_n", "p_1280_n"], ["p_1280_n", "p_1540_n"], ["p_1080_s", "p_1280_s"],
-      ["p_1080_n", "p_1080_0"], ["p_1080_0", "p_1080_s"],
+      ["p_1080_n", "p_1190_n"], ["p_1190_n", "p_1280_n"], ["p_1280_n", "p_1540_n"], ["p_1080_s", "p_1280_s"],
+      ["p_1080_0", "p_1080_s"],
       ["p_1280_v", "p_1280_n"], ["p_1280_n", "p_1280_0"], ["p_1280_0", "p_1280_s"], ["p_1280_s", "p_1280_se"],
       ["p_1540_n", "p_1540_0"],
       ["m_0_n", "tun_mid"], ["tun_mid", "pc_0_s"],
@@ -5060,7 +5060,6 @@ window.HorizonWorld = (() => {
       const metalSilverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.25 });
       const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.76 });
       const hydrantRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.35, roughness: 0.38 });
-      const binGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.58 });
       const mailBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.3, roughness: 0.42 });
       const yellowAccentMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45, roughness: 0.4 });
       const shelterGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, roughness: 0.12, metalness: 0.2 });
@@ -5072,9 +5071,9 @@ window.HorizonWorld = (() => {
       const streetTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
       const umbrellaMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 });
 
-      const darkBoxes = [], silverBoxes = [], woodBoxes = [], redCyls = [], greenBoxes = [], blueBoxes = [];
-      const yellowCyls = [], glassBoxes = [], vendingGlow = [], adGlow = [], signPlates = [];
-      const planterBoxes = [], stTrunks = [], stCrowns = [], umbCanopies = [], umbPoles = [];
+      const darkBoxes = [], silverBoxes = [], woodBoxes = [], blueBoxes = [];
+      const glassBoxes = [], vendingGlow = [], adGlow = [], signPlates = [];
+      const planterBoxes = [], stTrunks = [], stCrowns = [];
 
       const pushProp = (arr, x, y, z, sx, sy, sz, ry = 0, colHex = null) => {
         arr.push({ x, y, z, sx, sy, sz, ry, colHex });
@@ -5225,7 +5224,6 @@ window.HorizonWorld = (() => {
       }
 
       const propCylGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
-      const propConeGeo = new THREE.ConeGeometry(1, 1, 8);
       const propCrownGeo = new THREE.DodecahedronGeometry(1, 1);
 
       const flushProp = (geo, mat, list, castShadow = true) => {
@@ -5255,10 +5253,7 @@ window.HorizonWorld = (() => {
       flushProp(uBox, metalDarkMat, darkBoxes, true);
       flushProp(uBox, metalSilverMat, silverBoxes, false);
       flushProp(uBox, benchWoodMat, woodBoxes, true);
-      flushProp(propCylGeo, hydrantRedMat, redCyls, true);
-      flushProp(uBox, binGreenMat, greenBoxes, false);
       flushProp(uBox, mailBlueMat, blueBoxes, true);
-      flushProp(propCylGeo, yellowAccentMat, yellowCyls, false);
       flushProp(uBox, shelterGlassMat, glassBoxes, false);
       flushProp(uBox, vendingScreenMat, vendingGlow, false);
       flushProp(uBox, adPanelMat, adGlow, false);
@@ -5266,8 +5261,6 @@ window.HorizonWorld = (() => {
       flushProp(uBox, planterConcMat, planterBoxes, true);
       flushProp(propCylGeo, streetTrunkMat, stTrunks, true);
       flushProp(propCrownGeo, streetLeafMat, stCrowns, true);
-      flushProp(propCylGeo, metalDarkMat, umbPoles, false);
-      flushProp(propConeGeo, umbrellaMat, umbCanopies, true);
 
       // Build InstancedMeshes for Knockable Street Props
       const dynBinLidMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.52 });
@@ -6026,11 +6019,14 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // Dramatic Snow-Capped Glacier Peaks along the Northern Rim (Z = -2865)
+    // Dramatic Snow-Capped Glacier Peaks along the Northern Rim (clear of Z = -2780 expressway)
     [-920, -420, 180, 780, 1340].forEach((gx, idx) => {
-      const mtn = createSculptedMountainMesh(105 + (idx % 3) * 20, 155 + (idx % 3) * 35, gx, -2870, true);
-      mtn.position.set(gx, -4, -2875);
+      const mtnR = 78 + (idx % 3) * 14;
+      const mtnH = 155 + (idx % 3) * 35;
+      const mtn = createSculptedMountainMesh(mtnR, mtnH, gx, -2980, true);
+      mtn.position.set(gx, -4, -2980);
       scene.add(mtn);
+      addCircleCollider(gx, -2980, mtnR * 0.85, -4, mtnH, false);
     });
 
     [
@@ -6786,6 +6782,7 @@ window.HorizonWorld = (() => {
         if (p.x > -234 && p.x < -110 && p.z > -328 && p.z < -246) continue;
         if (p.x > 64 && p.x < 108 && p.z > -328 && p.z < -244) continue;
         pylonList.push({ x: p.x, y: 18.0, z: p.z, sx: 1.5, sy: 40.0, sz: 1.5, rx: 0, ry: 0, rz: 0 });
+        addCircleCollider(p.x, p.z, 1.5, -2, 38, false);
       }
       flushOrientedInst(structCylGeo, pierMat, pylonList, scene, false);
 
@@ -7464,54 +7461,86 @@ window.HorizonWorld = (() => {
       suv: 2180, van: 2520, truck: 6200, bus: 9800,
     };
 
+    const aiPaintMatCache = new Map();
+    function getAiPaintMat(colorHex) {
+      let m = aiPaintMatCache.get(colorHex);
+      if (!m) {
+        m = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.62, roughness: 0.24 });
+        aiPaintMatCache.set(colorHex, m);
+      }
+      return m;
+    }
+    const aiBusPaintMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.38, roughness: 0.28 });
+    const aiTrimDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.2 });
+    const aiWhiteStripeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+    const aiAcPodMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+    const aiCargoMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.58 });
+    const aiVanBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.38 });
+    const aiTaxiPaintMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.3 });
+    const aiTaxiSignMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 2.2 });
+
+    const aiSharedGeos = {
+      busStripe: new THREE.BoxGeometry(2.43, 0.28, 8.1),
+      busWinBand: new THREE.BoxGeometry(2.44, 0.88, 7.25),
+      busFrontGlass: new THREE.BoxGeometry(2.16, 1.1, 0.14),
+      busBumper: new THREE.BoxGeometry(2.44, 0.34, 0.22),
+      busAcPod: new THREE.BoxGeometry(1.55, 0.26, 2.1),
+      truckCab: new THREE.BoxGeometry(2.15, 1.55, 1.85),
+      truckCargo: new THREE.BoxGeometry(2.26, 2.25, 4.15),
+      vanWs: new THREE.BoxGeometry(1.76, 0.56, 0.14),
+      suvWin: new THREE.BoxGeometry(1.86, 0.54, 2.6),
+      hatchWin: new THREE.BoxGeometry(1.66, 0.44, 1.88),
+      taxiSign: new THREE.BoxGeometry(0.68, 0.20, 0.24),
+      headlight: new THREE.BoxGeometry(0.36, 0.14, 0.08),
+      taillight: new THREE.BoxGeometry(0.4, 0.14, 0.08),
+    };
+
     function createAIVehicle(type, colorHex) {
       const g = new THREE.Group();
-      const paintMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.62, roughness: 0.24 });
+      const paintMat = getAiPaintMat(colorHex);
       let len = 4.3, w = 1.98;
 
       if (type === "bus") {
         len = 8.4; w = 2.4;
-        const busPaint = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.38, roughness: 0.28 });
-        const trimDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.2 });
-        const body = new THREE.Mesh(aiBodyCache.bus, busPaint);
+        const body = new THREE.Mesh(aiBodyCache.bus, aiBusPaintMat);
         body.castShadow = true;
         g.add(body);
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, 0.28, len - 0.3), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 }));
+        const stripe = new THREE.Mesh(aiSharedGeos.busStripe, aiWhiteStripeMat);
         stripe.position.y = 1.12;
         g.add(stripe);
-        const winBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.88, len - 1.15), aiGlassMat);
+        const winBand = new THREE.Mesh(aiSharedGeos.busWinBand, aiGlassMat);
         winBand.position.set(0, 2.02, -0.05);
         g.add(winBand);
-        const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 1.1, 0.14), aiGlassMat);
+        const frontGlass = new THREE.Mesh(aiSharedGeos.busFrontGlass, aiGlassMat);
         frontGlass.position.set(0, 2.0, -len * 0.5 + 0.16);
         frontGlass.rotation.x = -0.14;
         g.add(frontGlass);
         [-len * 0.5 + 0.04, len * 0.5 - 0.04].forEach((bz) => {
-          const bumper = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.34, 0.22), trimDark);
+          const bumper = new THREE.Mesh(aiSharedGeos.busBumper, aiTrimDarkMat);
           bumper.position.set(0, 0.52, bz);
           g.add(bumper);
         });
         [-1.3, 1.6].forEach((az) => {
-          const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.26, 2.1), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 }));
+          const acPod = new THREE.Mesh(aiSharedGeos.busAcPod, aiAcPodMat);
           acPod.position.set(0, 3.01, az);
           g.add(acPod);
         });
       } else if (type === "truck") {
         len = 6.2; w = 2.25;
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 1.85), paintMat);
+        const cab = new THREE.Mesh(aiSharedGeos.truckCab, paintMat);
         cab.position.set(0, 1.2, -2.05);
         cab.castShadow = true;
         g.add(cab);
-        const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.26, 2.25, 4.15), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.58 }));
+        const cargo = new THREE.Mesh(aiSharedGeos.truckCargo, aiCargoMat);
         cargo.position.set(0, 1.65, 1.0);
         cargo.castShadow = true;
         g.add(cargo);
       } else if (type === "van") {
         len = 4.9; w = 2.05;
-        const body = new THREE.Mesh(aiBodyCache.van, new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.38 }));
+        const body = new THREE.Mesh(aiBodyCache.van, aiVanBodyMat);
         body.castShadow = true;
         g.add(body);
-        const ws = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.56, 0.14), aiGlassMat);
+        const ws = new THREE.Mesh(aiSharedGeos.vanWs, aiGlassMat);
         ws.position.set(0, 1.48, -2.14);
         ws.rotation.x = -0.42;
         g.add(ws);
@@ -7520,7 +7549,7 @@ window.HorizonWorld = (() => {
         const body = new THREE.Mesh(aiBodyCache.suv, paintMat);
         body.castShadow = true;
         g.add(body);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.54, 2.6), aiGlassMat);
+        const win = new THREE.Mesh(aiSharedGeos.suvWin, aiGlassMat);
         win.position.set(0, 1.36, 0.38);
         g.add(win);
       } else if (type === "coupe") {
@@ -7534,21 +7563,18 @@ window.HorizonWorld = (() => {
         const body = new THREE.Mesh(aiBodyCache.hatch, paintMat);
         body.castShadow = true;
         g.add(body);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.44, 1.88), aiGlassMat);
+        const win = new THREE.Mesh(aiSharedGeos.hatchWin, aiGlassMat);
         win.position.set(0, 1.12, 0.25);
         g.add(win);
       } else {
         const isTaxi = type === "taxi";
-        const bodyMat = isTaxi ? new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.3 }) : paintMat;
+        const bodyMat = isTaxi ? aiTaxiPaintMat : paintMat;
         const body = new THREE.Mesh(aiBodyCache.sedan, bodyMat);
         body.castShadow = true;
         g.add(body);
         g.add(new THREE.Mesh(aiBodyCache.sedanCab, aiGlassMat));
         if (isTaxi) {
-          const sign = new THREE.Mesh(
-            new THREE.BoxGeometry(0.68, 0.20, 0.24),
-            new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 2.2 })
-          );
+          const sign = new THREE.Mesh(aiSharedGeos.taxiSign, aiTaxiSignMat);
           sign.position.set(0, 1.48, 0.08);
           g.add(sign);
         }
@@ -7567,7 +7593,7 @@ window.HorizonWorld = (() => {
       const halfL = len * 0.5;
       const halfW = w * 0.5;
       [-0.64, 0.64].forEach((lx) => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), aiHeadlightMat);
+        const hl = new THREE.Mesh(aiSharedGeos.headlight, aiHeadlightMat);
         hl.position.set(lx, 0.66, -halfL - 0.01);
         g.add(hl);
       });
@@ -7580,7 +7606,7 @@ window.HorizonWorld = (() => {
 
       const tailMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff1e1e, emissiveIntensity: 0.85 });
       [-0.64, 0.64].forEach((lx) => {
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.08), tailMat);
+        const tl = new THREE.Mesh(aiSharedGeos.taillight, tailMat);
         tl.position.set(lx, 0.68, halfL + 0.01);
         g.add(tl);
       });
@@ -7646,7 +7672,7 @@ window.HorizonWorld = (() => {
         [1280, -500], [1280, 0], [960, 0], [320, 0],
       ],
       [[-260, -240], [220, -240], [220, 260], [-260, 260]],
-      [[1080, -280], [1540, -280], [1540, 0], [1280, 0], [1280, 260], [1080, 260]],
+      [[1080, -280], [1540, -280], [1540, 0], [1280, 0], [1280, 260], [1080, 260], [1080, -108], [1103, -117], [1112, -140], [1103, -163], [1080, -172]],
       [[-300, -1340], [340, -1340], [340, -1020], [-300, -1020]],
       [[-320, 720], [340, 720], [340, 1400], [-320, 1400]],
       [[0, 0], [0, 380], [0, 640], [0, 720], [340, 720], [340, 685], [1280, 685], [1280, 640], [1280, 360], [1280, 0], [960, 0], [320, 0]],
@@ -7748,30 +7774,29 @@ window.HorizonWorld = (() => {
     }
 
     const compiledLoops = [
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 12 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 12 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 8 },
-      { loop: buildSmoothLaneLoop(ROUTES[1], true, 3.8), count: 7 },
-      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 7 },
-      { loop: buildSmoothLaneLoop(ROUTES[2], true, 3.8), count: 6 },
-      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 7 },
-      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[4], true, 3.8), count: 9 },
-      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 12 },
-      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 9 },
-      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[9], false, 3.8), count: 12 },
-      { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 14 },
-      { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 10 },
-      { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 14 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 12, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 10, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 12, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 10, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 8, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], true, 3.8), count: 7, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 7, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], true, 3.8), count: 6, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 7, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 10, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], true, 3.8), count: 9, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 10, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 12, probeY: 13.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 9, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 10, probeY: 24 },
+      { loop: buildSmoothLaneLoop(ROUTES[9], false, 3.8), count: 12, probeY: 28 },
+      { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 14, probeY: 24 },
+      { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 10, probeY: 22 },
+      { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 14, probeY: 30 },
     ];
 
-    compiledLoops.forEach(({ loop, count }, loopIdx) => {
+    compiledLoops.forEach(({ loop, count, probeY }, loopIdx) => {
       const isOuterSlowLane = loopIdx === 1 || loopIdx === 3;
-      const isSkywayRoute = loopIdx === 9 || loopIdx === 11;
       for (let i = 0; i < count; i++) {
         const r = rand();
         let type = "sedan";
@@ -7789,7 +7814,7 @@ window.HorizonWorld = (() => {
 
         const dist = ((i + 0.15) / count) * loop.totalLen;
         const p = sampleLoopPos(loop, dist);
-        const surf = sampleSurface(p.x, p.z, isSkywayRoute ? 24 : 30, p.heading);
+        const surf = sampleSurface(p.x, p.z, probeY, p.heading);
         const baseSpd =
           type === "bus" || type === "truck"
             ? 15 + rand() * 3
@@ -8012,8 +8037,12 @@ window.HorizonWorld = (() => {
           ai.knockYaw *= Math.exp(-3.4 * dt);
           ai.speed = Math.hypot(ai.knockVx, ai.knockVz);
 
-          if (isPointInTunnel(ai.x, ai.z, ai.y)) ai.x = THREE.MathUtils.clamp(ai.x, -9.2, 9.2);
-          else if (ai.x >= BRIDGE.startX && ai.x <= BRIDGE.endX && Math.abs(ai.z) < 16) ai.z = THREE.MathUtils.clamp(ai.z, -9.2, 9.2);
+          if (isPointInTunnel(ai.x, ai.z, ai.y)) {
+            if (ai.y < -2.0 && ai.x > 1400) ai.x = THREE.MathUtils.clamp(ai.x, 1521.5, 1538.5);
+            else ai.x = THREE.MathUtils.clamp(ai.x, -9.2, 9.2);
+          } else if (ai.x >= BRIDGE.startX && ai.x <= BRIDGE.endX && Math.abs(ai.z) < 16) {
+            ai.z = THREE.MathUtils.clamp(ai.z, -9.2, 9.2);
+          }
 
           const surfStun = sampleSurface(ai.x, ai.z, ai.y + 3.0, ai.heading);
           ai.y = THREE.MathUtils.lerp(ai.y, surfStun.height, Math.min(1, 14 * dt));
@@ -8545,7 +8574,7 @@ window.HorizonWorld = (() => {
 
         if (p.umbOpen > 0.03) {
           const holdPitch = -1.15 * p.umbOpen + armSwing * (1 - p.umbOpen);
-          placePart(pedArmRInst, 0.245, shY - Math.cos(holdPitch) * armHalf, Math.sin(holdPitch) * armHalf, holdPitch);
+          placePart(pedArmRInst, 0.245, shY - Math.cos(holdPitch) * armHalf, Math.sin(-holdPitch) * armHalf, holdPitch);
           const uScale = s * p.umbOpen;
           const handX = p.x + 0.245 * cosY + 0.16 * sinY;
           const handZ = p.z - 0.245 * sinY + 0.16 * cosY;
@@ -9873,8 +9902,9 @@ window.HorizonWorld = (() => {
 
       simAccum = Math.min(simAccum + dt, 0.045);
       const FIXED_DT = 1 / 60;
-      const steps = Math.max(1, Math.min(2, Math.floor(simAccum / FIXED_DT)));
-      simAccum = Math.max(0, simAccum - steps * FIXED_DT);
+      const steps = Math.min(2, Math.floor(simAccum / FIXED_DT));
+      if (steps === 0) return;
+      simAccum -= steps * FIXED_DT;
 
       const ox = nextIX * SIM_TEXEL_WORLD;
       const oz = nextIZ * SIM_TEXEL_WORLD;
@@ -10011,12 +10041,9 @@ window.HorizonWorld = (() => {
           d.y -= weatherPreset.rainSpeed * d.spd * dt;
           d.x += weatherPreset.rainTiltX * dt;
 
-          if (d.y < cyBase - 6) d.y += RAIN_BOX_Y;
-          if (d.y > cyBase + RAIN_BOX_Y) d.y -= RAIN_BOX_Y;
-          if (d.x - cx > halfXZ) d.x -= RAIN_BOX_XZ;
-          else if (d.x - cx < -halfXZ) d.x += RAIN_BOX_XZ;
-          if (d.z - cz > halfXZ) d.z -= RAIN_BOX_XZ;
-          else if (d.z - cz < -halfXZ) d.z += RAIN_BOX_XZ;
+          d.y = cyBase - 6 + (((d.y - (cyBase - 6)) % RAIN_BOX_Y) + RAIN_BOX_Y) % RAIN_BOX_Y;
+          d.x = cx - halfXZ + (((d.x - (cx - halfXZ)) % RAIN_BOX_XZ) + RAIN_BOX_XZ) % RAIN_BOX_XZ;
+          d.z = cz - halfXZ + (((d.z - (cz - halfXZ)) % RAIN_BOX_XZ) + RAIN_BOX_XZ) % RAIN_BOX_XZ;
 
           const dx = weatherPreset.rainTiltX * 0.045 * d.len;
           const idx = i * 6;
@@ -10183,9 +10210,18 @@ window.HorizonWorld = (() => {
           if (z >= eb.start - 8 && z <= eb.end + 8 && Math.abs(x - eb.coord) <= 24) return eb.name;
         }
       }
+      const onViaductEW = x >= VIADUCT.eastStartX && x <= VIADUCT.curveCX + 160 && Math.abs(z + 1140) <= 28;
+      const curveDist = Math.hypot(x - VIADUCT.curveCX, z - VIADUCT.curveCZ);
+      const onViaductCurve =
+        x >= VIADUCT.curveCX - 10 &&
+        z <= VIADUCT.curveCZ + 10 &&
+        curveDist >= VIADUCT.curveR - 22 &&
+        curveDist <= VIADUCT.curveR + 22;
+      const onViaductNS = Math.abs(x - 1280) <= 26 && z <= VIADUCT.southEndZ && z >= VIADUCT.curveCZ;
       if (
-        (x >= VIADUCT.eastStartX && x <= VIADUCT.curveCX + 160 && Math.abs(z + 1140) <= 30) ||
-        (x >= 1120 && z <= -380 && z >= -1160)
+        (onViaductEW && (y > 4.5 || x < 1210)) ||
+        (onViaductCurve && (y > 4.5 || x < 1210)) ||
+        (onViaductNS && (y > 4.5 || z > -770))
       ) {
         return "NE COASTAL VIADUCT HIGHWAY";
       }

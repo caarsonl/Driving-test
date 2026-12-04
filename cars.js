@@ -56,11 +56,13 @@ window.HorizonCars = (() => {
       wheelSpinGroup.add(shoulder);
     });
 
-    // Recessed metallic rim barrel
+    // Recessed metallic rim barrel (positioned inboard of brake rotor & caliper so brakes show through spokes)
     const rimR = radius * 0.65;
-    const rimGeo = new THREE.CylinderGeometry(rimR, rimR, width * 0.88, 22);
+    const rimGeo = new THREE.CylinderGeometry(rimR, rimR, width * 0.56, 22);
     rimGeo.rotateZ(Math.PI / 2);
-    wheelSpinGroup.add(new THREE.Mesh(rimGeo, trimMat));
+    const rimDrum = new THREE.Mesh(rimGeo, trimMat);
+    rimDrum.position.x = -side * (width * 0.16);
+    wheelSpinGroup.add(rimDrum);
 
     const outerFaceX = side * (width * 0.44);
     const lipGeo = new THREE.TorusGeometry(rimR * 0.96, 0.026, 8, 24);
@@ -96,7 +98,7 @@ window.HorizonCars = (() => {
     pivot.add(rotor);
 
     const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.09, rimR * 0.48, rimR * 0.34), caliperMat);
-    caliper.position.set(side * (width * 0.26), rimR * 0.22, -rimR * 0.48);
+    caliper.position.set(side * (width * 0.23), rimR * 0.22, -rimR * 0.48);
     pivot.add(caliper);
 
     return wheelSpinGroup;
@@ -185,13 +187,13 @@ window.HorizonCars = (() => {
       helmet.position.set(0, baseY + 0.44, 0.02);
       carBodyGroup.add(helmet);
       const visor = new THREE.Mesh(new THREE.SphereGeometry(0.245, 14, 10, -0.9, 1.8, 1.0, 0.55), cabinMat);
-      visor.rotation.y = Math.PI;
+      visor.rotation.y = -Math.PI / 2;
       visor.position.copy(helmet.position);
       carBodyGroup.add(visor);
       cockpitHideMeshes.push(helmet, visor);
 
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 8, 18, Math.PI), trimMat);
-      halo.rotation.x = Math.PI / 2;
+      halo.rotation.x = -Math.PI / 2;
       halo.position.set(0, baseY + 0.52, -0.06);
       carBodyGroup.add(halo);
 
@@ -396,25 +398,25 @@ window.HorizonCars = (() => {
       // ARCDRIVE EV — Ultra-Smooth Wind-Tunnel Teardrop Fastback + Wrap-Around Cyan LED Blade
       const bodyGeo = createSculptedProfile((s) => {
         s.moveTo(-halfL + 0.06, 0.14);
-        s.quadraticCurveTo(-halfL + 0.15, 0.48, -1.12, 0.60);
-        s.quadraticCurveTo(-0.25, 1.06, 0.42, 1.04);
-        s.quadraticCurveTo(1.45, 0.96, halfL - 0.08, 0.56);
-        s.quadraticCurveTo(halfL, 0.38, halfL - 0.06, 0.14);
+        s.quadraticCurveTo(-halfL + 0.15, 0.48, -1.12, 0.58);
+        s.lineTo(halfL - 0.36, 0.62);
+        s.quadraticCurveTo(halfL - 0.04, 0.54, halfL - 0.06, 0.14);
         s.lineTo(-halfL + 0.08, 0.08);
-      }, sp.bodyW, 0.16, 0.22, 5);
+      }, sp.bodyW, 0.14, 0.18, 5);
       const body = new THREE.Mesh(bodyGeo, bodyMat);
       body.position.y = baseY - 0.1;
       body.castShadow = true;
       carBodyGroup.add(body);
 
       const glassGeo = createSculptedProfile((s) => {
-        s.moveTo(-1.05, 0.58);
+        s.moveTo(-1.05, 0.54);
         s.quadraticCurveTo(-0.25, 1.08, 0.42, 1.06);
-        s.quadraticCurveTo(1.25, 0.98, 1.75, 0.66);
-        s.lineTo(-1.05, 0.58);
-      }, sp.bodyW * 0.8, 0.10, 0.12, 4);
+        s.quadraticCurveTo(1.25, 0.98, 1.75, 0.60);
+        s.lineTo(-1.05, 0.54);
+      }, sp.bodyW * 0.80, 0.10, 0.14, 4);
       const glass = new THREE.Mesh(glassGeo, cabinMat);
       glass.position.y = baseY - 0.08;
+      glass.castShadow = true;
       carBodyGroup.add(glass);
 
       const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW - 0.24, 0.08, 0.08), evCyanGlowMat);
@@ -475,9 +477,8 @@ window.HorizonCars = (() => {
       const bodyGeo = createSculptedProfile((s) => {
         s.moveTo(-halfL + 0.06, 0.14);
         s.quadraticCurveTo(-halfL + 0.14, 0.54, -1.05, 0.62);
-        s.quadraticCurveTo(-0.48, 1.24, 0.22, 1.26);
-        s.lineTo(1.38, 1.24);
-        s.quadraticCurveTo(1.92, 1.06, halfL - 0.04, 0.58);
+        s.lineTo(halfL - 0.18, 0.64);
+        s.quadraticCurveTo(halfL - 0.04, 0.58, halfL - 0.04, 0.44);
         s.lineTo(halfL - 0.04, 0.16);
         s.lineTo(-halfL + 0.08, 0.10);
       }, sp.bodyW, 0.14, 0.18, 4);
@@ -487,14 +488,15 @@ window.HorizonCars = (() => {
       carBodyGroup.add(body);
 
       const glassGeo = createSculptedProfile((s) => {
-        s.moveTo(-0.98, 0.64);
-        s.quadraticCurveTo(-0.46, 1.20, 0.22, 1.22);
-        s.lineTo(1.35, 1.20);
-        s.lineTo(1.78, 0.70);
-        s.lineTo(-0.98, 0.64);
+        s.moveTo(-0.98, 0.58);
+        s.quadraticCurveTo(-0.46, 1.22, 0.22, 1.24);
+        s.lineTo(1.36, 1.22);
+        s.lineTo(1.78, 0.62);
+        s.lineTo(-0.98, 0.58);
       }, sp.bodyW * 0.84, 0.08, 0.10, 3);
       const glass = new THREE.Mesh(glassGeo, cabinMat);
       glass.position.y = baseY - 0.08;
+      glass.castShadow = true;
       carBodyGroup.add(glass);
 
       const roofScoop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.56), trimMat);
@@ -568,9 +570,8 @@ window.HorizonCars = (() => {
       const bodyGeo = createSculptedProfile((s) => {
         s.moveTo(-halfL + 0.06, 0.14);
         s.quadraticCurveTo(-halfL + 0.08, 0.72, -1.12, 0.80);
-        s.quadraticCurveTo(-0.78, 1.54, -0.25, 1.56);
-        s.lineTo(1.75, 1.54);
-        s.quadraticCurveTo(halfL - 0.08, 1.44, halfL - 0.06, 0.82);
+        s.lineTo(halfL - 0.14, 0.84);
+        s.quadraticCurveTo(halfL - 0.06, 0.80, halfL - 0.06, 0.64);
         s.lineTo(halfL - 0.06, 0.18);
         s.lineTo(-halfL + 0.08, 0.12);
       }, sp.bodyW, 0.14, 0.18, 4);
@@ -580,14 +581,15 @@ window.HorizonCars = (() => {
       carBodyGroup.add(body);
 
       const glassGeo = createSculptedProfile((s) => {
-        s.moveTo(-1.04, 0.82);
-        s.quadraticCurveTo(-0.74, 1.44, -0.24, 1.46);
-        s.lineTo(1.72, 1.44);
-        s.lineTo(2.14, 0.84);
-        s.lineTo(-1.04, 0.82);
-      }, sp.bodyW * 0.88, 0.08, 0.08, 3);
+        s.moveTo(-1.04, 0.78);
+        s.quadraticCurveTo(-0.74, 1.52, -0.24, 1.54);
+        s.lineTo(1.74, 1.52);
+        s.lineTo(2.14, 0.82);
+        s.lineTo(-1.04, 0.78);
+      }, sp.bodyW * 0.88, 0.08, 0.10, 3);
       const glass = new THREE.Mesh(glassGeo, cabinMat);
       glass.position.y = baseY - 0.04;
+      glass.castShadow = true;
       carBodyGroup.add(glass);
 
       const ledBar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.11, 0.13), headlightMat);

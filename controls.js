@@ -39,6 +39,9 @@ window.HorizonControls = (() => {
 
   let touchVisible = isTouchDevice;
   let actions = {};
+  const touchPointerSets = [];
+  let blockNitroUntilRelease = false;
+  let blockHandbrakeUntilRelease = false;
 
   // =========================================================================
   // 1. TOUCH CONTROLS UI BINDING (MULTI-TOUCH POINTER EVENTS)
@@ -69,10 +72,9 @@ window.HorizonControls = (() => {
     touchState.horn = false;
     touchState.lookBack = false;
 
-    const pad = document.getElementById("touch-steer-pad");
-    const thumb = document.getElementById("touch-steer-thumb");
-    if (pad) pad.classList.remove("active");
-    if (thumb) thumb.style.left = "50%";
+    for (let i = 0; i < touchPointerSets.length; i++) {
+      touchPointerSets[i].clear();
+    }
 
     [
       "touch-left",
@@ -80,7 +82,6 @@ window.HorizonControls = (() => {
       "touch-gas",
       "touch-brake",
       "touch-handbrake",
-      "touch-drift",
       "touch-nitro",
       "touch-horn",
       "touch-lookback",
@@ -93,57 +94,11 @@ window.HorizonControls = (() => {
   }
 
   function setupTouchControls() {
-    const steerPad = document.getElementById("touch-steer-pad");
-    const steerThumb = document.getElementById("touch-steer-thumb");
-
-    if (steerPad && steerThumb) {
-      const updateSteerFromClientX = (clientX) => {
-        const rect = steerPad.getBoundingClientRect();
-        const rel = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const clamped = Math.max(-1, Math.min(1, rel));
-        const abs = Math.abs(clamped);
-        let curved = 0;
-        if (abs > 0.08) {
-          const norm = (abs - 0.08) / 0.92;
-          curved = Math.sign(clamped) * Math.pow(norm, 1.25);
-        }
-        touchState.steer = -curved;
-        steerThumb.style.left = `${50 + clamped * 40}%`;
-      };
-
-      steerPad.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        if (actions.unlockAudio) actions.unlockAudio();
-        touchState.steerPointerId = e.pointerId;
-        if (steerPad.setPointerCapture) {
-          try { steerPad.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-        steerPad.classList.add("active");
-        updateSteerFromClientX(e.clientX);
-      });
-
-      steerPad.addEventListener("pointermove", (e) => {
-        if (e.pointerId !== touchState.steerPointerId) return;
-        e.preventDefault();
-        updateSteerFromClientX(e.clientX);
-      });
-
-      const endSteer = (e) => {
-        if (e.pointerId !== touchState.steerPointerId) return;
-        touchState.steerPointerId = null;
-        touchState.steer = 0;
-        steerPad.classList.remove("active");
-        steerThumb.style.left = "50%";
-      };
-
-      steerPad.addEventListener("pointerup", endSteer);
-      steerPad.addEventListener("pointercancel", endSteer);
-    }
-
     function bindHoldButton(id, stateKey) {
       const btn = document.getElementById(id);
       if (!btn) return;
       const activePointers = new Set();
+      touchPointerSets.push(activePointers);
 
       const onDown = (e) => {
         e.preventDefault();
@@ -167,6 +122,7 @@ window.HorizonControls = (() => {
       btn.addEventListener("pointerdown", onDown);
       btn.addEventListener("pointerup", onUp);
       btn.addEventListener("pointercancel", onUp);
+      btn.addEventListener("lostpointercapture", onUp);
     }
 
     bindHoldButton("touch-left", "left");
@@ -174,7 +130,6 @@ window.HorizonControls = (() => {
     bindHoldButton("touch-gas", "gas");
     bindHoldButton("touch-brake", "brake");
     bindHoldButton("touch-handbrake", "drift");
-    bindHoldButton("touch-drift", "drift");
     bindHoldButton("touch-nitro", "nitro");
     bindHoldButton("touch-horn", "horn");
     bindHoldButton("touch-lookback", "lookBack");
@@ -226,31 +181,52 @@ window.HorizonControls = (() => {
   // 2. CONSOLE GAMEPAD ENGINE (XBOX / PLAYSTATION / SWITCH / BLUETOOTH)
   // =========================================================================
   function updatePadBadge(connected, name = "") {
-    const badge = document.getElementById("btn-pad") || document.getElementById("pad-badge");
+    const badge = document.getElementById("btn-pad");
     const label = document.getElementById("pad-label");
     if (!badge || !label) return;
     badge.classList.toggle("connected", connected);
     label.textContent = connected ? "READY" : "OFF";
-    if (connected && name) badge.title = `Connected: ${name}`;
+    badge.title = connected && name ? `Connected: ${name}` : "Controller Status";
   }
 
   function applyStickDeadzone(val, dz = 0.12) {
-    const abs = Math.abs(val);
+    const clamped = Math.max(-1, Math.min(1, val || 0));
+    const abs = Math.abs(clamped);
     if (abs < dz) return 0;
     const norm = (abs - dz) / (1 - dz);
-    return Math.sign(val) * Math.pow(norm, 1.3);
+    return Math.sign(clamped) * Math.pow(norm, 1.3);
   }
 
   function readBtnValue(btn) {
     if (!btn) return 0;
-    if (typeof btn === "number") return btn;
-    return typeof btn.value === "number" ? btn.value : btn.pressed ? 1 : 0;
+    const raw = typeof btn === "number" ? btn : typeof btn.value === "number" ? btn.value : btn.pressed ? 1 : 0;
+    return Math.max(0, Math.min(1, raw));
   }
 
   function isBtnPressed(btn) {
     if (!btn) return false;
     if (typeof btn === "number") return btn > 0.5;
     return Boolean(btn.pressed || btn.value > 0.5);
+  }
+
+  function resetPadDrivingState() {
+    padState.accel = 0;
+    padState.brake = 0;
+    padState.steer = 0;
+    padState.lookX = 0;
+    padState.lookY = 0;
+    padState.handbrake = false;
+    padState.nitro = false;
+    padState.horn = false;
+    padState.lookBack = false;
+  }
+
+  function resetPadEdgeState() {
+    padState.prevButtons.length = 0;
+    padState.prevStickX = 0;
+    padState.prevStickY = 0;
+    blockNitroUntilRelease = false;
+    blockHandbrakeUntilRelease = false;
   }
 
   function getActiveGamepad() {
@@ -274,18 +250,8 @@ window.HorizonControls = (() => {
     padState.connected = Boolean(remaining);
     updatePadBadge(padState.connected, remaining ? remaining.id : "");
     if (!padState.connected) {
-      padState.accel = 0;
-      padState.brake = 0;
-      padState.steer = 0;
-      padState.accel = 0;
-      padState.brake = 0;
-      padState.steer = 0;
-      padState.lookX = 0;
-      padState.lookY = 0;
-      padState.handbrake = false;
-      padState.nitro = false;
-      padState.horn = false;
-      padState.lookBack = false;
+      resetPadDrivingState();
+      resetPadEdgeState();
     }
   });
 
@@ -298,15 +264,8 @@ window.HorizonControls = (() => {
         padState.connected = false;
         updatePadBadge(false);
       }
-      padState.accel = 0;
-      padState.brake = 0;
-      padState.steer = 0;
-      padState.lookX = 0;
-      padState.lookY = 0;
-      padState.handbrake = false;
-      padState.nitro = false;
-      padState.horn = false;
-      padState.lookBack = false;
+      resetPadDrivingState();
+      resetPadEdgeState();
       return;
     }
 
@@ -337,16 +296,18 @@ window.HorizonControls = (() => {
 
     if (justPressed(9) && actions.toggleGarage) {
       actions.toggleGarage();
+      resetPadDrivingState();
     } else if (mapOpen) {
-      if ((justPressed(0) || justPressed(1) || justPressed(8)) && actions.toggleMap) {
+      if (justPressed(0) && actions.toggleMap) {
+        blockNitroUntilRelease = true;
+        actions.toggleMap(false);
+      } else if (justPressed(1) && actions.toggleMap) {
+        blockHandbrakeUntilRelease = true;
+        actions.toggleMap(false);
+      } else if (justPressed(8) && actions.toggleMap) {
         actions.toggleMap(false);
       }
-      padState.accel = 0;
-      padState.brake = 0;
-      padState.steer = 0;
-      padState.handbrake = false;
-      padState.nitro = false;
-      padState.horn = false;
+      resetPadDrivingState();
     } else if (garageOpen) {
       const stickX = axes[0] || 0;
       const stickY = axes[1] || 0;
@@ -359,14 +320,15 @@ window.HorizonControls = (() => {
       if ((justPressed(13) || stickDown) && actions.stepGarageCar) actions.stepGarageCar(1);
       if ((justPressed(14) || stickLeft) && actions.stepGaragePaint) actions.stepGaragePaint(-1);
       if ((justPressed(15) || stickRight) && actions.stepGaragePaint) actions.stepGaragePaint(1);
-      if ((justPressed(0) || justPressed(1)) && actions.toggleGarage) actions.toggleGarage(false);
+      if (justPressed(0) && actions.toggleGarage) {
+        blockNitroUntilRelease = true;
+        actions.toggleGarage(false);
+      } else if (justPressed(1) && actions.toggleGarage) {
+        blockHandbrakeUntilRelease = true;
+        actions.toggleGarage(false);
+      }
 
-      padState.accel = 0;
-      padState.brake = 0;
-      padState.steer = 0;
-      padState.handbrake = false;
-      padState.nitro = false;
-      padState.horn = false;
+      resetPadDrivingState();
     } else {
       const rawStickX = axes[0] || 0;
       padState.steer = -applyStickDeadzone(rawStickX, 0.12);
@@ -380,8 +342,12 @@ window.HorizonControls = (() => {
       padState.lookY = applyStickDeadzone(axes[3] || 0, 0.16);
       padState.lookBack = isBtnPressed(btns[11]);
 
-      padState.nitro = isBtnPressed(btns[0]);
-      padState.handbrake = isBtnPressed(btns[1]) || isBtnPressed(btns[2]);
+      const btn0Down = isBtnPressed(btns[0]);
+      const btn1Down = isBtnPressed(btns[1]);
+      if (!btn0Down) blockNitroUntilRelease = false;
+      if (!btn1Down) blockHandbrakeUntilRelease = false;
+      padState.nitro = !blockNitroUntilRelease && btn0Down;
+      padState.handbrake = (!blockHandbrakeUntilRelease && btn1Down) || isBtnPressed(btns[2]);
 
       const manualOn = actions.isManualMode ? actions.isManualMode() : false;
       if (manualOn) {
@@ -401,6 +367,7 @@ window.HorizonControls = (() => {
       if (justPressed(15) && actions.toggleRayTracing) actions.toggleRayTracing();
     }
 
+    padState.prevButtons.length = btns.length;
     for (let i = 0; i < btns.length; i++) {
       padState.prevButtons[i] = isBtnPressed(btns[i]);
     }
@@ -410,19 +377,22 @@ window.HorizonControls = (() => {
 
   function rumble(strong = 0.5, weak = 0.4, durationMs = 120) {
     if (padState.rumbleCooldown > 0) return;
-    padState.rumbleCooldown = Math.min(0.16, durationMs / 1000);
 
     const gp = getActiveGamepad();
     if (gp && gp.vibrationActuator && typeof gp.vibrationActuator.playEffect === "function") {
+      padState.rumbleCooldown = Math.min(0.16, durationMs / 1000);
       try {
-        gp.vibrationActuator.playEffect("dual-rumble", {
-          startDelay: 0,
-          duration: durationMs,
-          weakMagnitude: Math.min(1, Math.max(0, weak)),
-          strongMagnitude: Math.min(1, Math.max(0, strong)),
-        });
+        Promise.resolve(
+          gp.vibrationActuator.playEffect("dual-rumble", {
+            startDelay: 0,
+            duration: durationMs,
+            weakMagnitude: Math.min(1, Math.max(0, weak)),
+            strongMagnitude: Math.min(1, Math.max(0, strong)),
+          })
+        ).catch(() => {});
       } catch (_) {}
     } else if (touchVisible && navigator.vibrate && strong > 0.35) {
+      padState.rumbleCooldown = Math.min(0.16, durationMs / 1000);
       try {
         navigator.vibrate(Math.min(70, Math.round(durationMs * 0.45)));
       } catch (_) {}
