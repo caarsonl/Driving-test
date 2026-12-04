@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -95,7 +95,7 @@
     </div>
 
     <div id="speedo-canvas-wrap" class="hidden">
-      <canvas id="speedo-canvas" width="540" height="360"></canvas>
+      <canvas id="speedo-canvas" width="540" height="380"></canvas>
     </div>
 
     <div id="speedo-modern-body">
@@ -328,6 +328,26 @@
           <div class="speedo-card-title">Minimal Pro</div>
           <div class="speedo-card-desc">Ultra-clean floating arc for maximum road visibility</div>
         </button>
+        <button class="speedo-card pro-card" data-speedo="gtpro">
+          <div class="speedo-preview prev-gtpro"><span>G·4W</span><small>GT3 DDU TELEMETRY</small></div>
+          <div class="speedo-card-title">GT3 Telemetry <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Live 2D G-force meter, 4-tire load/slip view, pedals & boost</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="hyperdash">
+          <div class="speedo-preview prev-hyperdash"><span>0-100</span><small>DUAL ARC + TRACE</small></div>
+          <div class="speedo-card-title">Hypercar Cockpit <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Dual RPM/power arcs, 0-100 launch timer & scrolling graph</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="fighter">
+          <div class="speedo-preview prev-fighter"><span>+ HUD +</span><small>AVIONICS MACH</small></div>
+          <div class="speedo-card-title">Fighter Jet HUD <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Artificial horizon, compass heading tape, Mach & G-load</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="tracklab">
+          <div class="speedo-preview prev-tracklab"><span>LAB</span><small>FULL DATA LOGGER</small></div>
+          <div class="speedo-card-title">Telemetry Lab <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">G-trail, 4-wheel slip, pedal bars, HP/PSI, timer & live graph</div>
+        </button>
       </div>
 
       <button id="btn-speedo-done" class="primary-action-btn compact">APPLY & DRIVE</button>
@@ -412,10 +432,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=25"></script>
-  <script src="world.js?v=25"></script>
-  <script src="cars.js?v=25"></script>
-  <script src="controls.js?v=25"></script>
-  <script src="game.js?v=25"></script>
+  <script src="roads.js?v=26"></script>
+  <script src="world.js?v=26"></script>
+  <script src="cars.js?v=26"></script>
+  <script src="controls.js?v=26"></script>
+  <script src="game.js?v=26"></script>
 </body>
 </html>
