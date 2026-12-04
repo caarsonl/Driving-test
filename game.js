@@ -1051,6 +1051,162 @@
       isPolice: false,
       isSixWheel: true,
     },
+    hyper: {
+      id: "hyper",
+      name: "Valkyrie V12",
+      defaultColor: "#06b6d4",
+      aeroNote: "Venturi Ground-Effect + Active Swan-Neck Wing (CdA 0.58)",
+      stats: { speed: 99, accel: 98, grip: 98, aero: 98, drift: 64 },
+      topSpeed: 96,
+      nitroTopSpeed: 117,
+      suspStiffness: 82,
+      suspDamping: 13.4,
+      suspTravel: 0.14,
+      rollMult: 0.48,
+      soundType: "v10",
+      enginePitch: 1.56,
+      engineHarmonic: 0.21,
+      wheelRadius: 0.4,
+      wheelWidth: 0.44,
+      wheelX: 1.17,
+      wheelZ: 1.48,
+      bodyLen: 4.78,
+      bodyW: 2.32,
+      hoodEyeY: 1.30,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    jdm: {
+      id: "jdm",
+      name: "Sakura R-35",
+      defaultColor: "#ec4899",
+      aeroNote: "Widebody AWD Twin-Turbo · Quad-Ring JDM Legend (CdA 0.74)",
+      stats: { speed: 89, accel: 93, grip: 90, aero: 78, drift: 94 },
+      topSpeed: 84,
+      nitroTopSpeed: 103,
+      suspStiffness: 62,
+      suspDamping: 11.0,
+      suspTravel: 0.19,
+      rollMult: 0.82,
+      soundType: "turbo",
+      enginePitch: 1.26,
+      engineHarmonic: 0.30,
+      wheelRadius: 0.42,
+      wheelWidth: 0.4,
+      wheelX: 1.12,
+      wheelZ: 1.40,
+      bodyLen: 4.62,
+      bodyW: 2.20,
+      hoodEyeY: 1.48,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    classic: {
+      id: "classic",
+      name: "Aurelia 250 GT",
+      defaultColor: "#e11d48",
+      aeroNote: "1960s Vintage Fastback GT · Classic Chrome & Warm V8 (CdA 0.82)",
+      stats: { speed: 78, accel: 80, grip: 78, aero: 48, drift: 88 },
+      topSpeed: 74,
+      nitroTopSpeed: 91,
+      suspStiffness: 48,
+      suspDamping: 8.8,
+      suspTravel: 0.24,
+      rollMult: 1.18,
+      soundType: "v8",
+      enginePitch: 0.88,
+      engineHarmonic: 0.32,
+      wheelRadius: 0.41,
+      wheelWidth: 0.34,
+      wheelX: 1.04,
+      wheelZ: 1.42,
+      bodyLen: 4.68,
+      bodyW: 2.08,
+      hoodEyeY: 1.46,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    cybertruck: {
+      id: "cybertruck",
+      name: "Titan EV-X",
+      defaultColor: "#f8fafc",
+      aeroNote: "Tri-Motor Armored Exoskeleton · Instant Off-Road Torque (CdA 1.12)",
+      stats: { speed: 84, accel: 96, grip: 86, aero: 46, drift: 82 },
+      topSpeed: 80,
+      nitroTopSpeed: 99,
+      suspStiffness: 46,
+      suspDamping: 9.0,
+      suspTravel: 0.34,
+      rollMult: 1.12,
+      soundType: "ev",
+      enginePitch: 0.92,
+      engineHarmonic: 0.12,
+      wheelRadius: 0.54,
+      wheelWidth: 0.44,
+      wheelX: 1.18,
+      wheelZ: 1.66,
+      bodyLen: 5.26,
+      bodyW: 2.34,
+      hoodEyeY: 1.96,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    pickup: {
+      id: "pickup",
+      name: "Baja Raptor V8",
+      defaultColor: "#f97316",
+      aeroNote: "Long-Travel Desert Trophy Truck · Dominates Dirt & Snow (CdA 1.32)",
+      stats: { speed: 76, accel: 86, grip: 88, aero: 34, drift: 94 },
+      topSpeed: 72,
+      nitroTopSpeed: 90,
+      suspStiffness: 36,
+      suspDamping: 7.4,
+      suspTravel: 0.40,
+      rollMult: 1.32,
+      soundType: "v8",
+      enginePitch: 0.78,
+      engineHarmonic: 0.34,
+      wheelRadius: 0.56,
+      wheelWidth: 0.46,
+      wheelX: 1.18,
+      wheelZ: 1.58,
+      bodyLen: 5.12,
+      bodyW: 2.30,
+      hoodEyeY: 2.12,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    monster: {
+      id: "monster",
+      name: "Crusher 4x4",
+      defaultColor: "#10b981",
+      aeroNote: "Oversized 1.7m Monster Tires · Unstoppable Off-Road Climber (CdA 2.45)",
+      stats: { speed: 66, accel: 84, grip: 84, aero: 18, drift: 88 },
+      topSpeed: 64,
+      nitroTopSpeed: 82,
+      suspStiffness: 28,
+      suspDamping: 6.2,
+      suspTravel: 0.52,
+      rollMult: 1.65,
+      soundType: "diesel",
+      enginePitch: 0.62,
+      engineHarmonic: 0.42,
+      wheelRadius: 0.86,
+      wheelWidth: 0.62,
+      wheelX: 1.38,
+      wheelZ: 1.62,
+      bodyLen: 4.82,
+      bodyW: 2.46,
+      hoodEyeY: 2.86,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+    },
   };
 
   const PAINT_FINISHES = {
@@ -1082,8 +1238,14 @@
     ev:       { twoToneY: 0.88, dirtBaseY: 0.34, dirtHeight: 0.72 },
     buggy:    { twoToneY: 0.80, dirtBaseY: 0.44, dirtHeight: 0.82 },
     suv:      { twoToneY: 1.24, dirtBaseY: 0.46, dirtHeight: 1.05 },
-    police:   { twoToneY: 0.83, dirtBaseY: 0.35, dirtHeight: 0.72 },
-    truck:    { twoToneY: 2.06, dirtBaseY: 0.50, dirtHeight: 1.35 },
+    police:     { twoToneY: 0.83, dirtBaseY: 0.35, dirtHeight: 0.72 },
+    truck:      { twoToneY: 2.06, dirtBaseY: 0.50, dirtHeight: 1.35 },
+    hyper:      { twoToneY: 0.70, dirtBaseY: 0.28, dirtHeight: 0.64 },
+    jdm:        { twoToneY: 0.80, dirtBaseY: 0.34, dirtHeight: 0.70 },
+    classic:    { twoToneY: 0.82, dirtBaseY: 0.34, dirtHeight: 0.70 },
+    cybertruck: { twoToneY: 1.28, dirtBaseY: 0.46, dirtHeight: 1.05 },
+    pickup:     { twoToneY: 1.34, dirtBaseY: 0.48, dirtHeight: 1.10 },
+    monster:    { twoToneY: 1.84, dirtBaseY: 0.72, dirtHeight: 1.45 },
   };
 
   // --- Persistent Player Profile (localStorage) ---
@@ -3831,6 +3993,162 @@
       pacejkaC: 1.1,
       tcsAllowSlip: 0.08,
     },
+    hyper: {
+      mass: 1240,
+      Iz: 1920,
+      cgHeight: 0.35,
+      tireMu: 2.42,
+      brakeMu: 2.12,
+      rearMuMult: 1.1,
+      offroadMu: 0.84,
+      wetMuDrop: 0.34,
+      maxDriveForce: 22200,
+      nitroForce: 9200,
+      maxBrakeForce: 31500,
+      brakeBiasFront: 0.61,
+      awdFrontSplit: 0.32,
+      cdA: 0.58,
+      clFrontA: 1.45,
+      clRearA: 2.15,
+      sideArea: 2.1,
+      drsDragCut: 0.28,
+      drsRearDfCut: 0.30,
+      airbrakeDragAdd: 0.88,
+      airbrakeRearDfAdd: 0.76,
+      pacejkaB: 15.8,
+      pacejkaC: 1.15,
+      tcsAllowSlip: 0.07,
+    },
+    jdm: {
+      mass: 1460,
+      Iz: 2280,
+      cgHeight: 0.45,
+      tireMu: 2.08,
+      brakeMu: 1.78,
+      rearMuMult: 1.04,
+      offroadMu: 1.16,
+      wetMuDrop: 0.28,
+      maxDriveForce: 19800,
+      nitroForce: 8200,
+      maxBrakeForce: 28200,
+      brakeBiasFront: 0.62,
+      awdFrontSplit: 0.38,
+      cdA: 0.74,
+      clFrontA: 0.46,
+      clRearA: 0.76,
+      sideArea: 2.7,
+      drsDragCut: 0,
+      drsRearDfCut: 0,
+      airbrakeDragAdd: 0,
+      airbrakeRearDfAdd: 0,
+      pacejkaB: 14.0,
+      pacejkaC: 1.16,
+      tcsAllowSlip: 0.24,
+    },
+    classic: {
+      mass: 1380,
+      Iz: 2150,
+      cgHeight: 0.48,
+      tireMu: 1.84,
+      brakeMu: 1.54,
+      rearMuMult: 1.02,
+      offroadMu: 1.04,
+      wetMuDrop: 0.32,
+      maxDriveForce: 16200,
+      nitroForce: 7000,
+      maxBrakeForce: 24500,
+      brakeBiasFront: 0.65,
+      awdFrontSplit: 0.0,
+      cdA: 0.82,
+      clFrontA: 0.14,
+      clRearA: 0.24,
+      sideArea: 2.5,
+      drsDragCut: 0,
+      drsRearDfCut: 0,
+      airbrakeDragAdd: 0,
+      airbrakeRearDfAdd: 0,
+      pacejkaB: 12.6,
+      pacejkaC: 1.16,
+      tcsAllowSlip: 0.34,
+    },
+    cybertruck: {
+      mass: 2680,
+      Iz: 5100,
+      cgHeight: 0.64,
+      tireMu: 1.92,
+      brakeMu: 1.62,
+      rearMuMult: 1.08,
+      offroadMu: 1.54,
+      wetMuDrop: 0.22,
+      maxDriveForce: 34500,
+      nitroForce: 12800,
+      maxBrakeForce: 42000,
+      brakeBiasFront: 0.60,
+      awdFrontSplit: 0.46,
+      cdA: 1.12,
+      clFrontA: 0.18,
+      clRearA: 0.28,
+      sideArea: 4.8,
+      drsDragCut: 0,
+      drsRearDfCut: 0,
+      airbrakeDragAdd: 0,
+      airbrakeRearDfAdd: 0,
+      pacejkaB: 13.0,
+      pacejkaC: 1.14,
+      tcsAllowSlip: 0.14,
+    },
+    pickup: {
+      mass: 2350,
+      Iz: 4600,
+      cgHeight: 0.72,
+      tireMu: 1.88,
+      brakeMu: 1.58,
+      rearMuMult: 1.06,
+      offroadMu: 1.68,
+      wetMuDrop: 0.22,
+      maxDriveForce: 27800,
+      nitroForce: 10800,
+      maxBrakeForce: 36500,
+      brakeBiasFront: 0.58,
+      awdFrontSplit: 0.48,
+      cdA: 1.32,
+      clFrontA: 0.14,
+      clRearA: 0.22,
+      sideArea: 5.0,
+      drsDragCut: 0,
+      drsRearDfCut: 0,
+      airbrakeDragAdd: 0,
+      airbrakeRearDfAdd: 0,
+      pacejkaB: 12.2,
+      pacejkaC: 1.15,
+      tcsAllowSlip: 0.26,
+    },
+    monster: {
+      mass: 3850,
+      Iz: 9400,
+      cgHeight: 1.06,
+      tireMu: 1.72,
+      brakeMu: 1.42,
+      rearMuMult: 1.10,
+      offroadMu: 1.64,
+      wetMuDrop: 0.20,
+      maxDriveForce: 41000,
+      nitroForce: 15500,
+      maxBrakeForce: 54000,
+      brakeBiasFront: 0.54,
+      awdFrontSplit: 0.50,
+      cdA: 2.45,
+      clFrontA: 0.10,
+      clRearA: 0.18,
+      sideArea: 8.6,
+      drsDragCut: 0,
+      drsRearDfCut: 0,
+      airbrakeDragAdd: 0,
+      airbrakeRearDfAdd: 0,
+      pacejkaB: 10.6,
+      pacejkaC: 1.12,
+      tcsAllowSlip: 0.22,
+    },
   };
 
   const camPosCurrent = new THREE.Vector3(0, 5.5, 56);
@@ -4554,7 +4872,13 @@
         car.tireWetness = Math.max(roadMoisture * 0.4, car.tireWetness - initSpeed * dt * 0.022 - dt * 0.06);
       }
 
-      const circuitGripBonus = surfStart.surfaceType === "CIRCUIT" ? 1.05 : 1.0;
+      const isOffroadSpec =
+        sp.id === "suv" || sp.id === "rally" || sp.id === "buggy" ||
+        sp.id === "pickup" || sp.id === "cybertruck" || sp.id === "monster";
+      const circuitGripBonus =
+        surfStart.surfaceType === "CIRCUIT" ? 1.05
+          : surfStart.surfaceType === "CONCRETE" ? 1.03
+          : 1.0;
       const wetFactor = 1.0 - (roadMoisture * 0.12 + puddleAvg * 0.24 + car.tireWetness * 0.04) * (hp.wetMuDrop / 0.3);
       surfaceMu = hp.tireMu * circuitGripBonus * Math.max(0.6, wetFactor);
       rollingCoeff = 0.015 + effWet * 0.018;
@@ -4563,6 +4887,29 @@
         surfaceMu = hp.tireMu * 0.94 * Math.max(0.68, 1.0 - roadMoisture * 0.16);
         car.surfaceLabel = roadMoisture > 0.25 ? "WET SIDEWALK" : "PEDESTRIAN WALK";
         car.surfaceClass = "sidewalk";
+      } else if (surfStart.surfaceType === "COBBLE") {
+        surfaceMu = hp.tireMu * 0.91 * Math.max(0.64, wetFactor);
+        rollingCoeff = 0.022 + effWet * 0.018;
+        car.surfaceLabel = roadMoisture > 0.22 ? "WET COBBLESTONE" : "HISTORIC COBBLESTONE";
+        car.surfaceClass = "cobble";
+      } else if (surfStart.surfaceType === "DIRT") {
+        surfaceMu = (isOffroadSpec ? hp.tireMu * 0.96 : hp.tireMu * 0.74) * Math.max(0.72, 1.0 - roadMoisture * 0.18);
+        rollingCoeff = isOffroadSpec ? 0.024 : 0.046;
+        car.surfaceLabel = roadMoisture > 0.28 ? "MUDDY RALLY TRAIL" : "DIRT / GRAVEL STAGE";
+        car.surfaceClass = "dirt";
+      } else if (surfStart.surfaceType === "SNOW") {
+        surfaceMu = (isOffroadSpec || hp.awdFrontSplit >= 0.3 ? hp.tireMu * 0.78 : hp.tireMu * 0.64);
+        rollingCoeff = isOffroadSpec ? 0.026 : 0.042;
+        car.surfaceLabel = "SNOW / ICE PASS";
+        car.surfaceClass = "snow";
+      } else if (surfStart.surfaceType === "CONCRETE") {
+        car.surfaceLabel = puddlePeak > 0.28 ? "WET AUTOBAHN" : roadMoisture > 0.2 ? "DAMP CONCRETE" : "CONCRETE EXPRESS";
+        car.surfaceClass = puddlePeak > 0.28 ? "wet" : "concrete";
+      } else if (surfStart.surfaceType === "BOARDWALK") {
+        surfaceMu = hp.tireMu * 0.88 * Math.max(0.64, wetFactor);
+        rollingCoeff = 0.021 + effWet * 0.016;
+        car.surfaceLabel = roadMoisture > 0.25 ? "SLICK BOARDWALK" : "TIMBER BOARDWALK";
+        car.surfaceClass = "boardwalk";
       } else if (surfStart.surfaceType === "CIRCUIT") {
         car.surfaceLabel = puddlePeak > 0.28 ? "WET GP TARMAC" : roadMoisture > 0.2 ? "DAMP GP TARMAC" : "GP RACING TARMAC";
         car.surfaceClass = puddlePeak > 0.28 ? "wet" : "circuit";
@@ -4587,8 +4934,12 @@
       car.wetUnderCar = grassWet;
       car.tireWetness = Math.max(grassWet, car.tireWetness - initSpeed * dt * 0.03 - dt * 0.08);
       surfaceMu = Math.max(0.7, hp.offroadMu * (1.0 - grassWet * 0.15));
-      rollingCoeff = sp.id === "suv" || sp.id === "rally" || sp.id === "buggy" ? 0.034 : 0.075;
-      car.surfaceLabel = "OFF-ROAD GRASS";
+      rollingCoeff =
+        sp.id === "suv" || sp.id === "rally" || sp.id === "buggy" ||
+        sp.id === "pickup" || sp.id === "cybertruck" || sp.id === "monster"
+          ? 0.032
+          : 0.075;
+      car.surfaceLabel = "OFF-ROAD TERRAIN";
       car.surfaceClass = "offroad";
     }
     car.currentGrip = surfaceMu;
@@ -5508,7 +5859,7 @@
     if (mapOpen) drawFullMap();
   }
 
-  const MAP_VIEW = { minX: -2680, maxX: 3500, minZ: -3040, maxZ: 3000 };
+  const MAP_VIEW = { minX: -4060, maxX: 4660, minZ: -3040, maxZ: 4300 };
   let fullMapCssW = 840;
   let fullMapCssH = 520;
   let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
@@ -5574,7 +5925,7 @@
 
     fullMapCtx.strokeStyle = "rgba(56, 189, 248, 0.08)";
     fullMapCtx.lineWidth = 1;
-    for (let gx = -1200; gx <= 2000; gx += 400) {
+    for (let gx = -4000; gx <= 4400; gx += 800) {
       const p = worldToFullMap(gx, 0);
       const x = Math.round(p.cx) + 0.5;
       fullMapCtx.beginPath();
@@ -5582,7 +5933,7 @@
       fullMapCtx.lineTo(x, ch);
       fullMapCtx.stroke();
     }
-    for (let gz = -1400; gz <= 1400; gz += 400) {
+    for (let gz = -2800; gz <= 4000; gz += 800) {
       const p = worldToFullMap(0, gz);
       const y = Math.round(p.cy) + 0.5;
       fullMapCtx.beginPath();
@@ -5591,7 +5942,7 @@
       fullMapCtx.stroke();
     }
 
-    // 1) 6 City Islands + Palm Lagoon Cutout
+    // 1) 12 City Islands + Palm Lagoon Cutout
     for (let i = 0; i < ISLANDS.length; i++) {
       const isl = ISLANDS[i];
       const p1 = worldToFullMap(isl.minX, isl.minZ);
@@ -5606,6 +5957,8 @@
           : isl.id === "glacier" ? "#243a4d"
           : isl.id === "portwest" ? "#192633"
           : isl.id === "aeroport" ? "#1a2433"
+          : isl.id === "emerald" ? "#1c3d2d"
+          : isl.id === "obsidian" ? "#231f28"
           : "#111b2e";
       fullMapCtx.strokeStyle = "rgba(125, 211, 252, 0.28)";
       fullMapCtx.lineWidth = 1.25;
@@ -5641,6 +5994,16 @@
           ? "#38bdf8"
           : s.kind === "tunnel" || s.kind === "underpass"
           ? "#a855f7"
+          : s.kind === "dirt"
+          ? "#c2804a"
+          : s.kind === "snow"
+          ? "#bae6fd"
+          : s.kind === "cobble"
+          ? "#d6b88e"
+          : s.kind === "boardwalk"
+          ? "#b88454"
+          : s.kind === "concrete"
+          ? "#cbd5e1"
           : s.kind === "highway"
           ? "#94a3b8"
           : "#475569";
@@ -5685,6 +6048,8 @@
     drawMapLabel(2820, -240, "🏜️ REDROCK DESERT", "#fdba74");
     drawMapLabel(-2120, 140, "⚓ WESTPORT HARBOR", "#cbd5e1");
     drawMapLabel(200, -2480, "❄️ GLACIER SUMMIT HIGHLANDS", "#e0f2fe");
+    drawMapLabel(3420, 2900, "🏛️ EMERALD COAST & OLD TOWN", "#86efac");
+    drawMapLabel(-2960, 2900, "🚀 OBSIDIAN AUTOBAHN & SPACEPORT", "#fca5a5");
 
     // 6) Active GPS Navigation Route Line + Destination Pin
     if (gpsDest && gpsPath.length > 0) {
@@ -6267,15 +6632,26 @@
       const orbitDirX = camDirX * cosV + camDirZ * sinV;
       const orbitDirZ = -camDirX * sinV + camDirZ * cosV;
 
-      const baseDist = activeSpec.isSixWheel ? 12.6 : activeSpec.id === "formula" || activeSpec.id === "lmp" ? 8.6 : 9.1;
+      const baseDist =
+        activeSpec.isSixWheel
+          ? 12.6
+          : activeSpec.id === "monster"
+          ? 11.4
+          : activeSpec.id === "pickup" || activeSpec.id === "cybertruck"
+          ? 9.8
+          : activeSpec.id === "formula" || activeSpec.id === "lmp" || activeSpec.id === "hyper"
+          ? 8.6
+          : 9.1;
       const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(2.0, Math.abs(speed) * 0.024);
       const baseHeight = car.inTunnel
-        ? activeSpec.isSixWheel ? 4.2 : 3.0
+        ? activeSpec.isSixWheel || activeSpec.id === "monster" ? 4.2 : 3.0
         : activeSpec.isSixWheel
         ? 5.1
-        : activeSpec.id === "suv"
-        ? 4.1
-        : activeSpec.id === "formula" || activeSpec.id === "lmp"
+        : activeSpec.id === "monster"
+        ? 5.0
+        : activeSpec.id === "suv" || activeSpec.id === "pickup" || activeSpec.id === "cybertruck"
+        ? 4.2
+        : activeSpec.id === "formula" || activeSpec.id === "lmp" || activeSpec.id === "hyper"
         ? 3.05
         : 3.65;
       const heightOff = Math.max(1.25, baseHeight + freeLookPitch * 5.2);
@@ -6619,6 +6995,10 @@
   const _visBucketVia = [];
   const _visBucketBr = [];
   const _visBucketCir = [];
+  const _visBucketDirt = [];
+  const _visBucketSnow = [];
+  const _visBucketCobble = [];
+  const _visBucketConc = [];
 
   function signalColorHex(state) {
     return state === "GREEN" ? "#22c55e" : state === "YELLOW" ? "#facc15" : "#ef4444";
@@ -6656,6 +7036,8 @@
           : isl.id === "glacier" ? "#243a4d"
           : isl.id === "portwest" ? "#192633"
           : isl.id === "aeroport" ? "#1a2433"
+          : isl.id === "emerald" ? "#1c3d2d"
+          : isl.id === "obsidian" ? "#231f28"
           : "#111b2e";
       mapCtx.fillRect(ix, iz, iw, id);
       mapCtx.strokeStyle = "rgba(125, 211, 252, 0.25)";
@@ -6686,6 +7068,10 @@
     _visBucketVia.length = 0;
     _visBucketBr.length = 0;
     _visBucketCir.length = 0;
+    _visBucketDirt.length = 0;
+    _visBucketSnow.length = 0;
+    _visBucketCobble.length = 0;
+    _visBucketConc.length = 0;
 
     for (let i = 0; i < world.roadSegments.length; i++) {
       const s = world.roadSegments[i];
@@ -6702,6 +7088,10 @@
       else if (s.kind === "bridge") _visBucketBr.push(s);
       else if (s.kind === "viaduct") _visBucketVia.push(s);
       else if (s.kind === "tunnel" || s.kind === "underpass") _visBucketTun.push(s);
+      else if (s.kind === "dirt") _visBucketDirt.push(s);
+      else if (s.kind === "snow") _visBucketSnow.push(s);
+      else if (s.kind === "cobble" || s.kind === "boardwalk") _visBucketCobble.push(s);
+      else if (s.kind === "concrete") _visBucketConc.push(s);
       else if (s.kind === "highway") _visBucketHwy.push(s);
       else _visBucketCity.push(s);
     }
@@ -6740,6 +7130,10 @@
     strokeBucket(_visBucketTun, "#a855f7", 16);
     strokeBucket(_visBucketHwy, "#64748b", 22);
     strokeBucket(_visBucketVia, "#38bdf8", 22);
+    strokeBucket(_visBucketDirt, "#b87440", 16);
+    strokeBucket(_visBucketSnow, "#93c5fd", 20);
+    strokeBucket(_visBucketCobble, "#c8a97e", 16);
+    strokeBucket(_visBucketConc, "#94a3b8", 26);
     strokeBucket(_visBucketBr, "#f97316", 22);
     strokeBucket(_visBucketCir, "#ef4444", 22);
 

@@ -120,7 +120,12 @@ window.HorizonCars = (() => {
     } = mats;
 
     const caliperMat = new THREE.MeshStandardMaterial({
-      color: carId === "supercar" || carId === "formula" || carId === "lmp" ? 0xf59e0b : 0xef4444,
+      color:
+        carId === "supercar" || carId === "formula" || carId === "lmp" || carId === "hyper"
+          ? 0xf59e0b
+          : carId === "cybertruck" || carId === "ev"
+          ? 0x06b6d4
+          : 0xef4444,
       metalness: 0.45,
       roughness: 0.3,
     });
@@ -665,6 +670,373 @@ window.HorizonCars = (() => {
 
       addMirror(carBodyGroup, -1, -sp.bodyW * 0.45, baseY + 0.64, -0.45, bodyMat, trimMat);
       addMirror(carBodyGroup, 1, sp.bodyW * 0.45, baseY + 0.64, -0.45, bodyMat, trimMat);
+    } else if (carId === "hyper") {
+      // VALKYRIE V12 — Extreme Teardrop Track Hypercar with Venturi Tunnels & Active Swan-Neck Wing
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.40, 0.14);
+        s.quadraticCurveTo(-2.12, 0.44, -1.25, 0.56);
+        s.quadraticCurveTo(-0.55, 0.96, 0.18, 0.96);
+        s.quadraticCurveTo(1.12, 0.94, 2.26, 0.58);
+        s.lineTo(2.38, 0.34);
+        s.lineTo(2.34, 0.08);
+        s.lineTo(-2.36, 0.06);
+      }, sp.bodyW, 0.13, 0.16, 4);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.12;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-1.12, 0.54);
+        s.quadraticCurveTo(-0.48, 0.94, 0.18, 0.94);
+        s.quadraticCurveTo(0.84, 0.90, 1.24, 0.62);
+        s.lineTo(-1.12, 0.54);
+      }, sp.bodyW * 0.56, 0.08, 0.10, 4);
+      const canopy = new THREE.Mesh(glassGeo, cabinMat);
+      canopy.position.y = baseY - 0.10;
+      carBodyGroup.add(canopy);
+      cockpitHideMeshes.push(canopy);
+
+      // Front carbon splitter + side Venturi dive planes
+      const splitter = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW + 0.12, 0.07, 0.68), trimMat);
+      splitter.position.set(0, baseY - 0.14, -halfL + 0.12);
+      carBodyGroup.add(splitter);
+
+      [-sp.bodyW * 0.47, sp.bodyW * 0.47].forEach((sx) => {
+        const intake = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 1.38), trimMat);
+        intake.position.set(sx, baseY + 0.14, 0.18);
+        carBodyGroup.add(intake);
+      });
+
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.88, 0.24, 0.46), trimMat);
+      diffuser.position.set(0, baseY - 0.04, halfL - 0.12);
+      carBodyGroup.add(diffuser);
+
+      // Central shark-fin & twin swan-neck active wing
+      const sharkFin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 1.35), trimMat);
+      sharkFin.position.set(0, baseY + 0.72, 1.32);
+      carBodyGroup.add(sharkFin);
+
+      [-0.56, 0.56].forEach((sx) => {
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.24), trimMat);
+        pylon.position.set(sx, baseY + 0.72, halfL - 0.32);
+        carBodyGroup.add(pylon);
+      });
+
+      activeWingPivot = new THREE.Group();
+      activeWingPivot.position.set(0, baseY + 0.94, halfL - 0.22);
+      const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW + 0.06, 0.07, 0.38), bodyMat);
+      wingBlade.position.set(0, 0, -0.06);
+      activeWingPivot.add(wingBlade);
+      [-sp.bodyW * 0.53, sp.bodyW * 0.53].forEach((ex) => {
+        const ep = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.44), trimMat);
+        ep.position.set(ex, -0.04, -0.06);
+        activeWingPivot.add(ep);
+      });
+      carBodyGroup.add(activeWingPivot);
+
+      addMirror(carBodyGroup, -1, -sp.bodyW * 0.42, baseY + 0.46, -0.52, bodyMat, trimMat);
+      addMirror(carBodyGroup, 1, sp.bodyW * 0.42, baseY + 0.46, -0.52, bodyMat, trimMat);
+    } else if (carId === "jdm") {
+      // SAKURA R-35 — Widebody JDM Street Legend with Carbon Hood Vent, Intercooler & Quad Round Taillights
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.30, 0.18);
+        s.quadraticCurveTo(-2.22, 0.58, -1.62, 0.64);
+        s.lineTo(-0.88, 0.68);
+        s.quadraticCurveTo(-0.46, 1.18, 0.04, 1.22);
+        s.lineTo(0.76, 1.20);
+        s.quadraticCurveTo(1.38, 1.10, 1.72, 0.74);
+        s.lineTo(2.26, 0.72);
+        s.lineTo(2.30, 0.16);
+        s.lineTo(-2.26, 0.12);
+      }, sp.bodyW, 0.12, 0.14, 4);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.12;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-0.84, 0.70);
+        s.quadraticCurveTo(-0.44, 1.16, 0.04, 1.18);
+        s.lineTo(0.74, 1.16);
+        s.quadraticCurveTo(1.32, 1.06, 1.62, 0.74);
+        s.lineTo(-0.84, 0.70);
+      }, sp.bodyW * 0.80, 0.07, 0.08, 3);
+      const cabin = new THREE.Mesh(glassGeo, cabinMat);
+      cabin.position.y = baseY - 0.11;
+      carBodyGroup.add(cabin);
+      cockpitHideMeshes.push(cabin);
+
+      // Front mesh bumper + chrome intercooler + carbon hood vents
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.34, 0.12), trimMat);
+      grille.position.set(0, baseY + 0.10, -halfL - 0.02);
+      carBodyGroup.add(grille);
+      const intercooler = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.24, 0.08), chromeMat);
+      intercooler.position.set(0, baseY + 0.08, -halfL - 0.05);
+      carBodyGroup.add(intercooler);
+
+      [-0.44, 0.44].forEach((vx) => {
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.42), trimMat);
+        vent.position.set(vx, baseY + 0.56, -1.32);
+        carBodyGroup.add(vent);
+      });
+
+      // Widebody fender flares & side skirts
+      [-sp.bodyW * 0.51, sp.bodyW * 0.51].forEach((sx) => {
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 2.52), trimMat);
+        skirt.position.set(sx, baseY - 0.06, 0.0);
+        carBodyGroup.add(skirt);
+      });
+
+      // Signature quad round JDM brake rings
+      [-0.68, -0.44, 0.44, 0.68].forEach((tx) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.026, 8, 16), brakeLightMat);
+        ring.position.set(tx, baseY + 0.40, halfL + 0.11);
+        carBodyGroup.add(ring);
+      });
+
+      // Tall GT rear wing
+      [-0.68, 0.68].forEach((sx) => {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.20), trimMat);
+        strut.position.set(sx, baseY + 0.78, halfL - 0.24);
+        carBodyGroup.add(strut);
+      });
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.96, 0.07, 0.32), bodyMat);
+      wing.position.set(0, baseY + 0.96, halfL - 0.22);
+      wing.rotation.x = 0.08;
+      carBodyGroup.add(wing);
+
+      addMirror(carBodyGroup, -1, -sp.bodyW * 0.45, baseY + 0.68, -0.52, bodyMat, trimMat);
+      addMirror(carBodyGroup, 1, sp.bodyW * 0.45, baseY + 0.68, -0.52, bodyMat, trimMat);
+    } else if (carId === "classic") {
+      // AURELIA 250 GT — Vintage 1960s Grand Tourer with Long Bonnet, Chrome Bumpers & Fastback Roof
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.34, 0.24);
+        s.quadraticCurveTo(-2.28, 0.58, -1.55, 0.64);
+        s.lineTo(-0.56, 0.68);
+        s.quadraticCurveTo(-0.18, 1.14, 0.34, 1.16);
+        s.quadraticCurveTo(1.26, 1.12, 2.02, 0.64);
+        s.quadraticCurveTo(2.30, 0.56, 2.32, 0.24);
+        s.lineTo(-2.30, 0.16);
+      }, sp.bodyW, 0.16, 0.18, 4);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.10;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-0.54, 0.70);
+        s.quadraticCurveTo(-0.16, 1.12, 0.34, 1.14);
+        s.quadraticCurveTo(1.16, 1.08, 1.72, 0.72);
+        s.lineTo(-0.54, 0.70);
+      }, sp.bodyW * 0.74, 0.08, 0.10, 4);
+      const cabin = new THREE.Mesh(glassGeo, cabinMat);
+      cabin.position.y = baseY - 0.09;
+      carBodyGroup.add(cabin);
+      cockpitHideMeshes.push(cabin);
+
+      // Oval chrome grille + front & rear chrome bumpers + hood power bulge
+      const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.18, 12), chromeMat);
+      grille.rotation.z = Math.PI / 2;
+      grille.scale.set(0.75, 1.0, 0.45);
+      grille.position.set(0, baseY + 0.24, -halfL - 0.06);
+      carBodyGroup.add(grille);
+
+      const fBump = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.96, 0.12, 0.18), chromeMat);
+      fBump.position.set(0, baseY + 0.08, -halfL - 0.12);
+      carBodyGroup.add(fBump);
+      const rBump = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.94, 0.12, 0.18), chromeMat);
+      rBump.position.set(0, baseY + 0.12, halfL + 0.10);
+      carBodyGroup.add(rBump);
+
+      // Hood scoop & side chrome trim strips
+      const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.95), bodyMat);
+      scoop.position.set(0, baseY + 0.58, -1.25);
+      carBodyGroup.add(scoop);
+
+      [-sp.bodyW * 0.49, sp.bodyW * 0.49].forEach((sx) => {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 3.2), chromeMat);
+        trim.position.set(sx, baseY + 0.36, 0.0);
+        carBodyGroup.add(trim);
+      });
+
+      addMirror(carBodyGroup, -1, -sp.bodyW * 0.42, baseY + 0.62, -0.34, chromeMat, chromeMat);
+      addMirror(carBodyGroup, 1, sp.bodyW * 0.42, baseY + 0.62, -0.34, chromeMat, chromeMat);
+    } else if (carId === "cybertruck") {
+      // TITAN EV-X — Angular Faceted Stainless Exoskeleton Electric Pickup with Full-Width LED Bars
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.62, 0.32);
+        s.lineTo(-2.54, 0.84);
+        s.lineTo(-0.34, 1.54);
+        s.lineTo(2.58, 1.02);
+        s.lineTo(2.60, 0.34);
+        s.lineTo(-2.58, 0.24);
+      }, sp.bodyW, 0.04, 0.05, 1);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.14;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-1.58, 1.02);
+        s.lineTo(-0.34, 1.48);
+        s.lineTo(0.86, 1.28);
+        s.lineTo(0.86, 0.96);
+        s.lineTo(-1.58, 0.96);
+      }, sp.bodyW * 0.86, 0.02, 0.03, 1);
+      const cabin = new THREE.Mesh(glassGeo, cabinMat);
+      cabin.position.y = baseY - 0.12;
+      carBodyGroup.add(cabin);
+      cockpitHideMeshes.push(cabin);
+
+      // Slatted tonneau cargo vault cover
+      const vault = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.84, 0.08, 1.68), trimMat);
+      vault.position.set(0, baseY + 0.98, 1.66);
+      vault.rotation.x = 0.18;
+      carBodyGroup.add(vault);
+
+      // Full-width cyan front DRL lightbar + full-width rear brake lightbar
+      const frontBar = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.94, 0.08, 0.08), evCyanGlowMat);
+      frontBar.position.set(0, baseY + 0.68, -halfL - 0.04);
+      carBodyGroup.add(frontBar);
+
+      const rearBar = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.94, 0.09, 0.08), brakeLightMat);
+      rearBar.position.set(0, baseY + 0.84, halfL + 0.04);
+      carBodyGroup.add(rearBar);
+
+      // Heavy armored black bumpers & trapezoidal fender arches
+      const fBump = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW + 0.06, 0.28, 0.24), trimMat);
+      fBump.position.set(0, baseY + 0.12, -halfL - 0.06);
+      carBodyGroup.add(fBump);
+      const rBump = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW + 0.06, 0.26, 0.22), trimMat);
+      rBump.position.set(0, baseY + 0.14, halfL + 0.04);
+      carBodyGroup.add(rBump);
+    } else if (carId === "pickup") {
+      // BAJA RAPTOR V8 — Lifted Trophy Off-Road Truck with Bullbar, Roof Light Rack & Twin Bed Spares
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.55, 0.34);
+        s.quadraticCurveTo(-2.48, 0.86, -1.96, 0.92);
+        s.lineTo(-1.02, 0.95);
+        s.quadraticCurveTo(-0.74, 1.54, -0.32, 1.58);
+        s.lineTo(0.62, 1.58);
+        s.lineTo(0.76, 0.94);
+        s.lineTo(2.48, 0.94);
+        s.lineTo(2.54, 0.34);
+        s.lineTo(-2.52, 0.26);
+      }, sp.bodyW, 0.12, 0.14, 3);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.08;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-0.98, 0.96);
+        s.quadraticCurveTo(-0.72, 1.50, -0.32, 1.54);
+        s.lineTo(0.58, 1.54);
+        s.lineTo(0.70, 0.96);
+        s.lineTo(-0.98, 0.96);
+      }, sp.bodyW * 0.82, 0.06, 0.08, 3);
+      const cabin = new THREE.Mesh(glassGeo, cabinMat);
+      cabin.position.y = baseY - 0.07;
+      carBodyGroup.add(cabin);
+      cockpitHideMeshes.push(cabin);
+
+      // Dark cargo bed recess + tubular chase rack + mounted spare tire
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.78, 0.18, 1.54), trimMat);
+      bed.position.set(0, baseY + 0.84, 1.62);
+      carBodyGroup.add(bed);
+
+      const chaseBar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 16, Math.PI), trimMat);
+      chaseBar.position.set(0, baseY + 0.88, 0.92);
+      carBodyGroup.add(chaseBar);
+
+      const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.34, 16), tireMat);
+      spare.rotation.z = Math.PI / 2;
+      spare.rotation.y = Math.PI / 2;
+      spare.position.set(0, baseY + 1.04, 1.72);
+      spare.rotation.x = 0.55;
+      carBodyGroup.add(spare);
+
+      // Heavy front bullbar + skidplate + roof LED rally bar
+      const bullbar = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.84, 0.36, 0.24), trimMat);
+      bullbar.position.set(0, baseY + 0.34, -halfL - 0.10);
+      carBodyGroup.add(bullbar);
+
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.14, 0.58), chromeMat);
+      skid.position.set(0, baseY + 0.08, -halfL + 0.06);
+      skid.rotation.x = 0.42;
+      carBodyGroup.add(skid);
+
+      const roofBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.11, 0.14), headlightMat);
+      roofBar.position.set(0, baseY + 1.56, -0.44);
+      carBodyGroup.add(roofBar);
+
+      addMirror(carBodyGroup, -1, -sp.bodyW * 0.47, baseY + 0.96, -0.58, trimMat, trimMat);
+      addMirror(carBodyGroup, 1, sp.bodyW * 0.47, baseY + 0.96, -0.58, trimMat, trimMat);
+    } else if (carId === "monster") {
+      // CRUSHER 4X4 — Towering Heavy Monster Truck with Tubular Frame, Raised Cab & Twin Stacks
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.48, sp.bodyLen * 0.86), trimMat);
+      chassis.position.set(0, baseY + 0.12, 0);
+      carBodyGroup.add(chassis);
+
+      // Heavy suspension shock struts down toward axles
+      [-0.86, 0.86].forEach((sx) => {
+        [-sp.wheelZ, sp.wheelZ].forEach((sz) => {
+          const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.82, 8), chromeMat);
+          shock.position.set(sx, baseY - 0.18, sz);
+          carBodyGroup.add(shock);
+        });
+      });
+
+      const bodyGeo = createSculptedProfile((s) => {
+        s.moveTo(-2.35, 0.62);
+        s.lineTo(-2.26, 1.24);
+        s.lineTo(-0.98, 1.28);
+        s.lineTo(-0.56, 1.98);
+        s.lineTo(0.64, 1.98);
+        s.lineTo(0.84, 1.28);
+        s.lineTo(2.30, 1.28);
+        s.lineTo(2.36, 0.62);
+        s.lineTo(-2.32, 0.56);
+      }, sp.bodyW * 0.86, 0.12, 0.14, 3);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = baseY - 0.08;
+      body.castShadow = true;
+      carBodyGroup.add(body);
+
+      const glassGeo = createSculptedProfile((s) => {
+        s.moveTo(-0.92, 1.30);
+        s.lineTo(-0.54, 1.92);
+        s.lineTo(0.60, 1.92);
+        s.lineTo(0.78, 1.30);
+        s.lineTo(-0.92, 1.30);
+      }, sp.bodyW * 0.74, 0.06, 0.07, 2);
+      const cabin = new THREE.Mesh(glassGeo, cabinMat);
+      cabin.position.y = baseY - 0.07;
+      carBodyGroup.add(cabin);
+      cockpitHideMeshes.push(cabin);
+
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.44, 0.14), chromeMat);
+      grille.position.set(0, baseY + 0.88, -halfL - 0.02);
+      carBodyGroup.add(grille);
+
+      // Roll cage & roof floodlights + twin vertical chrome exhaust stacks
+      const rollbar = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 8, 16, Math.PI), chromeMat);
+      rollbar.position.set(0, baseY + 1.24, 0.92);
+      carBodyGroup.add(rollbar);
+
+      [-0.45, -0.15, 0.15, 0.45].forEach((lx) => {
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.10, 10), headlightMat);
+        lamp.rotation.x = Math.PI / 2;
+        lamp.position.set(lx, baseY + 2.02, -0.36);
+        carBodyGroup.add(lamp);
+      });
+
+      [-0.86, 0.86].forEach((sx) => {
+        const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.55, 10), chromeMat);
+        stack.position.set(sx, baseY + 1.64, 0.88);
+        carBodyGroup.add(stack);
+      });
     } else {
       // MAMMOTH 6X4 — Sculpted Aerodynamic Long-Nose Semi Tractor + Curved Wind Fairing & Chrome Tanks
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, sp.bodyLen), trimMat);
@@ -717,19 +1089,44 @@ window.HorizonCars = (() => {
 
     // Headlights, Soft Volumetric Beams, Taillights & Nitro Exhaust Flames
     const lightY =
-      carId === "truck"
+      carId === "monster"
+        ? baseY + 0.92
+        : carId === "pickup" || carId === "cybertruck"
+        ? baseY + 0.64
+        : carId === "truck"
         ? baseY + 0.62
         : carId === "suv"
         ? baseY + 0.5
-        : carId === "formula" || carId === "lmp"
-        ? baseY + 0.16
+        : carId === "formula" || carId === "lmp" || carId === "hyper"
+        ? baseY + 0.18
         : baseY + 0.28;
     const beamGeo = new THREE.ConeGeometry(0.92, 8.2, 18, 1, true);
     beamGeo.rotateX(Math.PI / 2);
-    const lightSpan = carId === "formula" ? 0.42 : carId === "buggy" ? 0.52 : sp.bodyW * 0.33;
+    const lightSpan =
+      carId === "formula"
+        ? 0.42
+        : carId === "buggy"
+        ? 0.52
+        : carId === "monster"
+        ? sp.bodyW * 0.27
+        : sp.bodyW * 0.33;
 
-    const frontPad = carId === "truck" ? 0.14 : carId === "formula" ? 0.04 : carId === "buggy" ? 0.0 : 0.12;
-    const rearPad = carId === "truck" ? 0.03 : carId === "formula" ? 0.04 : carId === "buggy" ? 0.0 : 0.12;
+    const frontPad =
+      carId === "truck"
+        ? 0.14
+        : carId === "formula" || carId === "cybertruck"
+        ? 0.04
+        : carId === "buggy"
+        ? 0.0
+        : 0.12;
+    const rearPad =
+      carId === "truck" || carId === "cybertruck"
+        ? 0.03
+        : carId === "formula"
+        ? 0.04
+        : carId === "buggy"
+        ? 0.0
+        : 0.12;
 
     [-lightSpan, lightSpan].forEach((lx) => {
       const hl = new THREE.Mesh(new THREE.BoxGeometry(carId === "formula" ? 0.22 : 0.44, 0.12, 0.08), headlightMat);
@@ -759,7 +1156,7 @@ window.HorizonCars = (() => {
     rearGlowLight.position.set(0, 0.24, halfL + rearPad + 1.0);
     carBodyGroup.add(rearGlowLight);
 
-    const flameOffsets = carId === "formula" ? [0] : [-0.50, 0.50];
+    const flameOffsets = carId === "formula" ? [0] : carId === "hyper" ? [-0.24, 0, 0.24] : [-0.50, 0.50];
     flameOffsets.forEach((fx) => {
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 10), chromeMat);
       tip.rotation.x = Math.PI / 2;
@@ -828,8 +1225,14 @@ window.HorizonCars = (() => {
       police:   { x: -0.35, y: baseY + 0.80, z: 0.08,  closed: true,  dashW: 1.54 },
       rally:    { x: -0.32, y: baseY + 0.88, z: 0.06,  closed: true,  dashW: 1.44 },
       buggy:    { x: -0.32, y: baseY + 0.82, z: 0.15,  closed: false, dashW: 1.24 },
-      suv:      { x: -0.38, y: baseY + 1.14, z: 0.04,  closed: true,  dashW: 1.64 },
-      truck:    { x: -0.48, y: baseY + 2.02, z: -0.52, closed: true,  dashW: 1.92 },
+      suv:        { x: -0.38, y: baseY + 1.14, z: 0.04,  closed: true,  dashW: 1.64 },
+      truck:      { x: -0.48, y: baseY + 2.02, z: -0.52, closed: true,  dashW: 1.92 },
+      hyper:      { x: -0.32, y: baseY + 0.66, z: 0.02,  closed: true,  dashW: 1.44 },
+      jdm:        { x: 0.34,  y: baseY + 0.78, z: 0.06,  closed: true,  dashW: 1.50 },
+      classic:    { x: -0.34, y: baseY + 0.76, z: 0.22,  closed: true,  dashW: 1.46 },
+      cybertruck: { x: -0.42, y: baseY + 1.08, z: -0.18, closed: true,  dashW: 1.78 },
+      pickup:     { x: -0.40, y: baseY + 1.24, z: -0.06, closed: true,  dashW: 1.68 },
+      monster:    { x: -0.42, y: baseY + 1.64, z: -0.04, closed: true,  dashW: 1.66 },
     };
     const ck = cockpitEyeMap[carId] || { x: -0.34, y: baseY + 0.74, z: 0.05, closed: true, dashW: 1.50 };
     const cockpitEye = { x: ck.x, y: ck.y, z: ck.z };
