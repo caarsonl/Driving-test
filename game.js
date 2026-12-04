@@ -1337,6 +1337,72 @@
       isPolice: false,
       isSixWheel: false,
     },
+    bushplane: {
+      id: "bushplane",
+      name: "Horizon SkyCub",
+      defaultColor: "#f97316",
+      aeroNote: "STOL Propeller Bush Plane · 90 km/h Takeoff · Space Climb / S Descend / A-D Bank",
+      stats: { speed: 70, accel: 78, grip: 82, aero: 96, drift: 70 },
+      topSpeed: 74,
+      nitroTopSpeed: 96,
+      suspStiffness: 52,
+      suspDamping: 9.8,
+      suspTravel: 0.28,
+      rollMult: 0.85,
+      soundType: "v8",
+      enginePitch: 0.82,
+      engineHarmonic: 0.36,
+      wheelRadius: 0.42,
+      wheelWidth: 0.34,
+      wheelX: 1.15,
+      wheelZ: 1.95,
+      bodyLen: 7.4,
+      bodyW: 1.9,
+      hoodEyeY: 2.05,
+      hasActiveAero: false,
+      isPolice: false,
+      isSixWheel: false,
+      isAircraft: true,
+      isTricycle: true,
+      takeoffSpeedMs: 25,
+      stallSpeedMs: 19,
+      maxAlt: 650,
+      climbRateMax: 28,
+      bankMaxRad: 0.84,
+    },
+    fighterjet: {
+      id: "fighterjet",
+      name: "Apex F-22 Raptor",
+      defaultColor: "#1e293b",
+      aeroNote: "Supersonic Stealth Fighter · Mach 1.15 (1,420 km/h) · Space Climb / Shift Afterburner",
+      stats: { speed: 100, accel: 100, grip: 94, aero: 100, drift: 82 },
+      topSpeed: 310,
+      nitroTopSpeed: 395,
+      suspStiffness: 78,
+      suspDamping: 13.5,
+      suspTravel: 0.18,
+      rollMult: 0.95,
+      soundType: "gp",
+      enginePitch: 2.06,
+      engineHarmonic: 0.14,
+      wheelRadius: 0.38,
+      wheelWidth: 0.30,
+      wheelX: 1.38,
+      wheelZ: 2.85,
+      bodyLen: 10.6,
+      bodyW: 2.6,
+      hoodEyeY: 1.92,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+      isAircraft: true,
+      isTricycle: true,
+      takeoffSpeedMs: 48,
+      stallSpeedMs: 36,
+      maxAlt: 650,
+      climbRateMax: 54,
+      bankMaxRad: 0.94,
+    },
   };
 
   const PAINT_FINISHES = {
@@ -1381,6 +1447,8 @@
     evhyper:    { twoToneY: 0.70, dirtBaseY: 0.28, dirtHeight: 0.64 },
     vision:     { twoToneY: 0.68, dirtBaseY: 0.26, dirtHeight: 0.60 },
     jetcar:     { twoToneY: 0.72, dirtBaseY: 0.26, dirtHeight: 0.62 },
+    bushplane:  { twoToneY: 1.05, dirtBaseY: 0.36, dirtHeight: 0.72 },
+    fighterjet: { twoToneY: 0.88, dirtBaseY: 0.30, dirtHeight: 0.58 },
   };
 
   // --- Persistent Player Profile (localStorage) ---
@@ -1769,6 +1837,7 @@
   let rearGlowLight = null;
   let policeLightbar = null;
   let activeWingPivot = null;
+  let propellerPivot = null;
   let cockpitGroup = null;
   let steeringWheelPivot = null;
   let cockpitRpmFill = null;
@@ -1849,6 +1918,7 @@
     rearGlowLight = built.rearGlowLight;
     policeLightbar = built.policeLightbar;
     activeWingPivot = built.activeWingPivot;
+    propellerPivot = built.propellerPivot || null;
     cockpitGroup = built.cockpitGroup || null;
     steeringWheelPivot = built.steeringWheelPivot || null;
     cockpitRpmFill = built.cockpitRpmFill || null;
@@ -1867,6 +1937,11 @@
         const sLbl = document.getElementById("siren-label");
         if (sLbl) sLbl.textContent = "OFF";
       }
+    }
+
+    const touchHb = document.getElementById("touch-handbrake");
+    if (touchHb) {
+      touchHb.textContent = sp.isAircraft ? "CLIMB" : "DRIFT";
     }
   }
 
@@ -4497,6 +4572,58 @@
       pacejkaC: 1.14,
       tcsAllowSlip: 0.05,
     },
+    bushplane: {
+      mass: 1120,
+      Iz: 3800,
+      cgHeight: 0.78,
+      tireMu: 2.35,
+      brakeMu: 2.05,
+      rearMuMult: 1.05,
+      offroadMu: 1.48,
+      wetMuDrop: 0.22,
+      maxDriveForce: 22500,
+      nitroForce: 11500,
+      maxBrakeForce: 24000,
+      brakeBiasFront: 0.45,
+      awdFrontSplit: 0.50,
+      cdA: 0.40,
+      clFrontA: 0.0,
+      clRearA: 0.0,
+      sideArea: 3.8,
+      drsDragCut: 0.0,
+      drsRearDfCut: 0.0,
+      airbrakeDragAdd: 0.85,
+      airbrakeRearDfAdd: 0.0,
+      pacejkaB: 11.5,
+      pacejkaC: 1.12,
+      tcsAllowSlip: 0.08,
+    },
+    fighterjet: {
+      mass: 2400,
+      Iz: 9200,
+      cgHeight: 0.64,
+      tireMu: 2.55,
+      brakeMu: 2.35,
+      rearMuMult: 1.10,
+      offroadMu: 1.15,
+      wetMuDrop: 0.26,
+      maxDriveForce: 112000,
+      nitroForce: 78000,
+      maxBrakeForce: 76000,
+      brakeBiasFront: 0.45,
+      awdFrontSplit: 0.50,
+      cdA: 0.22,
+      clFrontA: 0.0,
+      clRearA: 0.0,
+      sideArea: 4.8,
+      drsDragCut: 0.22,
+      drsRearDfCut: 0.0,
+      airbrakeDragAdd: 1.85,
+      airbrakeRearDfAdd: 0.0,
+      pacejkaB: 13.8,
+      pacejkaC: 1.12,
+      tcsAllowSlip: 0.05,
+    },
   };
 
   const camPosCurrent = new THREE.Vector3(0, 5.5, 56);
@@ -5171,9 +5298,14 @@
     if (usingNitro) car.nitro = Math.max(0, car.nitro - 24 * dt);
     else car.nitro = Math.min(100, car.nitro + 10.5 * dt);
 
+    const jetAfterburner = sp.id === "fighterjet" && (usingNitro || (car.throttlePedal > 0.62 && initSpeed > 22));
     flames.forEach((f) => {
-      f.visible = usingNitro;
-      if (usingNitro) f.scale.y = 0.8 + Math.random() * 0.7;
+      const showFlame = sp.id === "fighterjet" ? jetAfterburner : usingNitro;
+      f.visible = showFlame;
+      if (showFlame) {
+        const baseFlame = sp.id === "fighterjet" && !usingNitro ? 0.52 + car.throttlePedal * 0.35 : 0.85;
+        f.scale.y = baseFlame + Math.random() * (usingNitro ? 0.75 : 0.32);
+      }
     });
 
     const surfStart = world.sampleSurface(car.x, car.z, car.y, car.heading);
@@ -5497,11 +5629,11 @@
           fLongRearTire = driveForce * (1.0 - hp.awdFrontSplit);
         }
 
-        if (handbrake && Math.abs(vLong) > 0.3) {
+        if (handbrake && !sp.isAircraft && Math.abs(vLong) > 0.3) {
           fLongRearTire -= Math.sign(vLong) * maxLongGripR * 0.72;
         }
 
-        if (car.throttlePedal > 0.2 && !handbrake) {
+        if (car.throttlePedal > 0.2 && (!handbrake || sp.isAircraft)) {
           const rearTcsCap = maxLongGripR * (0.94 + hp.tcsAllowSlip);
           if (fLongRearTire > rearTcsCap) {
             if (hp.tcsAllowSlip < 0.25) {
@@ -5545,7 +5677,7 @@
         const rearCoupling = (sp.id === "muscle" || sp.id === "drift") && car.throttlePedal > 0.4 ? 0.65 : 0.34;
         let latRetainR = Math.sqrt(Math.max(0.46, 1.0 - rearCoupling * longRatioR * longRatioR));
 
-        if (handbrake) latRetainR *= 0.24;
+        if (handbrake && !sp.isAircraft) latRetainR *= 0.24;
 
         const availLatF = maxLatGripF * latRetainF;
         const availLatR = maxLatGripR * latRetainR;
@@ -5571,6 +5703,24 @@
 
         const yawDamp = -car.yawRate * hp.Iz * (handbrake ? 0.15 : 0.32);
         yawTorque = -halfA * fLatFrontCar + halfB * fLatRearCar + yawDamp + puddleYawTug;
+      } else if (sp.isAircraft) {
+        const airTopCap = usingNitro ? sp.nitroTopSpeed : sp.topSpeed;
+        let airThrust = 0;
+        if (car.throttlePedal > 0.01 && vLong < airTopCap) {
+          const airLimiter = smoothstepLimit(vLong, airTopCap - 14.0, airTopCap);
+          airThrust = (hp.maxDriveForce * car.throttlePedal + (usingNitro ? hp.nitroForce : 0)) * airLimiter;
+        } else if (vLong > 10) {
+          airThrust = -hp.mass * 1.45;
+        }
+        if (car.brakePedal > 0.02 && vLong > 10) {
+          airThrust -= hp.maxBrakeForce * 0.38 * car.brakePedal;
+        }
+        totalFLong = airThrust + fAeroDrag * 0.85;
+        totalFLat = -vLat * hp.mass * 3.8 + fCrosswindLat * 0.45;
+        const airSpdFactor = THREE.MathUtils.clamp(Math.max(0, vLong) / (sp.takeoffSpeedMs || 25), 0.35, 1.35);
+        const turnRateBase = sp.id === "fighterjet" ? 1.45 : 1.15;
+        const targetAirYaw = rawSteerInput * turnRateBase * airSpdFactor;
+        yawTorque = (targetAirYaw - car.yawRate) * hp.Iz * 4.4;
       } else {
         totalFLong = fAeroDrag * 0.7;
         totalFLat = fCrosswindLat * 0.7;
@@ -5618,7 +5768,7 @@
       car.z += car.vz * subDt;
 
       latestSurf = world.sampleSurface(car.x, car.z, car.y, car.heading);
-      if (latestSurf.hitWall) {
+      if (latestSurf.hitWall && !(sp.isAircraft && car.y > 10.0)) {
         const hitSpd = Math.hypot(car.vx, car.vz);
         if (hitSpd > 4.5 && impactCooldown <= 0) {
           audio.playImpact(hitSpd);
@@ -5634,16 +5784,69 @@
       }
 
       const vertGravity = 26;
-      car.vy -= vertGravity * subDt;
-      car.y += car.vy * subDt;
+      let aircraftLiftingOff = false;
+      if (sp.isAircraft) {
+        const airSpd = Math.max(0, vLong);
+        const takeoffSpd = sp.takeoffSpeedMs || 25;
+        const stallSpd = sp.stallSpeedMs || 19;
+        const maxAlt = sp.maxAlt || 650;
+        const climbMax = sp.climbRateMax || 28;
+        const liftRatio = THREE.MathUtils.clamp(airSpd / takeoffSpd, 0, 1.35);
+        const wingLiftFactor = Math.min(1.0, liftRatio * liftRatio);
+
+        if (car.grounded) {
+          const wantTakeoff =
+            (handbrake && airSpd >= takeoffSpd * 0.90) ||
+            (car.throttlePedal > 0.75 && airSpd >= takeoffSpd * 1.16);
+          if (wantTakeoff && !car.inWater) {
+            const climbCmd = handbrake ? climbMax * 0.78 : Math.min(10.0, climbMax * 0.34);
+            car.vy = Math.max(car.vy, climbCmd * Math.min(1.0, liftRatio));
+            aircraftLiftingOff = true;
+          } else {
+            car.vy -= vertGravity * subDt;
+          }
+        } else {
+          let targetVy = 0;
+          if (handbrake && airSpd >= stallSpd * 0.85) {
+            targetVy = climbMax * (usingNitro ? 1.25 : 1.0) * Math.min(1.0, liftRatio);
+          } else if (car.brakePedal > 0.06) {
+            targetVy = -climbMax * 0.85 * car.brakePedal;
+          } else if (airSpd < stallSpd) {
+            targetVy = -Math.min(20, (1.0 - airSpd / stallSpd) * 24);
+          } else {
+            targetVy = 0;
+          }
+          if (car.y > maxAlt - 30 && targetVy > 0) {
+            targetVy *= THREE.MathUtils.clamp((maxAlt - car.y) / 30, 0, 1);
+          }
+          if (wingLiftFactor >= 0.82) {
+            car.vy = THREE.MathUtils.lerp(car.vy, targetVy, 1 - Math.exp(-4.6 * subDt));
+          } else {
+            const netGrav = (1.0 - wingLiftFactor) * vertGravity * 0.68;
+            car.vy = THREE.MathUtils.lerp(car.vy - netGrav * subDt, targetVy, 1 - Math.exp(-2.2 * subDt));
+          }
+          car.vy = THREE.MathUtils.clamp(car.vy, -climbMax * 1.1, climbMax * 1.25);
+        }
+        car.y = Math.min(maxAlt, car.y + car.vy * subDt);
+        if (car.y >= maxAlt && car.vy > 0) car.vy = 0;
+      } else {
+        car.vy -= vertGravity * subDt;
+        car.y += car.vy * subDt;
+      }
 
       const wasInWater = car.inWater;
       const isJumpRamp = Boolean(latestSurf.isJumpRamp);
       const heightDelta = latestSurf.height - prevY;
       const onSmoothRoad = car.grounded && latestSurf.onRoad && !isJumpRamp && Math.abs(heightDelta) < 1.2;
-      const snapMargin = onSmoothRoad ? 0.75 : car.grounded && car.vy <= 1.2 && latestSurf.onRoad ? 0.55 : 0.08;
+      const snapMargin = aircraftLiftingOff
+        ? 0.0
+        : onSmoothRoad
+        ? 0.75
+        : car.grounded && car.vy <= 1.2 && latestSurf.onRoad
+        ? 0.55
+        : 0.08;
 
-      if (car.y <= latestSurf.height + snapMargin) {
+      if (!aircraftLiftingOff && car.y <= latestSurf.height + snapMargin) {
         if (!car.grounded) {
           const impactVy = Math.abs(car.vy);
           car.suspVel -= Math.min(3.8, impactVy * 0.22);
@@ -5666,8 +5869,9 @@
               pendingWaterImpact = Math.max(pendingWaterImpact, Math.min(1.2, 0.35 + impactVy * 0.08));
               audio.playPuddleWhoosh(impactVy * 3.0);
             }
-            if (impactVy > 7.5) audio.playImpact(impactVy * 1.1);
-            if (car.airTime > 0.55) showBanner(`AIR TIME ${car.airTime.toFixed(1)}S!`);
+            if (impactVy > (sp.isAircraft ? 14.0 : 7.5)) audio.playImpact(impactVy * 1.1);
+            if (sp.isAircraft && car.airTime > 1.8) showBanner(`TOUCHDOWN · FLIGHT ${car.airTime.toFixed(1)}S`);
+            else if (!sp.isAircraft && car.airTime > 0.55) showBanner(`AIR TIME ${car.airTime.toFixed(1)}S!`);
           }
         }
 
@@ -5699,6 +5903,12 @@
       }
 
       resolveCollisions();
+    }
+
+    if (sp.isAircraft && !car.grounded) {
+      car.surfaceLabel = "AIRBORNE";
+      car.surfaceClass = "airborne";
+      car.wetUnderCar = 0;
     }
 
     car.accelLong = THREE.MathUtils.lerp(car.accelLong, accumLongAcc / SUBSTEPS, 1 - Math.exp(-12 * dt));
@@ -5900,8 +6110,11 @@
       cockpitRpmFill.material.color.setHex(frac > 0.88 ? 0xef4444 : frac > 0.68 ? 0xfacc15 : 0x22c55e);
     }
     for (let i = 0; i < wheelMeshes.length; i++) {
-      const wheelSpin = wheelIsRear[i] && handbrake ? 0 : (lastVLong * dt) / sp.wheelRadius;
+      const wheelSpin = wheelIsRear[i] && handbrake && !sp.isAircraft ? 0 : (car.grounded ? (lastVLong * dt) / sp.wheelRadius : 0);
       wheelMeshes[i].rotation.x -= wheelSpin;
+    }
+    if (propellerPivot) {
+      propellerPivot.rotation.z += (14 + car.throttlePedal * 34 + Math.min(32, absSpeed * 0.65)) * dt;
     }
 
     const pitchRate = car.grounded ? 22 : 6;
@@ -5912,11 +6125,16 @@
     );
     const dynamicPitch = car.grounded
       ? THREE.MathUtils.clamp(car.accelLong * 0.0046 * sp.rollMult, -0.095, 0.075)
+      : sp.isAircraft
+      ? THREE.MathUtils.clamp(Math.atan2(car.vy, Math.max(18, absSpeed)) * 1.15, -0.58, 0.58)
       : THREE.MathUtils.clamp(car.vy * 0.018, -0.35, 0.35);
-    const targetRoll = THREE.MathUtils.clamp(car.accelLat * 0.0048 * sp.rollMult, -0.16, 0.16);
+    const targetRoll =
+      sp.isAircraft && !car.grounded
+        ? THREE.MathUtils.clamp(rawSteerInput * (sp.bankMaxRad || 0.88), -0.98, 0.98)
+        : THREE.MathUtils.clamp(car.accelLat * 0.0048 * sp.rollMult, -0.16, 0.16);
 
-    car.pitch = THREE.MathUtils.lerp(car.pitch, dynamicPitch, 10 * dt);
-    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, 10 * dt);
+    car.pitch = THREE.MathUtils.lerp(car.pitch, dynamicPitch, (sp.isAircraft && !car.grounded ? 5.8 : 10) * dt);
+    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, (sp.isAircraft && !car.grounded ? 5.5 : 10) * dt);
 
     carGroup.position.set(car.x, car.y, car.z);
     carGroup.rotation.set(car.slopePitch, car.heading, 0, "YXZ");
@@ -6506,9 +6724,11 @@
   if (btnMapWarp) {
     btnMapWarp.addEventListener("click", () => {
       if (!gpsDest) return;
-      const surf = samplePinSurface(gpsDest.x, gpsDest.z, car.heading);
+      const matchedWp = WARP_POINTS.find((w) => Math.hypot(w.x - gpsDest.x, w.z - gpsDest.z) < 45);
+      const warpHeading = matchedWp ? matchedWp.heading : car.heading;
+      const surf = samplePinSurface(gpsDest.x, gpsDest.z, warpHeading);
       const spawnY = surf.onRoad ? surf.height + 0.2 : Math.max(0.2, surf.height + 0.2);
-      teleportCar(gpsDest.x, spawnY, gpsDest.z, car.heading, `ARRIVED: ${gpsDest.name}`);
+      teleportCar(gpsDest.x, spawnY, gpsDest.z, warpHeading, `ARRIVED: ${gpsDest.name}`);
       clearGPSDestination(true);
       toggleMap(false);
     });
@@ -6914,8 +7134,8 @@
     }
 
     if (garageOpen) {
-      const orbitR = activeSpec.isSixWheel ? 10.6 : 7.8;
-      const orbitH = activeSpec.isSixWheel ? 3.8 : 2.6;
+      const orbitR = activeSpec.isAircraft ? 14.8 : activeSpec.isSixWheel ? 10.6 : 7.8;
+      const orbitH = activeSpec.isAircraft ? 4.8 : activeSpec.isSixWheel ? 3.8 : 2.6;
       const ang = car.heading + elapsed * 0.45;
       _camDesiredPos.set(car.x + Math.sin(ang) * orbitR, car.y + orbitH, car.z + Math.cos(ang) * orbitR);
       clampTunnelCam(_camDesiredPos);
@@ -6952,9 +7172,11 @@
 
     const targetFov =
       mode === "COCKPIT"
-        ? 68 + Math.min(12, Math.abs(speed) * 0.09) + (usingNitro ? 4.0 : 0)
+        ? 68 + Math.min(14, Math.abs(speed) * 0.08) + (usingNitro ? 4.0 : 0)
         : mode === "HOOD"
-        ? 74 + Math.min(6, Math.abs(speed) * 0.04)
+        ? 74 + Math.min(8, Math.abs(speed) * 0.035)
+        : activeSpec.id === "fighterjet"
+        ? 62 + Math.min(19, Math.abs(speed) * 0.068) + (usingNitro ? 5.0 : 0)
         : 60 + Math.min(19, Math.abs(speed) * 0.135) + (usingNitro ? 4.5 : 0) + (car.aeroMode === "DRS" ? 1.8 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 6 * dt);
     camera.updateProjectionMatrix();
@@ -6981,7 +7203,11 @@
       const orbitDirZ = -camDirX * sinV + camDirZ * cosV;
 
       const baseDist =
-        activeSpec.isSixWheel
+        activeSpec.id === "fighterjet"
+          ? 16.2
+          : activeSpec.id === "bushplane"
+          ? 14.0
+          : activeSpec.isSixWheel
           ? 12.6
           : activeSpec.id === "monster"
           ? 11.4
@@ -6992,9 +7218,13 @@
           : activeSpec.id === "formula" || activeSpec.id === "lmp" || activeSpec.id === "hyper" || activeSpec.id === "chiron" || activeSpec.id === "jesko" || activeSpec.id === "evhyper" || activeSpec.id === "vision"
           ? 8.7
           : 9.1;
-      const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(2.0, Math.abs(speed) * 0.024);
+      const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(activeSpec.isAircraft ? 3.5 : 2.0, Math.abs(speed) * 0.024);
       const baseHeight = car.inTunnel
         ? activeSpec.isSixWheel || activeSpec.id === "monster" ? 4.2 : 3.0
+        : activeSpec.id === "fighterjet"
+        ? 5.4
+        : activeSpec.id === "bushplane"
+        ? 4.9
         : activeSpec.isSixWheel
         ? 5.1
         : activeSpec.id === "monster"
@@ -7007,10 +7237,11 @@
       const heightOff = Math.max(1.25, baseHeight + freeLookPitch * 5.2);
 
       _camDesiredPos.set(car.x - orbitDirX * dist, car.y + heightOff, car.z - orbitDirZ * dist);
+      const airLookPitchOff = activeSpec.isAircraft && !car.grounded ? Math.sin(car.pitch) * 6.5 : Math.sin(car.slopePitch) * 3.2;
       _camDesiredLook.set(
-        car.x + orbitDirX * 7.2,
-        car.y + (activeSpec.isSixWheel ? 2.1 : 1.35) + (lookBackActive ? 0 : Math.sin(car.slopePitch) * 3.2),
-        car.z + orbitDirZ * 7.2
+        car.x + orbitDirX * (activeSpec.isAircraft ? 9.5 : 7.2),
+        car.y + (activeSpec.isAircraft ? 2.2 : activeSpec.isSixWheel ? 2.1 : 1.35) + (lookBackActive ? 0 : airLookPitchOff),
+        car.z + orbitDirZ * (activeSpec.isAircraft ? 9.5 : 7.2)
       );
 
       clampTunnelCam(_camDesiredPos);

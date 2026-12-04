@@ -140,6 +140,7 @@ window.HorizonCars = (() => {
     const flames = [];
     let policeLightbar = null;
     let activeWingPivot = null;
+    let propellerPivot = null;
     const cockpitHideMeshes = [];
 
     if (carId === "formula") {
@@ -1301,6 +1302,265 @@ window.HorizonCars = (() => {
       const topFlap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 0.28), trimMat);
       activeWingPivot.add(topFlap);
       carBodyGroup.add(activeWingPivot);
+    } else if (carId === "bushplane") {
+      // HORIZON SKYCUB — STOL High-Wing Bush Plane with Spinning Propeller & Tricycle Gear
+      const fuseGeo = createSculptedProfile((s) => {
+        s.moveTo(-halfL + 0.08, 0.42);
+        s.quadraticCurveTo(-halfL + 0.14, 1.06, -1.75, 1.18);
+        s.quadraticCurveTo(-1.25, 1.88, -0.55, 1.98);
+        s.lineTo(0.85, 1.88);
+        s.quadraticCurveTo(2.05, 1.38, halfL - 0.15, 1.12);
+        s.lineTo(halfL - 0.12, 0.72);
+        s.quadraticCurveTo(1.75, 0.56, 0.65, 0.34);
+        s.lineTo(-halfL + 0.12, 0.36);
+      }, 1.38, 0.12, 0.14, 4);
+      const fuse = new THREE.Mesh(fuseGeo, bodyMat);
+      fuse.position.y = baseY - 0.06;
+      fuse.castShadow = true;
+      carBodyGroup.add(fuse);
+
+      // Engine cowling nose & dark intake grille
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, 0.65, 16), trimMat);
+      cowl.rotation.x = Math.PI / 2;
+      cowl.position.set(0, baseY + 0.68, -halfL + 0.25);
+      carBodyGroup.add(cowl);
+
+      // Spinning 2-blade nose propeller + chrome spinner cone
+      propellerPivot = new THREE.Group();
+      propellerPivot.position.set(0, baseY + 0.68, -halfL - 0.14);
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.44, 14), chromeMat);
+      spinner.rotation.x = -Math.PI / 2;
+      spinner.position.z = -0.14;
+      propellerPivot.add(spinner);
+
+      const propBladeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.45 });
+      const propTipMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const bladeMain = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.16, 0.045), propBladeMat);
+      propellerPivot.add(bladeMain);
+      [-1.04, 1.04].forEach((tx) => {
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.165, 0.052), propTipMat);
+        tip.position.x = tx;
+        propellerPivot.add(tip);
+      });
+      carBodyGroup.add(propellerPivot);
+
+      // Panoramic cabin windshield & side windows
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.64, 0.14), cabinMat);
+      ws.position.set(0, baseY + 1.46, -1.28);
+      ws.rotation.x = -0.58;
+      carBodyGroup.add(ws);
+      cockpitHideMeshes.push(ws);
+
+      const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.52, 1.56), cabinMat);
+      sideWin.position.set(0, baseY + 1.42, -0.18);
+      carBodyGroup.add(sideWin);
+      cockpitHideMeshes.push(sideWin);
+
+      // High-mounted 11.4m STOL main wing + wingtips + nav beacons + V-struts
+      const mainWing = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.17, 1.62), bodyMat);
+      mainWing.position.set(0, baseY + 1.96, -0.35);
+      mainWing.castShadow = true;
+      carBodyGroup.add(mainWing);
+
+      const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.18, 0.24), secondaryWhiteMat);
+      wingStripe.position.set(0, baseY + 1.96, -0.92);
+      carBodyGroup.add(wingStripe);
+
+      const flapBar = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.08, 0.28), trimMat);
+      flapBar.position.set(0, baseY + 1.90, 0.56);
+      flapBar.rotation.x = -0.14;
+      carBodyGroup.add(flapBar);
+
+      const navRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const navGreenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      [-1, 1].forEach((side) => {
+        const wTip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 1.42), trimMat);
+        wTip.position.set(side * 5.82, baseY + 1.98, -0.32);
+        wTip.rotation.z = side * 0.18;
+        carBodyGroup.add(wTip);
+
+        const nav = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), side < 0 ? navRedMat : navGreenMat);
+        nav.position.set(side * 6.02, baseY + 2.02, -0.62);
+        carBodyGroup.add(nav);
+
+        // Diagonal wing lift struts
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.72, 8), trimMat);
+        strut.position.set(side * 1.85, baseY + 1.18, -0.45);
+        strut.rotation.z = side * -0.96;
+        carBodyGroup.add(strut);
+
+        // Main landing gear legs
+        const gearLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.88, 0.24), trimMat);
+        gearLeg.position.set(side * 0.86, baseY + 0.18, sp.wheelZ * 0.42);
+        gearLeg.rotation.z = side * 0.42;
+        carBodyGroup.add(gearLeg);
+      });
+
+      // Nose gear fork strut
+      const noseLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.62, 8), chromeMat);
+      noseLeg.position.set(0, baseY + 0.16, -sp.wheelZ);
+      carBodyGroup.add(noseLeg);
+
+      // Empennage: horizontal tailplane + vertical stabilizer & rudder
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.11, 0.96), bodyMat);
+      hStab.position.set(0, baseY + 1.06, halfL - 0.42);
+      hStab.castShadow = true;
+      carBodyGroup.add(hStab);
+
+      const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.52, 1.18), bodyMat);
+      vFin.position.set(0, baseY + 1.72, halfL - 0.46);
+      vFin.rotation.x = -0.22;
+      vFin.castShadow = true;
+      carBodyGroup.add(vFin);
+
+      const rudderStripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.38, 0.34), secondaryWhiteMat);
+      rudderStripe.position.set(0, baseY + 1.72, halfL - 0.02);
+      rudderStripe.rotation.x = -0.18;
+      carBodyGroup.add(rudderStripe);
+    } else if (carId === "fighterjet") {
+      // APEX F-22 RAPTOR — Supersonic Stealth Twin-Engine Fighter Jet with Swept Delta Wings & Afterburners
+      const fuseGeo = createSculptedProfile((s) => {
+        s.moveTo(-halfL + 0.55, 0.42);
+        s.quadraticCurveTo(-3.2, 0.88, -1.6, 1.04);
+        s.quadraticCurveTo(0.2, 1.24, 2.2, 1.12);
+        s.lineTo(halfL - 0.55, 0.92);
+        s.lineTo(halfL - 0.45, 0.32);
+        s.lineTo(-3.4, 0.28);
+        s.lineTo(-halfL + 0.55, 0.42);
+      }, 2.18, 0.12, 0.14, 4);
+      const fuse = new THREE.Mesh(fuseGeo, bodyMat);
+      fuse.position.y = baseY - 0.02;
+      fuse.castShadow = true;
+      carBodyGroup.add(fuse);
+
+      // Sharp stealth radome nose cone
+      const radome = new THREE.Mesh(new THREE.ConeGeometry(0.56, 2.25, 16), trimMat);
+      radome.rotation.x = -Math.PI / 2;
+      radome.position.set(0, baseY + 0.52, -halfL + 0.42);
+      radome.castShadow = true;
+      carBodyGroup.add(radome);
+
+      // Sleek gold-tinted bubble fighter canopy
+      const canopyMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0f172a,
+        emissive: 0x1e293b,
+        emissiveIntensity: 0.28,
+        metalness: 0.92,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.82,
+      });
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 12), canopyMat);
+      canopy.scale.set(0.86, 0.72, 2.65);
+      canopy.position.set(0, baseY + 1.16, -1.68);
+      carBodyGroup.add(canopy);
+      cockpitHideMeshes.push(canopy);
+
+      // Swept stealth delta main wings (11.8m wingspan)
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0.95, -1.55);
+      wingShape.lineTo(5.92, 1.45);
+      wingShape.lineTo(5.92, 2.38);
+      wingShape.lineTo(1.12, 2.95);
+      wingShape.closePath();
+
+      const wingGeoR = new THREE.ExtrudeGeometry(wingShape, {
+        depth: 0.16,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.04,
+        bevelSegments: 2,
+      });
+      wingGeoR.rotateX(Math.PI / 2);
+
+      const rightWing = new THREE.Mesh(wingGeoR, bodyMat);
+      rightWing.position.set(0, baseY + 0.74, 0.0);
+      rightWing.castShadow = true;
+      carBodyGroup.add(rightWing);
+
+      const leftWing = rightWing.clone();
+      leftWing.scale.x = -1;
+      carBodyGroup.add(leftWing);
+
+      // Swept rear horizontal stabilators
+      const stabShape = new THREE.Shape();
+      stabShape.moveTo(0.85, 2.95);
+      stabShape.lineTo(3.35, 4.35);
+      stabShape.lineTo(3.35, 4.95);
+      stabShape.lineTo(0.95, 4.82);
+      stabShape.closePath();
+      const stabGeoR = new THREE.ExtrudeGeometry(stabShape, {
+        depth: 0.11,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.03,
+        bevelSegments: 1,
+      });
+      stabGeoR.rotateX(Math.PI / 2);
+      const rightStab = new THREE.Mesh(stabGeoR, bodyMat);
+      rightStab.position.set(0, baseY + 0.68, 0.0);
+      rightStab.castShadow = true;
+      carBodyGroup.add(rightStab);
+      const leftStab = rightStab.clone();
+      leftStab.scale.x = -1;
+      carBodyGroup.add(leftStab);
+
+      // Twin canted stealth V-tails, side caret air intakes, wingtip nav beacons & twin afterburners
+      const navRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const navGreenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const abGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      [-1, 1].forEach((side) => {
+        const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 1.95), bodyMat);
+        vTail.position.set(side * 1.28, baseY + 1.56, 3.62);
+        vTail.rotation.z = side * -0.44;
+        vTail.rotation.x = -0.32;
+        vTail.castShadow = true;
+        carBodyGroup.add(vTail);
+
+        // Angled stealth side air intake
+        const intake = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 2.35), trimMat);
+        intake.position.set(side * 1.18, baseY + 0.62, -0.78);
+        intake.rotation.y = side * -0.14;
+        carBodyGroup.add(intake);
+
+        // Wingtip navigation lights
+        const nav = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), side < 0 ? navRedMat : navGreenMat);
+        nav.position.set(side * 5.95, baseY + 0.68, 1.82);
+        carBodyGroup.add(nav);
+
+        // Rectangular thrust-vectoring afterburner nozzle + glowing core + oversized flame cone
+        const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 0.92), trimMat);
+        nozzle.position.set(side * 0.60, baseY + 0.58, halfL - 0.25);
+        carBodyGroup.add(nozzle);
+
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.34, 0.16), abGlowMat);
+        core.position.set(side * 0.60, baseY + 0.58, halfL + 0.18);
+        carBodyGroup.add(core);
+
+        const abFlame = new THREE.Mesh(new THREE.ConeGeometry(0.30, 3.9, 14), flameMat);
+        abFlame.rotation.x = Math.PI / 2;
+        abFlame.position.set(side * 0.60, baseY + 0.58, halfL + 2.15);
+        abFlame.visible = false;
+        carBodyGroup.add(abFlame);
+        flames.push(abFlame);
+
+        // Main gear struts
+        const mLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 8), chromeMat);
+        mLeg.position.set(side * sp.wheelX, baseY + 0.16, sp.wheelZ * 0.42);
+        carBodyGroup.add(mLeg);
+      });
+
+      const nLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 8), chromeMat);
+      nLeg.position.set(0, baseY + 0.16, -sp.wheelZ);
+      carBodyGroup.add(nLeg);
+
+      // Active dorsal airbrake flap
+      activeWingPivot = new THREE.Group();
+      activeWingPivot.position.set(0, baseY + 1.18, 1.65);
+      const dorsalBrake = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 0.95), trimMat);
+      activeWingPivot.add(dorsalBrake);
+      carBodyGroup.add(activeWingPivot);
     } else {
       // MAMMOTH 6X4 — Sculpted Aerodynamic Long-Nose Semi Tractor + Curved Wind Fairing & Chrome Tanks
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, sp.bodyLen), trimMat);
@@ -1367,7 +1627,7 @@ window.HorizonCars = (() => {
     const beamGeo = new THREE.ConeGeometry(0.92, 8.2, 18, 1, true);
     beamGeo.rotateX(Math.PI / 2);
     const lightSpan =
-      carId === "formula" || carId === "jetcar"
+      carId === "formula" || carId === "jetcar" || sp.isAircraft
         ? 0.42
         : carId === "buggy"
         ? 0.52
@@ -1421,7 +1681,9 @@ window.HorizonCars = (() => {
     carBodyGroup.add(rearGlowLight);
 
     const flameOffsets =
-      carId === "formula" || carId === "jetcar"
+      sp.isAircraft
+        ? []
+        : carId === "formula" || carId === "jetcar"
         ? [0]
         : carId === "hyper"
         ? [-0.24, 0, 0.24]
@@ -1442,8 +1704,14 @@ window.HorizonCars = (() => {
       flames.push(cone);
     });
 
-    // Rounded Sculpted Wheels + 5-Spoke Alloys + Stationary Calipers
-    const wheelList = sp.isSixWheel
+    // Rounded Sculpted Wheels + 5-Spoke Alloys + Stationary Calipers (or Tricycle Landing Gear)
+    const wheelList = sp.isTricycle
+      ? [
+          { x: 0, y: sp.wheelRadius, z: -sp.wheelZ, front: true, side: 1 },
+          { x: -sp.wheelX, y: sp.wheelRadius, z: sp.wheelZ * 0.42, front: false, side: -1 },
+          { x: sp.wheelX, y: sp.wheelRadius, z: sp.wheelZ * 0.42, front: false, side: 1 },
+        ]
+      : sp.isSixWheel
       ? [
           { x: -sp.wheelX, y: sp.wheelRadius, z: -2.25, front: true, side: -1 },
           { x: sp.wheelX, y: sp.wheelRadius, z: -2.25, front: true, side: 1 },
@@ -1509,6 +1777,8 @@ window.HorizonCars = (() => {
       evhyper:    { x: -0.32, y: baseY + 0.66, z: 0.02,  closed: true,  dashW: 1.46 },
       vision:     { x: 0.0,   y: baseY + 0.64, z: -0.04, closed: true,  dashW: 1.02 },
       jetcar:     { x: 0.0,   y: baseY + 0.68, z: -0.20, closed: true,  dashW: 0.86 },
+      bushplane:  { x: 0.0,   y: baseY + 1.36, z: -0.42, closed: true,  dashW: 1.24 },
+      fighterjet: { x: 0.0,   y: baseY + 1.18, z: -1.72, closed: true,  dashW: 0.96 },
     };
     const ck = cockpitEyeMap[carId] || { x: -0.34, y: baseY + 0.74, z: 0.05, closed: true, dashW: 1.50 };
     const cockpitEye = { x: ck.x, y: ck.y, z: ck.z };
@@ -1608,6 +1878,7 @@ window.HorizonCars = (() => {
       rearGlowLight,
       policeLightbar,
       activeWingPivot,
+      propellerPivot,
       cockpitGroup,
       steeringWheelPivot,
       cockpitRpmFill,
