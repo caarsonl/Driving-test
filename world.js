@@ -123,23 +123,23 @@ window.HorizonWorld = (() => {
       skyHorizon: 0xf47b47,
       skyBottom: 0x3b1d2e,
       fog: 0xb65549,
-      fogDensity: 0.00042,
+      fogDensity: 0.00038,
       sunColor: 0xffa85c,
-      sunIntensity: 1.55,
+      sunIntensity: 1.65,
       sunPos: [-360, 102, -280],
       hemiSky: 0xfdba74,
       hemiGround: 0x1e293b,
-      hemiIntensity: 0.7,
+      hemiIntensity: 0.74,
       ambientRoad: 0x543e49,
-      waterDeep: 0x071e38,
-      waterShallow: 0x185c72,
+      waterDeep: 0x061b36,
+      waterShallow: 0x16647a,
       windowGlow: 0.92,
       neonGlow: 2.35,
       headlights: true,
       nightMix: 0.18,
       dryRate: 0.045,
       puddleDryRate: 0.011,
-      exposure: 1.02,
+      exposure: 1.04,
     },
     {
       name: "NIGHT",
@@ -149,45 +149,45 @@ window.HorizonWorld = (() => {
       fog: 0x071024,
       fogDensity: 0.00046,
       sunColor: 0x7cb8ff,
-      sunIntensity: 0.46,
+      sunIntensity: 0.48,
       sunPos: [160, 310, -240],
       hemiSky: 0x22416b,
       hemiGround: 0x050811,
-      hemiIntensity: 0.52,
-      ambientRoad: 0x1e2e4d,
+      hemiIntensity: 0.56,
+      ambientRoad: 0x1f3152,
       waterDeep: 0x020a18,
       waterShallow: 0x0a2847,
-      windowGlow: 1.55,
-      neonGlow: 3.1,
+      windowGlow: 1.68,
+      neonGlow: 3.35,
       headlights: true,
       nightMix: 1.0,
       dryRate: 0.022,
       puddleDryRate: 0.0055,
-      exposure: 1.08,
+      exposure: 1.10,
     },
     {
       name: "DAY",
-      skyTop: 0x1e56d9,
-      skyHorizon: 0x99dafc,
+      skyTop: 0x1a52d6,
+      skyHorizon: 0xa2defd,
       skyBottom: 0x60a5fa,
       fog: 0x9cd4f7,
-      fogDensity: 0.00034,
+      fogDensity: 0.00030,
       sunColor: 0xfff7e8,
-      sunIntensity: 1.62,
+      sunIntensity: 1.72,
       sunPos: [280, 380, 220],
       hemiSky: 0xdbeafe,
       hemiGround: 0x3f6212,
-      hemiIntensity: 0.82,
+      hemiIntensity: 0.86,
       ambientRoad: 0x6b7482,
-      waterDeep: 0x05385e,
-      waterShallow: 0x0f8cb3,
+      waterDeep: 0x04345c,
+      waterShallow: 0x0d94b8,
       windowGlow: 0.08,
       neonGlow: 0.45,
       headlights: false,
       nightMix: 0.0,
       dryRate: 0.072,
       puddleDryRate: 0.017,
-      exposure: 0.98,
+      exposure: 1.00,
     },
   ];
 
@@ -479,6 +479,151 @@ window.HorizonWorld = (() => {
     return tex;
   }
 
+  function periodicLatHash(ix, iy, seed) {
+    const n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+
+  function periodicSmoothValue(x, y, texSize, period, seed) {
+    const scale = period / texSize;
+    const fx = x * scale;
+    const fy = y * scale;
+    const ix0 = Math.floor(fx);
+    const iy0 = Math.floor(fy);
+    const tx = fx - ix0;
+    const ty = fy - iy0;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+    const x0 = ((ix0 % period) + period) % period;
+    const y0 = ((iy0 % period) + period) % period;
+    const x1 = (x0 + 1) % period;
+    const y1 = (y0 + 1) % period;
+    const v00 = periodicLatHash(x0, y0, seed);
+    const v10 = periodicLatHash(x1, y0, seed);
+    const v01 = periodicLatHash(x0, y1, seed);
+    const v11 = periodicLatHash(x1, y1, seed);
+    const a = v00 + (v10 - v00) * ux;
+    const b = v01 + (v11 - v01) * ux;
+    return a + (b - a) * uy;
+  }
+
+  function buildPeriodicWorley(texSize, period, seed) {
+    const ox = new Float32Array(period * period);
+    const oy = new Float32Array(period * period);
+    for (let cy = 0; cy < period; cy++) {
+      for (let cx = 0; cx < period; cx++) {
+        const idx = cy * period + cx;
+        ox[idx] = 0.14 + 0.72 * periodicLatHash(cx, cy, seed);
+        oy[idx] = 0.14 + 0.72 * periodicLatHash(cx, cy, seed + 19.3);
+      }
+    }
+    const out = new Float32Array(texSize * texSize);
+    const scale = period / texSize;
+    for (let y = 0; y < texSize; y++) {
+      const gy = y * scale;
+      const cy0 = Math.floor(gy);
+      for (let x = 0; x < texSize; x++) {
+        const gx = x * scale;
+        const cx0 = Math.floor(gx);
+        let minD2 = 9.0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = (((cy0 + dy) % period) + period) % period;
+          const row = ny * period;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = (((cx0 + dx) % period) + period) % period;
+            const px = cx0 + dx + ox[row + nx];
+            const py = cy0 + dy + oy[row + nx];
+            const ddx = px - gx;
+            const ddy = py - gy;
+            const d2 = ddx * ddx + ddy * ddy;
+            if (d2 < minD2) minD2 = d2;
+          }
+        }
+        out[y * texSize + x] = Math.sqrt(minD2);
+      }
+    }
+    return out;
+  }
+
+  let _sharedNoiseTex = null;
+  function getSharedNoiseTexture() {
+    if (_sharedNoiseTex) return _sharedNoiseTex;
+    const S = 256;
+    const data = new Uint8Array(S * S * 4);
+    const worley16 = buildPeriodicWorley(S, 16, 41.7);
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const idx = y * S + x;
+        const r = periodicSmoothValue(x, y, S, 16, 1.3);
+        const g = periodicSmoothValue(x, y, S, 32, 11.7);
+        const b = periodicSmoothValue(x, y, S, 64, 23.9) * 0.65 + periodicSmoothValue(x, y, S, 128, 37.1) * 0.35;
+        const a = Math.max(0, Math.min(1, 1.0 - worley16[idx] * 1.45));
+        const p = idx * 4;
+        data[p] = Math.round(r * 255);
+        data[p + 1] = Math.round(g * 255);
+        data[p + 2] = Math.round(b * 255);
+        data[p + 3] = Math.round(a * 255);
+      }
+    }
+
+    const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    _sharedNoiseTex = tex;
+    return tex;
+  }
+
+  let _cloudNoiseTex = null;
+  function getCloudNoiseTexture() {
+    if (_cloudNoiseTex) return _cloudNoiseTex;
+    const S = 256;
+    const data = new Uint8Array(S * S * 4);
+    const w8 = buildPeriodicWorley(S, 8, 53.2);
+    const w16 = buildPeriodicWorley(S, 16, 97.6);
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const idx = y * S + x;
+        const cov =
+          periodicSmoothValue(x, y, S, 4, 3.1) * 0.52 +
+          periodicSmoothValue(x, y, S, 8, 17.5) * 0.32 +
+          periodicSmoothValue(x, y, S, 16, 29.4) * 0.16;
+        const billow8 = Math.max(0, Math.min(1, 1.0 - w8[idx] * 1.25));
+        const billow16 = Math.max(0, Math.min(1, 1.0 - w16[idx] * 1.25));
+        const gVal = billow8 * 0.65 + billow16 * 0.35;
+        const erode =
+          periodicSmoothValue(x, y, S, 16, 61.8) * 0.60 +
+          periodicSmoothValue(x, y, S, 32, 83.2) * 0.40;
+        const p = idx * 4;
+        data[p] = Math.round(cov * 255);
+        data[p + 1] = Math.round(gVal * 255);
+        data[p + 2] = Math.round(erode * 255);
+      }
+    }
+
+    for (let y = 0; y < S; y++) {
+      const sy = (y + 151) & 255;
+      for (let x = 0; x < S; x++) {
+        const sx = (x + 97) & 255;
+        data[(y * S + x) * 4 + 3] = data[(sy * S + sx) * 4 + 1];
+      }
+    }
+
+    const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    _cloudNoiseTex = tex;
+    return tex;
+  }
+
   function paintSmoothAsphaltBase(ctx, w, h, baseHex) {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, w, h);
@@ -681,11 +826,27 @@ window.HorizonWorld = (() => {
   }
 
   let _activeEmissiveCtx = null;
+  let _activeRoughCtx = null;
 
   function drawDetailedWindow(ctx, x, y, w, h, lit, warmHex, darkHex, mullion = true) {
     if (lit && _activeEmissiveCtx) {
       _activeEmissiveCtx.fillStyle = warmHex;
       _activeEmissiveCtx.fillRect(x + 2, y + 2, Math.max(2, w - 4), Math.max(2, h - 4));
+    }
+    if (_activeRoughCtx) {
+      _activeRoughCtx.fillStyle = "#1e1e1e";
+      _activeRoughCtx.fillRect(x, y, w, h);
+      _activeRoughCtx.strokeStyle = "#a8a8a8";
+      _activeRoughCtx.lineWidth = 2.5;
+      _activeRoughCtx.strokeRect(x, y, w, h);
+      if (mullion) {
+        _activeRoughCtx.beginPath();
+        _activeRoughCtx.moveTo(x + w * 0.5, y);
+        _activeRoughCtx.lineTo(x + w * 0.5, y + h);
+        _activeRoughCtx.stroke();
+      }
+      _activeRoughCtx.fillStyle = "#cccccc";
+      _activeRoughCtx.fillRect(x - 4, y + h + 1, w + 8, 5);
     }
     ctx.fillStyle = "rgba(8, 12, 18, 0.45)";
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
@@ -742,6 +903,22 @@ window.HorizonWorld = (() => {
     eCtx.fillStyle = "#000000";
     eCtx.fillRect(0, 0, 512, 1024);
     _activeEmissiveCtx = eCtx;
+
+    const rc = document.createElement("canvas");
+    rc.width = 256;
+    rc.height = 512;
+    const rCtx = rc.getContext("2d");
+    rCtx.scale(0.5, 0.5);
+    rCtx.fillStyle =
+      style === "glass" ? "#525252"
+        : style === "cyber" ? "#4a4a4a"
+        : style === "solara" ? "#9a9a9a"
+        : style === "artdeco" ? "#b8b8b8"
+        : style === "resort" ? "#c8c8c8"
+        : style === "alpine" ? "#dcdcdc"
+        : "#c2c2c2";
+    rCtx.fillRect(0, 0, 512, 1024);
+    _activeRoughCtx = rCtx;
 
     if (style === "glass") {
       const bg = ctx.createLinearGradient(0, 0, 0, 1024);
@@ -939,9 +1116,11 @@ window.HorizonWorld = (() => {
     }
 
     _activeEmissiveCtx = null;
+    _activeRoughCtx = null;
     return {
       map: configureSmoothTexture(new THREE.CanvasTexture(c)),
       emissiveMap: configureSmoothTexture(new THREE.CanvasTexture(ec)),
+      roughnessMap: configureSmoothTexture(new THREE.CanvasTexture(rc)),
     };
   }
 
@@ -982,6 +1161,7 @@ window.HorizonWorld = (() => {
         uLushColor: { value: new THREE.Color(lushHex) },
         uWarmColor: { value: new THREE.Color(warmHex) },
         uSoilColor: { value: new THREE.Color(soilHex) },
+        uNoiseTex: { value: getSharedNoiseTexture() },
         uTime: { value: 0.0 },
         uRoadMoisture: { value: 0.0 },
         uSunDir: { value: new THREE.Vector3(-0.6, 0.3, -0.5).normalize() },
@@ -1009,6 +1189,7 @@ window.HorizonWorld = (() => {
         uniform vec3 uLushColor;
         uniform vec3 uWarmColor;
         uniform vec3 uSoilColor;
+        uniform sampler2D uNoiseTex;
         uniform float uTime;
         uniform float uRoadMoisture;
         uniform vec3 uSunDir;
@@ -1032,26 +1213,17 @@ window.HorizonWorld = (() => {
           return fract(p.x * p.y);
         }
 
-        float noise2D(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
-        }
-
         void main() {
           vec3 toCam = cameraPosition - vWorldPos;
           float camDist = length(toCam);
           vec3 V = toCam / max(camDist, 0.0001);
           vec3 L = normalize(uSunDir);
 
-          float macro = noise2D(vWorldPos.xz * 0.015);
-          float med = noise2D(vWorldPos.xz * 0.072 + vec2(9.2, 4.1));
-          float tuftMacro = noise2D(vWorldPos.xz * 0.34 + vec2(3.7, 17.3));
+          vec3 nLow = texture2D(uNoiseTex, vWorldPos.xz * 0.0018).rgb;
+          vec3 nMid = texture2D(uNoiseTex, vWorldPos.xz * 0.0085 + vec2(0.17, 0.31)).rgb;
+          float macro = nLow.r;
+          float med = nLow.g;
+          float tuftMacro = nMid.b;
 
           float windWave = sin(vWorldPos.x * 0.08 + vWorldPos.z * 0.055 - uTime * 1.9 + macro * 3.5);
           float windSheen = smoothstep(-0.15, 0.9, windWave) * (0.45 + 0.55 * med);
@@ -1059,10 +1231,16 @@ window.HorizonWorld = (() => {
           float nearMask = 1.0 - smoothstep(22.0, 165.0, camDist);
           vec2 pXZ = vWorldPos.xz - (V.xz / max(V.y, 0.35)) * (tuftMacro * 0.08 * nearMask);
 
-          float e = 0.09;
-          float b0 = noise2D(pXZ * 2.9 + vec2(windWave * 0.14, 0.0)) * 0.58 + noise2D(pXZ * 7.8) * 0.42;
-          float bX = noise2D((pXZ + vec2(e, 0.0)) * 2.9 + vec2(windWave * 0.14, 0.0)) * 0.58 + noise2D((pXZ + vec2(e, 0.0)) * 7.8) * 0.42;
-          float bZ = noise2D((pXZ + vec2(0.0, e)) * 2.9 + vec2(windWave * 0.14, 0.0)) * 0.58 + noise2D((pXZ + vec2(0.0, e)) * 7.8) * 0.42;
+          float b0 = 0.5;
+          vec2 grassSlope = vec2(0.0);
+          if (nearMask > 0.01) {
+            vec2 bUv = pXZ * 0.068 + vec2(windWave * 0.003, 0.0);
+            b0 = texture2D(uNoiseTex, bUv).b;
+            float eUv = 0.007;
+            float bX = texture2D(uNoiseTex, bUv + vec2(eUv, 0.0)).b;
+            float bZ = texture2D(uNoiseTex, bUv + vec2(0.0, eUv)).b;
+            grassSlope = vec2(b0 - bX, b0 - bZ) * 2.6 * nearMask;
+          }
 
           vec3 baseCol = mix(uLushColor, uWarmColor, smoothstep(0.24, 0.78, macro * 0.62 + med * 0.38));
           baseCol = mix(baseCol, uSoilColor, smoothstep(0.68, 0.94, (1.0 - macro) * 0.52 + (1.0 - tuftMacro) * 0.48) * 0.42);
@@ -1082,9 +1260,9 @@ window.HorizonWorld = (() => {
           baseCol *= 1.0 - uRoadMoisture * 0.20;
 
           vec3 N = normalize(vec3(
-            (b0 - bX) * 2.6 * nearMask + windWave * 0.11,
+            grassSlope.x + windWave * 0.11,
             1.0,
-            (b0 - bZ) * 2.6 * nearMask - windWave * 0.08
+            grassSlope.y - windWave * 0.08
           ));
 
           float NdotL = max(dot(N, L), 0.0);
@@ -1123,8 +1301,10 @@ window.HorizonWorld = (() => {
             }
           }
 
+          float sunScatter = pow(max(dot(-V, L), 0.0), 4.0);
+          vec3 aerialFog = mix(uFogColor, mix(uFogColor, uSunColor, 0.50), sunScatter * 0.38);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
-          color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          color = mix(color, aerialFog, clamp(fogFactor, 0.0, 1.0));
 
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -1144,6 +1324,7 @@ window.HorizonWorld = (() => {
       uniforms: {
         uRoadMap: { value: roadTex },
         uReflMap: { value: reflTexture },
+        uNoiseTex: { value: getSharedNoiseTexture() },
         uResolution: { value: resolution.clone() },
         uIsIntersection: { value: isIntersection ? 1.0 : 0.0 },
         uTime: { value: 0.0 },
@@ -1189,6 +1370,7 @@ window.HorizonWorld = (() => {
       fragmentShader: `
         uniform sampler2D uRoadMap;
         uniform sampler2D uReflMap;
+        uniform sampler2D uNoiseTex;
         uniform vec2 uResolution;
         uniform float uIsIntersection;
         uniform float uTime;
@@ -1400,37 +1582,51 @@ window.HorizonWorld = (() => {
             : texture2D(uRoadMap, vUv + refractUV).rgb;
 
           vec2 parallaxXZ = vWorldPos.xz - parallaxShift;
-          float macroWear = noise2D(parallaxXZ * 0.075);
-          float softGrain = noise2D(parallaxXZ * 1.75) * 0.65 + noise2D(parallaxXZ * 3.6) * 0.35;
-
-          // Multi-scale 3D concrete & asphalt surface relief (macro slabs + medium aggregate + fine pitting)
-          float eM = 0.32;
-          float m0 = noise2D(vWorldPos.xz * 0.42);
-          float mX = noise2D(vWorldPos.xz * 0.42 + vec2(eM, 0.0));
-          float mZ = noise2D(vWorldPos.xz * 0.42 + vec2(0.0, eM));
-
-          float eA = 0.07;
-          float g0 = noise2D(vWorldPos.xz * 3.4) * 0.62 + noise2D(vWorldPos.xz * 8.2) * 0.38;
-          float gX = noise2D(vWorldPos.xz * 3.4 + vec2(eA, 0.0)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(eA, 0.0)) * 0.38;
-          float gZ = noise2D(vWorldPos.xz * 3.4 + vec2(0.0, eA)) * 0.62 + noise2D(vWorldPos.xz * 8.2 + vec2(0.0, eA)) * 0.38;
-
-          // Distance-filtered concrete expansion joints every 6m (zero shimmering or sawtooth aliasing)
-          vec2 slabF = fract(vWorldPos.xz / 6.0);
-          float seamW = mix(0.014, 0.036, clamp(camDist / 55.0, 0.0, 1.0));
-          float seamX = 1.0 - smoothstep(0.0, seamW, min(slabF.x, 1.0 - slabF.x));
-          float seamZ = 1.0 - smoothstep(0.0, seamW, min(slabF.y, 1.0 - slabF.y));
-          float concreteSeam = max(seamX, seamZ) * (1.0 - smoothstep(10.0, 48.0, camDist)) * (1.0 - effectivePuddle * 0.85);
-          vec2 seamSlope = vec2(
-            (slabF.x < 0.02 ? 1.0 : (slabF.x > 0.98 ? -1.0 : 0.0)) * seamX,
-            (slabF.y < 0.02 ? 1.0 : (slabF.y > 0.98 ? -1.0 : 0.0)) * seamZ
-          ) * 0.32;
+          vec4 nMacro = texture2D(uNoiseTex, parallaxXZ * 0.0085);
+          float macroWear = nMacro.r;
+          float softGrain = nMacro.g * 0.55 + nMacro.b * 0.45;
 
           // Distance-filtered bump & normal attenuation stops far-road shimmering & sawtooth aliasing
           float farMicroFade = 1.0 - smoothstep(16.0, 95.0, camDist);
           float farMacroFade = 1.0 - smoothstep(45.0, 260.0, camDist);
-          vec2 asphaltBump = vec2(m0 - mX, m0 - mZ) * (1.0 / eM) * 0.18 * farMacroFade
-                           + vec2(g0 - gX, g0 - gZ) * (1.0 / eA) * 0.15 * farMicroFade
-                           + seamSlope * farMicroFade;
+
+          vec2 macroSlope = vec2(0.0);
+          if (farMacroFade > 0.01) {
+            vec2 mUv = vWorldPos.xz * 0.024;
+            float m0 = texture2D(uNoiseTex, mUv).r;
+            float eM = 0.016;
+            float mX = texture2D(uNoiseTex, mUv + vec2(eM, 0.0)).r;
+            float mZ = texture2D(uNoiseTex, mUv + vec2(0.0, eM)).r;
+            macroSlope = vec2(m0 - mX, m0 - mZ) * (2.6 * farMacroFade);
+          }
+
+          float g0 = 0.5;
+          vec2 microSlope = vec2(0.0);
+          if (farMicroFade > 0.01) {
+            vec2 gUv = vWorldPos.xz * 0.14;
+            g0 = texture2D(uNoiseTex, gUv).b;
+            float eA = 0.012;
+            float gX = texture2D(uNoiseTex, gUv + vec2(eA, 0.0)).b;
+            float gZ = texture2D(uNoiseTex, gUv + vec2(0.0, eA)).b;
+            microSlope = vec2(g0 - gX, g0 - gZ) * (3.2 * farMicroFade);
+          }
+
+          // Distance-filtered concrete expansion joints every 6m (zero shimmering or sawtooth aliasing)
+          float concreteSeam = 0.0;
+          vec2 seamSlope = vec2(0.0);
+          if (camDist < 50.0) {
+            vec2 slabF = fract(vWorldPos.xz / 6.0);
+            float seamW = mix(0.014, 0.036, clamp(camDist / 55.0, 0.0, 1.0));
+            float seamX = 1.0 - smoothstep(0.0, seamW, min(slabF.x, 1.0 - slabF.x));
+            float seamZ = 1.0 - smoothstep(0.0, seamW, min(slabF.y, 1.0 - slabF.y));
+            concreteSeam = max(seamX, seamZ) * (1.0 - smoothstep(10.0, 48.0, camDist)) * (1.0 - effectivePuddle * 0.85);
+            seamSlope = vec2(
+              (slabF.x < 0.02 ? 1.0 : (slabF.x > 0.98 ? -1.0 : 0.0)) * seamX,
+              (slabF.y < 0.02 ? 1.0 : (slabF.y > 0.98 ? -1.0 : 0.0)) * seamZ
+            ) * 0.32;
+          }
+
+          vec2 asphaltBump = macroSlope + microSlope + seamSlope * farMicroFade;
           float roughAmt = mix(1.0, 0.62, localMoisture) * (1.0 - effectivePuddle * 0.97);
 
           vec3 N = normalize(
@@ -1456,6 +1652,7 @@ window.HorizonWorld = (() => {
           float specStr = mix(mix(0.05, 0.18, localMoisture), 0.95, effectivePuddle) * (1.0 - inTunnel);
           float rawSpec = pow(NdotH, specPow) * specStr;
           float spec = rawSpec / (1.0 + rawSpec * 0.65);
+          float bitumenSparkle = farMicroFade > 0.05 ? pow(g0, 6.0) * spec * 0.65 * farMicroFade : 0.0;
 
           float rawRim = (pow(NdotH, 64.0) * 0.52 + max(dot(N, normalize(vec3(L.x, 0.6, L.z))), 0.0) * 0.14) * rimBand * (1.0 - inTunnel);
           float meniscusRimGlow = rawRim / (1.0 + rawRim * 0.6);
@@ -1473,7 +1670,7 @@ window.HorizonWorld = (() => {
           }
 
           vec3 color = albedo * (uAmbientColor * (1.0 - inTunnel * 0.65) + lampGlow + uSunColor * NdotL * 0.94)
-                     + uSunColor * (spec * 0.85 + meniscusRimGlow);
+                     + uSunColor * (spec * 0.85 + bitumenSparkle + meniscusRimGlow);
 
           float contactAO = 1.0;
           if (carDist < 5.5 && toFrag.y < 0.8 && toFrag.y > -4.5) {
@@ -1488,9 +1685,17 @@ window.HorizonWorld = (() => {
           color *= contactAO;
 
           if ((uHeadlightsOn > 0.5 || inTunnel > 0.5 || vWorldPos.y < -1.5) && carDist < 76.0 && abs(toFrag.y) < 6.0) {
-            vec2 dir2 = normalize(toFrag.xz + vec2(0.0001));
-            float cone = dot(dir2, normalize(uCarForward.xz));
-            float headlightFactor = smoothstep(0.74, 0.97, cone) * (1.0 - smoothstep(2.5, 70.0, carDist));
+            vec2 carF = normalize(uCarForward.xz + vec2(0.0001));
+            vec2 carR = vec2(-carF.y, carF.x);
+            vec2 toL = toFrag.xz + carR * 0.68;
+            vec2 toR = toFrag.xz - carR * 0.68;
+            float dL = length(toL);
+            float dR = length(toR);
+            float coneL = dot(toL / max(dL, 0.001), carF);
+            float coneR = dot(toR / max(dR, 0.001), carF);
+            float beamL = (smoothstep(0.68, 0.94, coneL) * 0.72 + smoothstep(0.92, 0.992, coneL) * 0.55) * (1.0 - smoothstep(2.0, 72.0, dL));
+            float beamR = (smoothstep(0.68, 0.94, coneR) * 0.72 + smoothstep(0.92, 0.992, coneR) * 0.55) * (1.0 - smoothstep(2.0, 72.0, dR));
+            float headlightFactor = clamp(max(beamL, beamR) + min(beamL, beamR) * 0.35, 0.0, 1.35);
             vec3 headL = normalize(vec3(uCarPos.x - vWorldPos.x, 0.95, uCarPos.z - vWorldPos.z));
             vec3 headH = normalize(headL + V);
             float headSpec = pow(max(dot(N, headH), 0.0), mix(36.0, 160.0, effectivePuddle));
@@ -1543,7 +1748,7 @@ window.HorizonWorld = (() => {
               reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
               // Tighter blur radius prevents 5-tap double-image ghosting on damp asphalt
-              float blurRad = mix(0.0032, 0.0005, effectivePuddle);
+              float blurRad = camDist > 110.0 ? 0.0 : mix(0.0032, 0.0005, effectivePuddle);
               vec3 rtTex = sampleGlossyRT(reflUv, blurRad);
               vec3 reflSample = mix(skyFallback, min(rtTex, vec3(1.12)), edgeMask);
               reflSample *= (1.0 + rippleRelief * effectivePuddle * 0.22) * mix(vec3(0.92), vec3(0.86, 0.91, 0.96), effectivePuddle * 0.45);
@@ -1586,6 +1791,7 @@ window.HorizonWorld = (() => {
     return new THREE.ShaderMaterial({
       uniforms: {
         uReflMap: { value: reflTexture },
+        uNoiseTex: { value: getSharedNoiseTexture() },
         uWaveSimMap: { value: null },
         uSimOrigin: { value: new THREE.Vector2(0, 0) },
         uSimSize: { value: 35.84 },
@@ -1738,6 +1944,7 @@ window.HorizonWorld = (() => {
       `,
       fragmentShader: `
         uniform sampler2D uReflMap;
+        uniform sampler2D uNoiseTex;
         uniform sampler2D uWaveSimMap;
         uniform vec2 uSimOrigin;
         uniform float uSimSize;
@@ -1786,48 +1993,36 @@ window.HorizonWorld = (() => {
           return fract(p.x * p.y);
         }
 
-        // Exact analytical 2D value-noise + gradient (organic wind chop, zero stripe/waffle artifacts)
-        vec3 noise2DGrad(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          vec2 du = 6.0 * f * (1.0 - f);
-          float a = hash21(i);
-          float b = hash21(i + vec2(1.0, 0.0));
-          float c = hash21(i + vec2(0.0, 1.0));
-          float d = hash21(i + vec2(1.0, 1.0));
-          float k1 = b - a;
-          float k2 = c - a;
-          float k3 = a - b - c + d;
-          return vec3(a + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
-        }
-
-        // Multi-scale domain-warped organic ocean ripples (returns vec3(height, gradX, gradZ))
+        // Multi-scale texture-backed organic ocean ripples (mipmapped anti-aliased chop, fast 2D fetches)
         vec3 organicWaveDetail(vec2 p, float t, float detailFade) {
           mat2 r1 = mat2( 0.84, -0.54, 0.54,  0.84);
           mat2 r2 = mat2(-0.42,  0.91, -0.91, -0.42);
-          mat2 r3 = mat2( 0.62,  0.78, -0.78,  0.62);
 
-          // Layer 1: Rolling medium-scale wind chop
-          vec2 p1 = r1 * (p * 0.14) + vec2(t * 0.42, t * 0.24);
-          vec3 n1 = noise2DGrad(p1);
-          vec2 g1 = (n1.yz * r1) * 0.14;
+          vec2 uv1 = r1 * (p * 0.011) + vec2(t * 0.028, t * 0.016);
+          vec3 w1 = texture2D(uNoiseTex, uv1).rgb;
+          float eps1 = 0.011;
+          float h1X = texture2D(uNoiseTex, uv1 + vec2(eps1, 0.0)).r;
+          float h1Z = texture2D(uNoiseTex, uv1 + vec2(0.0, eps1)).r;
+          vec2 g1 = (vec2(h1X - w1.r, h1Z - w1.r) * r1) * 18.0;
 
-          // Layer 2: Cross-swells warped by Layer 1
-          vec2 p2 = r2 * (p * 0.34 + n1.yz * 1.15) + vec2(-t * 0.68, t * 0.52);
-          vec3 n2 = noise2DGrad(p2);
-          vec2 g2 = (n2.yz * r2) * 0.34;
+          vec2 uv2 = r2 * (p * 0.025 + vec2(w1.r, w1.g) * 0.065) + vec2(-t * 0.042, t * 0.032);
+          float h2 = texture2D(uNoiseTex, uv2).g;
+          float eps2 = 0.014;
+          float h2X = texture2D(uNoiseTex, uv2 + vec2(eps2, 0.0)).g;
+          float h2Z = texture2D(uNoiseTex, uv2 + vec2(0.0, eps2)).g;
+          vec2 g2 = (vec2(h2X - h2, h2Z - h2) * r2) * 16.0;
 
-          float h = n1.x * 0.55 + n2.x * 0.32;
-          vec2 grad = g1 * 1.25 + g2 * 0.68;
+          float h = w1.r * 0.55 + h2 * 0.32;
+          vec2 grad = g1 * 1.15 + g2 * 0.65;
 
-          // Layer 3: Crisp near-camera capillary sparkle ripples (fades out cleanly toward horizon)
           if (detailFade > 0.04) {
-            vec2 p3 = r3 * (p * 0.92 + n2.yz * 0.55) + vec2(t * 1.15, -t * 0.88);
-            vec3 n3 = noise2DGrad(p3);
-            vec2 g3 = (n3.yz * r3) * 0.92;
-            h += n3.x * 0.13 * detailFade;
-            grad += g3 * 0.24 * detailFade;
+            vec2 uv3 = p * 0.062 + vec2(t * 0.068, -t * 0.052);
+            float h3 = texture2D(uNoiseTex, uv3).b;
+            float eps3 = 0.016;
+            float h3X = texture2D(uNoiseTex, uv3 + vec2(eps3, 0.0)).b;
+            float h3Z = texture2D(uNoiseTex, uv3 + vec2(0.0, eps3)).b;
+            h += h3 * 0.13 * detailFade;
+            grad += vec2(h3X - h3, h3Z - h3) * (10.0 * detailFade);
           }
 
           return vec3(h, grad);
@@ -1847,6 +2042,7 @@ window.HorizonWorld = (() => {
         }
 
         vec3 sampleWaterRT(vec2 uv, float spread) {
+          if (spread <= 0.0001) return texture2D(uReflMap, uv).rgb;
           vec3 c = texture2D(uReflMap, uv).rgb * 0.40;
           c += texture2D(uReflMap, clamp(uv + vec2(spread, spread * 0.4), vec2(0.002), vec2(0.998))).rgb * 0.15;
           c += texture2D(uReflMap, clamp(uv + vec2(-spread, spread * 0.4), vec2(0.002), vec2(0.998))).rgb * 0.15;
@@ -1923,14 +2119,14 @@ window.HorizonWorld = (() => {
           vec3 absorption = exp(-depthEst * vec3(0.46, 0.14, 0.07));
           vec3 waterBase = mix(uDeepColor, uShallowColor, clamp(absorption.g * 0.85, 0.0, 1.0));
 
-          // Animated refracted seabed caustics in shallow coastal water
+          // Animated refracted seabed Worley caustics in shallow coastal water
           if (edgeDist < 38.0 && microFade > 0.02) {
             float shallowMask = (1.0 - smoothstep(1.5, 38.0, edgeDist)) * microFade;
             vec2 caustXZ = vWorldPos.xz - (V.xz / max(V.y, 0.35)) * 0.75 + N.xz * 1.25;
-            float cA = noise2DGrad(caustXZ * 0.52 + vec2(uTime * 0.55, uTime * 0.34)).x;
-            float cB = noise2DGrad(caustXZ * 0.78 - vec2(uTime * 0.42, -uTime * 0.48)).x;
-            float caustics = pow(max(0.0, 1.0 - abs(cA - cB) * 2.4), 3.0);
-            waterBase += uShallowColor * caustics * shallowMask * 0.75;
+            float cA = texture2D(uNoiseTex, caustXZ * 0.028 + vec2(uTime * 0.026, uTime * 0.016)).a;
+            float cB = texture2D(uNoiseTex, caustXZ * 0.041 - vec2(uTime * 0.020, -uTime * 0.023)).a;
+            float caustics = pow(max(cA * cB * 1.45, 0.0), 2.2);
+            waterBase += mix(uShallowColor, vec3(0.22, 0.92, 0.88), 0.35) * caustics * shallowMask * 0.95;
           }
 
           // Sunlit emerald-turquoise subsurface scattering glowing through lifted wave crests
@@ -1943,22 +2139,35 @@ window.HorizonWorld = (() => {
           float sss = smoothstep(-0.08, 0.78, crestHeight) * (0.24 + 0.76 * backScatter);
           waterBase += mix(uShallowColor, vec3(0.08, 0.78, 0.72), 0.55) * sss * (0.55 + 0.45 * max(uSunColor.r, 0.2));
 
-          // Rolling shore-break foam + laced open-ocean whitecaps
-          float foamCell = noise2DGrad(vWorldPos.xz * 0.58 + N.xz * 1.6 + vec2(uTime * 0.34, -uTime * 0.26)).x;
-          float foamFine = noise2DGrad(vWorldPos.xz * 1.65 - vec2(uTime * 0.48, uTime * 0.32)).x;
-          float foamLace = smoothstep(0.32, 0.74, foamCell * 0.65 + foamFine * 0.35);
+          // Distance/strength-gated shore-break foam + laced open-ocean whitecaps
+          float shoreFoam = 0.0;
+          float whitecap = 0.0;
+          if (edgeDist < 14.0 || (uWaveStrength > 0.40 && distAtten > 0.02)) {
+            float foamCell = texture2D(uNoiseTex, vWorldPos.xz * 0.032 + N.xz * 0.08 + vec2(uTime * 0.018, -uTime * 0.014)).a;
+            float foamFine = texture2D(uNoiseTex, vWorldPos.xz * 0.092 - vec2(uTime * 0.026, uTime * 0.018)).b;
+            float foamLace = smoothstep(0.28, 0.72, foamCell * 0.62 + foamFine * 0.38);
 
-          float breakerWave = pow(0.5 + 0.5 * sin(edgeDist * 1.15 - uTime * 2.4 + foamCell * 2.6), 2.0);
-          float shoreEdge = 1.0 - smoothstep(0.1, 4.8, edgeDist);
-          float breakerBand = (1.0 - smoothstep(0.8, 12.0, edgeDist)) * breakerWave * 0.55;
-          float shoreFoam = clamp((shoreEdge + breakerBand) * foamLace * 1.35, 0.0, 0.88);
+            if (edgeDist < 14.0) {
+              float breakerWave = pow(0.5 + 0.5 * sin(edgeDist * 1.15 - uTime * 2.4 + foamCell * 2.6), 2.0);
+              float shoreEdge = 1.0 - smoothstep(0.1, 4.8, edgeDist);
+              float breakerBand = (1.0 - smoothstep(0.8, 12.0, edgeDist)) * breakerWave * 0.55;
+              shoreFoam = clamp((shoreEdge + breakerBand) * foamLace * 1.35, 0.0, 0.88);
+            }
 
-          float whitecap = smoothstep(0.36, 0.82, crestHeight * (0.72 + uWaveStrength * 0.35) + foamLace * 0.32)
-                         * smoothstep(0.42, 1.25, uWaveStrength) * distAtten * foamLace * 0.62;
+            if (uWaveStrength > 0.40 && distAtten > 0.02) {
+              whitecap = smoothstep(0.36, 0.82, crestHeight * (0.72 + uWaveStrength * 0.35) + foamLace * 0.32)
+                       * smoothstep(0.42, 1.25, uWaveStrength) * distAtten * foamLace * 0.62;
+            }
+          }
           vec3 toFrag = vWorldPos - uCarPos;
           float carDist = length(toFrag.xz);
 
           vec3 color;
+          vec3 Rdir = reflect(-V, N);
+          vec3 skyFallback = mix(uFogColor * 0.82, uFogColor * 1.03 + uSunColor * 0.18, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
+          float NdotV = max(dot(N, V), 0.0);
+          float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.5);
+
           if (uRTEnabled > 0.5) {
             vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
             vec2 rawReflUv = vec2(screenUv.x, 1.0 - screenUv.y)
@@ -1967,21 +2176,18 @@ window.HorizonWorld = (() => {
             float edgeMask = smoothstep(0.0, 0.08, min(edgeUV.x, edgeUV.y));
             vec2 reflUv = clamp(rawReflUv, vec2(0.002), vec2(0.998));
 
-            float reflBlur = 0.0016 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.0009;
+            float reflBlur = distAtten < 0.08 ? 0.0 : (0.0016 + (1.0 - distAtten) * 0.0022 + uWaveStrength * 0.0009);
             vec3 rtSample = min(sampleWaterRT(reflUv, reflBlur), vec3(1.12));
-            vec3 Rdir = reflect(-V, N);
-            vec3 skyFallback = mix(uFogColor * 0.85, uFogColor * 1.02 + uSunColor * 0.16, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
             vec3 reflColor = mix(skyFallback, rtSample, edgeMask);
 
-            float NdotV = max(dot(N, V), 0.0);
-            float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.5);
             float boost = clamp(uReflBoost, 0.0, 1.25);
             color = mix(waterBase, reflColor * 0.94, clamp(fresnel * (0.86 + 0.14 * boost), 0.12, 0.90));
 
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
             float glitterExp = mix(140.0, 520.0, microFade);
-            float rawGlitter = pow(NdotH, glitterExp) * (0.85 + 1.85 * microFade) + pow(NdotH, 68.0) * 0.34 + pow(NdotH, 16.0) * 0.08;
+            float sunLane = pow(max(dot(Rdir, L), 0.0), 48.0) * 0.45;
+            float rawGlitter = pow(NdotH, glitterExp) * (0.85 + 1.85 * microFade) + pow(NdotH, 68.0) * 0.34 + pow(NdotH, 16.0) * 0.08 + sunLane;
             color += uSunColor * (rawGlitter / (1.0 + rawGlitter * 0.58));
 
             if (uHeadlightsOn > 0.5 && carDist < 72.0 && abs(toFrag.y) < 12.0) {
@@ -1996,7 +2202,8 @@ window.HorizonWorld = (() => {
           } else {
             vec3 H = normalize(L + V);
             float NdotH = max(dot(N, H), 0.0);
-            color = waterBase * (0.74 + NdotL * 0.62) + uSunColor * (pow(NdotH, 240.0) * 1.8 + pow(NdotH, 32.0) * 0.28);
+            vec3 litWater = waterBase * (0.76 + NdotL * 0.62);
+            color = mix(litWater, skyFallback, fresnel * 0.68) + uSunColor * (pow(NdotH, 240.0) * 1.85 + pow(NdotH, 32.0) * 0.30);
           }
 
           float totalFoam = clamp(shoreFoam + whitecap + vSimFoam * 0.68, 0.0, 0.88);
@@ -2042,10 +2249,11 @@ window.HorizonWorld = (() => {
       uBottomColor: { value: new THREE.Color(0x3b1d2e) },
       uSunDir: { value: new THREE.Vector3(-0.6, 0.22, -0.5).normalize() },
       uSunColor: { value: new THREE.Color(0xffa85c) },
+      uCloudTex: { value: getCloudNoiseTexture() },
       uTime: { value: 0.0 },
       uNightMix: { value: 0.18 },
       uCloudCover: { value: 0.3 },
-      uCloudSteps: { value: 7.0 },
+      uCloudSteps: { value: 6.0 },
       uFlash: { value: 0.0 },
     };
 
@@ -2072,6 +2280,7 @@ window.HorizonWorld = (() => {
           uniform vec3 uBottomColor;
           uniform vec3 uSunDir;
           uniform vec3 uSunColor;
+          uniform sampler2D uCloudTex;
           uniform float uTime;
           uniform float uNightMix;
           uniform float uCloudCover;
@@ -2085,65 +2294,8 @@ window.HorizonWorld = (() => {
             return fract(p.x * p.y);
           }
 
-          float hash31(vec3 p) {
-            p = fract(p * vec3(443.897, 441.423, 437.195));
-            p += dot(p, p.yzx + 19.19);
-            return fract((p.x + p.y) * p.z);
-          }
-
           float ignNoise(vec2 xy) {
             return fract(52.9829189 * fract(dot(xy, vec2(0.06711056, 0.00583715))));
-          }
-
-          float noise2D(vec2 p) {
-            vec2 i = floor(p);
-            vec2 f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(
-              mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-              mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-              f.y
-            );
-          }
-
-          float noise3D(vec3 p) {
-            vec3 i = floor(p);
-            vec3 f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            float n000 = hash31(i);
-            float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-            float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-            float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-            float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-            float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-            float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-            float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-            float nx00 = mix(n000, n100, f.x);
-            float nx10 = mix(n010, n110, f.x);
-            float nx01 = mix(n001, n101, f.x);
-            float nx11 = mix(n011, n111, f.x);
-            return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
-          }
-
-          float billow3D(vec3 p) {
-            float n1 = noise3D(p);
-            float n2 = noise3D(p * 2.13 + vec3(11.3, 5.7, 19.1));
-            float n3 = noise3D(p * 4.41 + vec3(3.1, 17.4, 7.9));
-            float b1 = 1.0 - abs(n1 * 2.0 - 1.0);
-            float b2 = 1.0 - abs(n2 * 2.0 - 1.0);
-            return b1 * 0.56 + b2 * 0.30 + n3 * 0.14;
-          }
-
-          float fbm2(vec2 p) {
-            float v = 0.0;
-            float a = 0.52;
-            mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-            for (int i = 0; i < 4; i++) {
-              v += a * noise2D(p);
-              p = rot * p * 2.04 + vec2(13.7, 8.1);
-              a *= 0.48;
-            }
-            return v;
           }
 
           float hgPhase(float cosTheta, float g) {
@@ -2152,22 +2304,20 @@ window.HorizonWorld = (() => {
           }
 
           float sampleCloudDensity(vec3 pos, float hFrac) {
-            vec3 wind = vec3(uTime * 18.0, 0.0, uTime * 7.5);
-            vec3 q = (pos + wind) * 0.00028;
-
-            float macro = noise2D(q.xz * 0.68 + vec2(2.4, -1.7)) * 0.65
-                        + noise2D(q.xz * 1.48 - vec2(4.1, 6.2)) * 0.35;
-            float cov = clamp(macro + (uCloudCover - 0.48) * 1.15, 0.0, 1.0);
+            vec2 wind = vec2(uTime * 18.0, uTime * 7.5);
+            vec2 uv = (pos.xz + wind) * 0.00014;
+            vec4 t0 = texture2D(uCloudTex, uv);
+            float cov = clamp(t0.r + (uCloudCover - 0.48) * 1.15, 0.0, 1.0);
 
             float hGrad = smoothstep(0.0, 0.18, hFrac) * smoothstep(1.0, 0.34 + 0.36 * cov, hFrac);
             if (hGrad <= 0.005) return 0.0;
 
-            float baseShape = billow3D(q * vec3(1.12, 1.72, 1.12));
-            float thresh = mix(0.63, 0.23, cov);
-            float d = smoothstep(thresh, thresh + 0.28, baseShape) * hGrad;
+            float billow = mix(t0.g, t0.a, hFrac * 0.72);
+            float thresh = mix(0.62, 0.24, cov);
+            float d = smoothstep(thresh, thresh + 0.28, billow) * hGrad;
 
             if (d > 0.01) {
-              float detail = noise3D(q * 5.6 - vec3(uTime * 0.014, 0.0, 0.0));
+              float detail = texture2D(uCloudTex, uv * 2.65 - vec2(uTime * 0.0022, 0.0)).b;
               d = clamp(d - (1.0 - d) * detail * 0.34, 0.0, 1.0);
             }
             return d;
@@ -2204,24 +2354,36 @@ window.HorizonWorld = (() => {
               col += vec3(0.88, 0.95, 1.0) * moonDisc * 1.55 * discVis;
             }
 
-            // 3) Night Stars
+            // 3) Enriched Night Sky (Dual-Scale Stars + Subtle Milky Way Band)
             if (uNightMix > 0.08 && h > 0.04) {
-              vec2 starUv = floor(d.xz / (h + 0.32) * 178.0);
-              float sVal = hash21(starUv);
-              if (sVal > 0.992) {
-                float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + sVal * 95.0);
-                float starVis = smoothstep(0.04, 0.28, h) * uNightMix * (1.0 - uCloudCover * 0.88);
-                col += vec3(0.86, 0.93, 1.0) * twinkle * starVis * 1.15;
+              float starVis = smoothstep(0.04, 0.28, h) * uNightMix * (1.0 - uCloudCover * 0.88);
+              vec2 starUv1 = floor(d.xz / (h + 0.32) * 178.0);
+              float sVal1 = hash21(starUv1);
+              if (sVal1 > 0.991) {
+                float twinkle = 0.55 + 0.45 * sin(uTime * 3.2 + sVal1 * 95.0);
+                col += vec3(0.86, 0.93, 1.0) * twinkle * starVis * 1.25;
+              }
+              vec2 starUv2 = floor(d.xz / (h + 0.28) * 320.0 + vec2(17.3, 41.9));
+              float sVal2 = hash21(starUv2);
+              if (sVal2 > 0.994) {
+                col += vec3(0.75, 0.84, 1.0) * starVis * 0.55;
+              }
+              if (uNightMix > 0.25) {
+                float galacticBand = exp(-pow((d.x * 0.55 + d.z * 0.45 - d.y * 0.35) * 3.6, 2.0));
+                float milkyNoise = texture2D(uCloudTex, d.xz / (h + 0.55) * 0.35).r;
+                float milkyMask = galacticBand * smoothstep(0.28, 0.85, milkyNoise) * starVis;
+                col += vec3(0.09, 0.13, 0.24) * milkyMask;
               }
             }
 
-            // 4) Clouds — Smooth Zero-Grain Analytical Path (OFF/LOW) vs 3D Volumetric Raymarch (MEDIUM–ULTRA)
+            // 4) Texture-Backed Clouds — Analytical Path (OFF/LOW/MAX/RT Passes) vs Volumetric Shell (MEDIUM–ULTRA)
             if (h > 0.008) {
               float horizonFade = smoothstep(0.008, 0.12, h);
 
               // High-altitude cirrus streaks
-              vec2 cirUv = (d.xz / (h + 0.14)) * vec2(0.38, 0.95) + vec2(uTime * 0.004, uTime * 0.0016);
-              float cir = smoothstep(0.55, 0.85, fbm2(cirUv)) * horizonFade * (1.0 - uCloudCover * 0.45) * 0.34;
+              vec2 cirUv = (d.xz / (h + 0.14)) * vec2(0.09, 0.22) + vec2(uTime * 0.0012, uTime * 0.0005);
+              float cirSample = texture2D(uCloudTex, cirUv).b * 0.65 + texture2D(uCloudTex, cirUv * 2.1 + 0.37).b * 0.35;
+              float cir = smoothstep(0.54, 0.84, cirSample) * horizonFade * (1.0 - uCloudCover * 0.45) * 0.34;
               vec3 cirCol = mix(uHorizonColor * 1.1, uSunColor * 1.35, 0.45 + 0.4 * pow(sunDot, 3.0)) * (1.0 - uNightMix * 0.68);
               col = mix(col, cirCol, cir);
 
@@ -2231,25 +2393,26 @@ window.HorizonWorld = (() => {
               vec3 ambTop = mix(uHorizonColor * 0.55 + vec3(0.45, 0.52, 0.65) * (1.0 - uNightMix), uTopColor * 0.75, uCloudCover * 0.55);
 
               if (uCloudSteps < 5.5) {
-                // Silky zero-jitter analytical clouds for RT OFF / LOW
-                vec2 wind = vec2(uTime * 0.0085, uTime * 0.0032);
-                vec2 cUv = (d.xz / (h + 0.14)) * 0.68 + wind;
-                float warp = noise2D(cUv * 0.85 - wind * 0.5) * 0.34;
-                float c1 = fbm2(cUv + vec2(warp, -warp * 0.6));
-                float thresh = mix(0.60, 0.24, uCloudCover);
-                float dens = smoothstep(thresh, thresh + 0.30, c1);
+                // Fast silky texture clouds for RT OFF / LOW / MAX / Reflection passes
+                vec2 wind = vec2(uTime * 0.0024, uTime * 0.0010);
+                vec2 cUv = (d.xz / (h + 0.14)) * 0.16 + wind;
+                vec3 cSample = texture2D(uCloudTex, cUv).rgb;
+                float warp = (cSample.r - 0.5) * 0.06;
+                float c1 = texture2D(uCloudTex, cUv + vec2(warp, -warp * 0.6)).g * 0.72 + cSample.b * 0.28;
+                float thresh = mix(0.62, 0.26, uCloudCover);
+                float dens = smoothstep(thresh, thresh + 0.28, c1);
                 if (dens > 0.005) {
-                  vec2 sStep = normalize(sDir.xz + vec2(0.0001)) * 0.14;
-                  float sDens = smoothstep(thresh - 0.04, thresh + 0.32, fbm2(cUv + vec2(warp, -warp * 0.6) + sStep));
-                  float lit = exp(-sDens * mix(1.3, 2.2, uCloudCover));
-                  float rim = clamp(hgPhase(sunDot, 0.64) * 0.9, 0.0, 1.8) * (1.0 - dens * 0.5);
-                  vec3 cCol = mix(ambBot, sunLitCol, clamp(lit * 0.85 + 0.15, 0.0, 1.0)) + uSunColor * rim * 0.42 * (1.0 - uNightMix * 0.8);
+                  vec2 sStep = normalize(sDir.xz + vec2(0.0001)) * 0.032;
+                  float sDens = smoothstep(thresh - 0.04, thresh + 0.30, texture2D(uCloudTex, cUv + vec2(warp, -warp * 0.6) + sStep).g);
+                  float lit = exp(-sDens * mix(1.2, 2.1, uCloudCover));
+                  float rim = clamp(hgPhase(sunDot, 0.68) * 0.95, 0.0, 1.9) * (1.0 - dens * 0.45);
+                  vec3 cCol = mix(ambBot, sunLitCol, clamp(lit * 0.84 + 0.16, 0.0, 1.0)) + uSunColor * rim * 0.45 * (1.0 - uNightMix * 0.8);
                   cCol += vec3(0.75, 0.88, 1.0) * uFlash * 0.9;
                   cCol = mix(uHorizonColor, cCol, smoothstep(0.008, 0.22, h));
                   col = mix(col, cCol, clamp(dens * horizonFade * 0.94, 0.0, 0.95));
                 }
               } else {
-                // Full 3D Spherical-Shell Volumetric Raymarch (8–24 steps, zero static grain)
+                // Fast Texture-Backed 3D Volumetric Cloud Raymarch (6–14 steps)
                 const float R_EARTH = 62000.0;
                 const float H_BOT = 1220.0;
                 const float H_TOP = 2720.0;
@@ -2257,9 +2420,9 @@ window.HorizonWorld = (() => {
                 float tStart = sqrt(rY * rY + 2.0 * R_EARTH * H_BOT + H_BOT * H_BOT) - rY;
                 float tEnd = sqrt(rY * rY + 2.0 * R_EARTH * H_TOP + H_TOP * H_TOP) - rY;
 
-                float steps = clamp(uCloudSteps, 8.0, 24.0);
+                float steps = clamp(uCloudSteps, 6.0, 14.0);
                 float stepLen = (tEnd - tStart) / steps;
-                float jitter = 0.5 + (ignNoise(gl_FragCoord.xy) - 0.5) * 0.38;
+                float jitter = 0.5 + (ignNoise(gl_FragCoord.xy) - 0.5) * 0.34;
 
                 float phase = mix(hgPhase(sunDot, 0.74), hgPhase(sunDot, -0.24), 0.25);
                 float silverPhase = clamp(phase * 1.32, 0.08, 2.8);
@@ -2267,7 +2430,7 @@ window.HorizonWorld = (() => {
                 float transmittance = 1.0;
                 vec3 accumLight = vec3(0.0);
 
-                for (int i = 0; i < 24; i++) {
+                for (int i = 0; i < 14; i++) {
                   if (float(i) >= steps || transmittance < 0.02) break;
                   float frac = (float(i) + jitter) / steps;
                   float dist = tStart + frac * (tEnd - tStart);
@@ -2276,10 +2439,9 @@ window.HorizonWorld = (() => {
 
                   float dens = sampleCloudDensity(p, frac);
                   if (dens > 0.006) {
-                    float s1 = sampleCloudDensity(p + sDir * 220.0, clamp(frac + 0.16, 0.0, 1.0));
-                    float s2 = sampleCloudDensity(p + sDir * 560.0, clamp(frac + 0.40, 0.0, 1.0));
-                    float s3 = steps > 18.0 ? sampleCloudDensity(p + sDir * 1050.0, clamp(frac + 0.68, 0.0, 1.0)) : 0.0;
-                    float lightDepth = (s1 * 0.58 + s2 * 0.78 + s3 * 0.42) * mix(1.35, 2.15, uCloudCover);
+                    float s1 = sampleCloudDensity(p + sDir * 240.0, clamp(frac + 0.18, 0.0, 1.0));
+                    float s2 = sampleCloudDensity(p + sDir * 620.0, clamp(frac + 0.44, 0.0, 1.0));
+                    float lightDepth = (s1 * 0.68 + s2 * 0.92) * mix(1.35, 2.15, uCloudCover);
 
                     float beer = exp(-lightDepth * 1.72);
                     float powder = 1.0 - exp(-dens * 3.2);
@@ -2613,6 +2775,10 @@ window.HorizonWorld = (() => {
         flatRoadMeshes.push({ geo, axis, coord, minP, maxP, mid, width });
       }
       shadow.receiveShadow = true;
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+      shadow.updateMatrix();
+      shadow.matrixAutoUpdate = false;
       roadGroup.add(mesh);
       roadShadowGroup.add(shadow);
     }
@@ -2634,6 +2800,8 @@ window.HorizonWorld = (() => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(patchW, patchD), roadMatInter);
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(x, 0.052, z);
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
       roadGroup.add(mesh);
       intersectionsList.push({ x, z, patchW, patchD });
     }
@@ -4522,6 +4690,8 @@ window.HorizonWorld = (() => {
         instA.setMatrixAt(i, dummy.matrix);
       });
       instA.instanceMatrix.needsUpdate = true;
+      instA.updateMatrix();
+      instA.matrixAutoUpdate = false;
       scene.add(instA);
     }
 
@@ -4535,6 +4705,8 @@ window.HorizonWorld = (() => {
         instW.setMatrixAt(i, dummy.matrix);
       });
       instW.instanceMatrix.needsUpdate = true;
+      instW.updateMatrix();
+      instW.matrixAutoUpdate = false;
       scene.add(instW);
     }
 
@@ -4564,12 +4736,12 @@ window.HorizonWorld = (() => {
         dummy.updateMatrix();
         hHeadInst.setMatrixAt(i, dummy.matrix);
       });
-      hPoleInst.instanceMatrix.needsUpdate = true;
-      hArmInst.instanceMatrix.needsUpdate = true;
-      hHeadInst.instanceMatrix.needsUpdate = true;
-      scene.add(hPoleInst);
-      scene.add(hArmInst);
-      scene.add(hHeadInst);
+      [hPoleInst, hArmInst, hHeadInst].forEach((inst) => {
+        inst.instanceMatrix.needsUpdate = true;
+        inst.updateMatrix();
+        inst.matrixAutoUpdate = false;
+        scene.add(inst);
+      });
     }
 
     // =========================================================================
@@ -4679,18 +4851,23 @@ window.HorizonWorld = (() => {
         addCircleCollider(cfg.x + px, cfg.z + pz, 0.45, -2, poleH, false);
       });
 
+      g.traverse((obj) => {
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
+      });
       trafficLightsGroup.add(g);
       trafficLights.push({
         x: cfg.x,
         z: cfg.z,
         stopDist: cfg.halfW + 1.8,
         phase: ph,
+        group: g,
         nsState: "GREEN",
         ewState: "RED",
       });
     });
 
-    function updateTrafficLights(elapsed) {
+    function updateTrafficLights(elapsed, playerCar = null) {
       const CYCLE = 22.0;
       for (let i = 0; i < signalPhases.length; i++) {
         const ph = signalPhases[i];
@@ -4720,6 +4897,11 @@ window.HorizonWorld = (() => {
         const tl = trafficLights[i];
         tl.nsState = tl.phase.nsState;
         tl.ewState = tl.phase.ewState;
+        if (playerCar && tl.group) {
+          const dx = tl.x - playerCar.x;
+          const dz = tl.z - playerCar.z;
+          tl.group.visible = dx * dx + dz * dz < 115600;
+        }
       }
     }
 
@@ -4852,6 +5034,8 @@ window.HorizonWorld = (() => {
     };
 
     let sidewalkMatRef = null;
+    const streetPropsGroup = new THREE.Group();
+    scene.add(streetPropsGroup);
     (function buildPedestrianNetwork() {
       const SW_W = 3.2;
       const SW_H = 0.16;
@@ -5047,6 +5231,8 @@ window.HorizonWorld = (() => {
           inst.setMatrixAt(i, dummy.matrix);
         }
         inst.instanceMatrix.needsUpdate = true;
+        inst.updateMatrix();
+        inst.matrixAutoUpdate = false;
         parent.add(inst);
       };
 
@@ -5247,18 +5433,20 @@ window.HorizonWorld = (() => {
         }
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-        scene.add(inst);
+        inst.updateMatrix();
+        inst.matrixAutoUpdate = false;
+        streetPropsGroup.add(inst);
       };
 
-      flushProp(uBox, metalDarkMat, darkBoxes, true);
+      flushProp(uBox, metalDarkMat, darkBoxes, false);
       flushProp(uBox, metalSilverMat, silverBoxes, false);
-      flushProp(uBox, benchWoodMat, woodBoxes, true);
-      flushProp(uBox, mailBlueMat, blueBoxes, true);
+      flushProp(uBox, benchWoodMat, woodBoxes, false);
+      flushProp(uBox, mailBlueMat, blueBoxes, false);
       flushProp(uBox, shelterGlassMat, glassBoxes, false);
       flushProp(uBox, vendingScreenMat, vendingGlow, false);
       flushProp(uBox, adPanelMat, adGlow, false);
       flushProp(uBox, signBlueMat, signPlates, false);
-      flushProp(uBox, planterConcMat, planterBoxes, true);
+      flushProp(uBox, planterConcMat, planterBoxes, false);
       flushProp(propCylGeo, streetTrunkMat, stTrunks, true);
       flushProp(propCrownGeo, streetLeafMat, stCrowns, true);
 
@@ -5270,7 +5458,7 @@ window.HorizonWorld = (() => {
         const hb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.19, 0.80, 10), hydrantRedMat, dynHydrantList.length);
         const hc = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.13, 0.13), metalSilverMat, dynHydrantList.length);
         hb.frustumCulled = hc.frustumCulled = false;
-        hb.castShadow = true;
+        hb.castShadow = false;
         dynHydrantList.forEach((p, i) => {
           dummy.position.set(p.x, p.y, p.z);
           dummy.rotation.set(0, p.ry, 0);
@@ -5282,8 +5470,10 @@ window.HorizonWorld = (() => {
           hc.setMatrixAt(i, dummy.matrix);
         });
         hb.instanceMatrix.needsUpdate = hc.instanceMatrix.needsUpdate = true;
-        scene.add(hb);
-        scene.add(hc);
+        hb.updateMatrix(); hb.matrixAutoUpdate = false;
+        hc.updateMatrix(); hc.matrixAutoUpdate = false;
+        streetPropsGroup.add(hb);
+        streetPropsGroup.add(hc);
         dynMeshes.hydrantBody = hb;
         dynMeshes.hydrantCap = hc;
       }
@@ -5292,7 +5482,7 @@ window.HorizonWorld = (() => {
         const bb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.92, 0.52), metalDarkMat, dynBinList.length);
         const bl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.15, 0.56), dynBinLidMat, dynBinList.length);
         bb.frustumCulled = bl.frustumCulled = false;
-        bb.castShadow = true;
+        bb.castShadow = false;
         dynBinList.forEach((p, i) => {
           dummy.position.set(p.x, p.y, p.z);
           dummy.rotation.set(0, p.ry, 0);
@@ -5307,8 +5497,10 @@ window.HorizonWorld = (() => {
         });
         bb.instanceMatrix.needsUpdate = bl.instanceMatrix.needsUpdate = true;
         if (bl.instanceColor) bl.instanceColor.needsUpdate = true;
-        scene.add(bb);
-        scene.add(bl);
+        bb.updateMatrix(); bb.matrixAutoUpdate = false;
+        bl.updateMatrix(); bl.matrixAutoUpdate = false;
+        streetPropsGroup.add(bb);
+        streetPropsGroup.add(bl);
         dynMeshes.binBody = bb;
         dynMeshes.binLid = bl;
       }
@@ -5317,7 +5509,7 @@ window.HorizonWorld = (() => {
         const pb = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085, 0.095, 0.84, 8), metalDarkMat, dynBollardList.length);
         const pr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.092, 0.092, 0.14, 8), yellowAccentMat, dynBollardList.length);
         pb.frustumCulled = pr.frustumCulled = false;
-        pb.castShadow = true;
+        pb.castShadow = false;
         dynBollardList.forEach((p, i) => {
           dummy.position.set(p.x, p.y, p.z);
           dummy.rotation.set(0, p.ry, 0);
@@ -5329,8 +5521,10 @@ window.HorizonWorld = (() => {
           pr.setMatrixAt(i, dummy.matrix);
         });
         pb.instanceMatrix.needsUpdate = pr.instanceMatrix.needsUpdate = true;
-        scene.add(pb);
-        scene.add(pr);
+        pb.updateMatrix(); pb.matrixAutoUpdate = false;
+        pr.updateMatrix(); pr.matrixAutoUpdate = false;
+        streetPropsGroup.add(pb);
+        streetPropsGroup.add(pr);
         dynMeshes.bollardBody = pb;
         dynMeshes.bollardRing = pr;
       }
@@ -5354,8 +5548,10 @@ window.HorizonWorld = (() => {
         });
         up.instanceMatrix.needsUpdate = ut.instanceMatrix.needsUpdate = true;
         if (ut.instanceColor) ut.instanceColor.needsUpdate = true;
-        scene.add(up);
-        scene.add(ut);
+        up.updateMatrix(); up.matrixAutoUpdate = false;
+        ut.updateMatrix(); ut.matrixAutoUpdate = false;
+        streetPropsGroup.add(up);
+        streetPropsGroup.add(ut);
         dynMeshes.umbPole = up;
         dynMeshes.umbTop = ut;
       }
@@ -5415,15 +5611,16 @@ window.HorizonWorld = (() => {
     const buildingMaterials = [];
     const facadeMats = {};
     facadeStyles.forEach((st) => {
-      const { map, emissiveMap } = createFacadeTexture(st);
+      const { map, emissiveMap, roughnessMap } = createFacadeTexture(st);
       const isGlass = st === "glass" || st === "cyber" || st === "solara";
       const mat = new THREE.MeshStandardMaterial({
         map,
         emissiveMap,
+        roughnessMap,
         emissive: new THREE.Color(isGlass ? 0xdbeafe : 0xfff3cf),
         emissiveIntensity: 0.92,
-        roughness: isGlass ? 0.30 : 0.72,
-        metalness: isGlass ? 0.28 : 0.06,
+        roughness: 1.0,
+        metalness: isGlass ? 0.36 : 0.10,
       });
       facadeMats[st] = mat;
       buildingMaterials.push(mat);
@@ -6058,6 +6255,8 @@ window.HorizonWorld = (() => {
       }
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.updateMatrix();
+      inst.matrixAutoUpdate = false;
       scene.add(inst);
       return inst;
     }
@@ -6109,8 +6308,8 @@ window.HorizonWorld = (() => {
       trunkInst.castShadow = true;
       lowTierInst.castShadow = true;
       midTierInst.castShadow = true;
-      topTierInst.castShadow = true;
-      bushInst.castShadow = true;
+      topTierInst.castShadow = false;
+      bushInst.castShadow = false;
 
       const foliagePalette = [0x1f5c2b, 0x2a6e33, 0x357a36, 0x22542d, 0x3f8034];
       const cCol = new THREE.Color();
@@ -6164,6 +6363,8 @@ window.HorizonWorld = (() => {
       [trunkInst, lowTierInst, midTierInst, topTierInst, bushInst].forEach((inst) => {
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.updateMatrix();
+        inst.matrixAutoUpdate = false;
         scene.add(inst);
       });
     }
@@ -6190,6 +6391,8 @@ window.HorizonWorld = (() => {
       });
       poleInst.instanceMatrix.needsUpdate = true;
       bulbInst.instanceMatrix.needsUpdate = true;
+      poleInst.updateMatrix(); poleInst.matrixAutoUpdate = false;
+      bulbInst.updateMatrix(); bulbInst.matrixAutoUpdate = false;
       scene.add(poleInst);
       scene.add(bulbInst);
     }
@@ -6219,7 +6422,7 @@ window.HorizonWorld = (() => {
 
       const hvacMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65, metalness: 0.35 });
       const heliMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.2 });
-      buildInstanced(unitBoxGeo, hvacMat, hvacList, true, true);
+      buildInstanced(unitBoxGeo, hvacMat, hvacList, false, true);
       buildInstanced(unitCylGeo, spireMetalMat, antennaList, false, false);
       buildInstanced(unitBoxGeo, neonMaterials[1], beaconList, false, false);
       buildInstanced(unitCylGeo, heliMat, heliList, false, true);
@@ -6259,6 +6462,8 @@ window.HorizonWorld = (() => {
           aoInst.setMatrixAt(i, dummy.matrix);
         }
         aoInst.instanceMatrix.needsUpdate = true;
+        aoInst.updateMatrix();
+        aoInst.matrixAutoUpdate = false;
         groundGroup.add(aoInst);
       }
     })();
@@ -6329,6 +6534,8 @@ window.HorizonWorld = (() => {
       farMtnInst.setMatrixAt(i, dummy.matrix);
     }
     farMtnInst.instanceMatrix.needsUpdate = true;
+    farMtnInst.updateMatrix();
+    farMtnInst.matrixAutoUpdate = false;
     scene.add(farMtnInst);
 
     // =========================================================================
@@ -7356,8 +7563,11 @@ window.HorizonWorld = (() => {
     const aiTireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
     const aiRimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 });
     const aiHeadlightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8d6, emissiveIntensity: 3.4 });
+    const aiTailIdleMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff1e1e, emissiveIntensity: 0.85 });
+    const aiTailBrakeMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xff2222, emissiveIntensity: 3.9 });
     const aiHeadBeamMat = createSoftBeamMaterial(0xfff4d0, 0.12);
     const aiHeadBeams = [];
+    let aiBeamsGlobalOn = false;
 
     const aiWheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14);
     aiWheelGeo.rotateZ(Math.PI / 2);
@@ -7498,12 +7708,15 @@ window.HorizonWorld = (() => {
     function createAIVehicle(type, colorHex) {
       const g = new THREE.Group();
       const paintMat = getAiPaintMat(colorHex);
+      const shadowMeshes = [];
+      const tailMeshes = [];
       let len = 4.3, w = 1.98;
 
       if (type === "bus") {
         len = 8.4; w = 2.4;
         const body = new THREE.Mesh(aiBodyCache.bus, aiBusPaintMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         const stripe = new THREE.Mesh(aiSharedGeos.busStripe, aiWhiteStripeMat);
         stripe.position.y = 1.12;
@@ -7530,15 +7743,18 @@ window.HorizonWorld = (() => {
         const cab = new THREE.Mesh(aiSharedGeos.truckCab, paintMat);
         cab.position.set(0, 1.2, -2.05);
         cab.castShadow = true;
+        shadowMeshes.push(cab);
         g.add(cab);
         const cargo = new THREE.Mesh(aiSharedGeos.truckCargo, aiCargoMat);
         cargo.position.set(0, 1.65, 1.0);
         cargo.castShadow = true;
+        shadowMeshes.push(cargo);
         g.add(cargo);
       } else if (type === "van") {
         len = 4.9; w = 2.05;
         const body = new THREE.Mesh(aiBodyCache.van, aiVanBodyMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         const ws = new THREE.Mesh(aiSharedGeos.vanWs, aiGlassMat);
         ws.position.set(0, 1.48, -2.14);
@@ -7548,6 +7764,7 @@ window.HorizonWorld = (() => {
         len = 4.65; w = 2.08;
         const body = new THREE.Mesh(aiBodyCache.suv, paintMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         const win = new THREE.Mesh(aiSharedGeos.suvWin, aiGlassMat);
         win.position.set(0, 1.36, 0.38);
@@ -7556,12 +7773,14 @@ window.HorizonWorld = (() => {
         len = 4.4; w = 2.08;
         const body = new THREE.Mesh(aiBodyCache.coupe, paintMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         g.add(new THREE.Mesh(aiBodyCache.coupeCab, aiGlassMat));
       } else if (type === "hatchback") {
         len = 3.75; w = 1.86;
         const body = new THREE.Mesh(aiBodyCache.hatch, paintMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         const win = new THREE.Mesh(aiSharedGeos.hatchWin, aiGlassMat);
         win.position.set(0, 1.12, 0.25);
@@ -7571,6 +7790,7 @@ window.HorizonWorld = (() => {
         const bodyMat = isTaxi ? aiTaxiPaintMat : paintMat;
         const body = new THREE.Mesh(aiBodyCache.sedan, bodyMat);
         body.castShadow = true;
+        shadowMeshes.push(body);
         g.add(body);
         g.add(new THREE.Mesh(aiBodyCache.sedanCab, aiGlassMat));
         if (isTaxi) {
@@ -7584,7 +7804,10 @@ window.HorizonWorld = (() => {
       const wz = len * 0.31, wx = w * 0.49;
       [[-wx, -wz], [wx, -wz], [-wx, wz], [wx, wz]].forEach(([px, pz]) => {
         const wh = new THREE.Mesh(aiWheelGeo, aiTireMat);
-        wh.add(new THREE.Mesh(aiHubGeo, aiRimMat));
+        const hub = new THREE.Mesh(aiHubGeo, aiRimMat);
+        hub.updateMatrix();
+        hub.matrixAutoUpdate = false;
+        wh.add(hub);
         wh.position.set(px, 0.38, pz);
         g.add(wh);
         wheels.push(wh);
@@ -7604,11 +7827,11 @@ window.HorizonWorld = (() => {
       g.add(beam);
       aiHeadBeams.push(beam);
 
-      const tailMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff1e1e, emissiveIntensity: 0.85 });
       [-0.64, 0.64].forEach((lx) => {
-        const tl = new THREE.Mesh(aiSharedGeos.taillight, tailMat);
+        const tl = new THREE.Mesh(aiSharedGeos.taillight, aiTailIdleMat);
         tl.position.set(lx, 0.68, halfL + 0.01);
         g.add(tl);
+        tailMeshes.push(tl);
       });
 
       // Soft ambient-occlusion shadow pad grounds every AI vehicle on streets, skyways & elevated bridges
@@ -7617,11 +7840,22 @@ window.HorizonWorld = (() => {
       contactShadow.scale.set(w * 1.24, 1, len * 1.14);
       g.add(contactShadow);
 
+      const wheelSet = new Set(wheels);
+      for (let c = 0; c < g.children.length; c++) {
+        const ch = g.children[c];
+        if (!wheelSet.has(ch)) {
+          ch.updateMatrix();
+          ch.matrixAutoUpdate = false;
+        }
+      }
+
       trafficGroup.add(g);
       return {
         group: g,
         wheels,
-        tailMat,
+        tailMeshes,
+        shadowMeshes,
+        beam,
         halfW,
         halfL,
         mass: AI_CLASS_MASS[type] || 1600,
@@ -7830,7 +8064,14 @@ window.HorizonWorld = (() => {
         trafficCars.push({
           mesh: built.group,
           wheels: built.wheels,
-          tailMat: built.tailMat,
+          tailMeshes: built.tailMeshes,
+          shadowMeshes: built.shadowMeshes,
+          beam: built.beam,
+          probeY,
+          isBraking: false,
+          wasFar: false,
+          castShadows: true,
+          _distSq: 0,
           halfW: built.halfW,
           halfL: built.halfL,
           mass: built.mass,
@@ -7999,8 +8240,11 @@ window.HorizonWorld = (() => {
       });
     });
 
+    const nearAiList = [];
+    let trafficFrameTick = 0;
+
     function updateTrafficAndBoats(dt, elapsed, playerCar, waveStrength, roadMoisture, enabled) {
-      updateTrafficLights(elapsed);
+      updateTrafficLights(elapsed, playerCar);
 
       trafficGroup.visible = enabled;
       boatsGroup.visible = enabled;
@@ -8021,8 +8265,47 @@ window.HorizonWorld = (() => {
 
       if (!enabled) return;
 
+      trafficFrameTick++;
+      nearAiList.length = 0;
+
+      // Pass 1: Distance classification & lightweight patrol for distant traffic (> 370m)
       for (let i = 0; i < trafficCars.length; i++) {
         const ai = trafficCars[i];
+        const dx = ai.x - playerCar.x;
+        const dz = ai.z - playerCar.z;
+        const distSq = dx * dx + dz * dz;
+        ai._distSq = distSq;
+
+        if (distSq > 136900 && ai.stunTimer <= 0) {
+          ai.mesh.visible = false;
+          ai.wasFar = true;
+          if (((trafficFrameTick + i) & 3) === 0) {
+            ai.dist += ai.cruiseSpeed * dt * 4;
+            const p = sampleLoopPos(ai.loop, ai.dist);
+            ai.x = p.x;
+            ai.z = p.z;
+            ai.heading = p.heading;
+          }
+          continue;
+        }
+        nearAiList.push(ai);
+      }
+
+      // Pass 2: Full physics, avoidance, surface snapping & visual LOD on near traffic only
+      for (let ni = 0; ni < nearAiList.length; ni++) {
+        const ai = nearAiList[ni];
+        const distSq = ai._distSq;
+        ai.mesh.visible = distSq <= 129600;
+
+        const wantShadow = distSq < 9025;
+        if (wantShadow !== ai.castShadows) {
+          ai.castShadows = wantShadow;
+          for (let k = 0; k < ai.shadowMeshes.length; k++) {
+            ai.shadowMeshes[k].castShadow = wantShadow;
+          }
+        }
+        ai.beam.visible = aiBeamsGlobalOn && distSq < 19600;
+
         ai.hitRoll *= Math.exp(-7.5 * dt);
         ai.hitPitch *= Math.exp(-7.5 * dt);
 
@@ -8048,7 +8331,13 @@ window.HorizonWorld = (() => {
           ai.y = THREE.MathUtils.lerp(ai.y, surfStun.height, Math.min(1, 14 * dt));
           ai.pitch = THREE.MathUtils.lerp(ai.pitch, surfStun.slopePitch, Math.min(1, 8 * dt));
 
-          ai.tailMat.emissiveIntensity = Math.sin(elapsed * 18) > 0 ? 4.2 : 0.9;
+          const flashOn = Math.sin(elapsed * 18) > 0;
+          if (flashOn !== ai.isBraking) {
+            ai.isBraking = flashOn;
+            const tm = flashOn ? aiTailBrakeMat : aiTailIdleMat;
+            ai.tailMeshes[0].material = tm;
+            ai.tailMeshes[1].material = tm;
+          }
           ai.mesh.position.set(ai.x, ai.y, ai.z);
           ai.mesh.rotation.set(ai.pitch + ai.hitPitch, ai.heading, ai.hitRoll, "YXZ");
           continue;
@@ -8101,9 +8390,9 @@ window.HorizonWorld = (() => {
           }
         }
 
-        for (let j = 0; j < trafficCars.length; j++) {
-          if (i === j) continue;
-          const o = trafficCars[j];
+        for (let nj = 0; nj < nearAiList.length; nj++) {
+          if (ni === nj) continue;
+          const o = nearAiList[nj];
           if (Math.abs(o.y - ai.y) > 3.0) continue;
 
           const odx = o.x - ai.x;
@@ -8146,33 +8435,48 @@ window.HorizonWorld = (() => {
 
         const isBraking = targetSpeed < ai.speed - 0.8 || targetSpeed < 0.5;
         ai.speed = THREE.MathUtils.lerp(ai.speed, targetSpeed, 1 - Math.exp(-(isBraking ? 8.5 : 3.2) * dt));
-        ai.tailMat.emissiveIntensity = isBraking ? 3.8 : 0.85;
+        if (isBraking !== ai.isBraking) {
+          ai.isBraking = isBraking;
+          const tm = isBraking ? aiTailBrakeMat : aiTailIdleMat;
+          ai.tailMeshes[0].material = tm;
+          ai.tailMeshes[1].material = tm;
+        }
 
         ai.dist += ai.speed * dt;
         const p = sampleLoopPos(ai.loop, ai.dist);
         const look = sampleLoopPos(ai.loop, ai.dist + 5.5);
         const smoothHeading = Math.atan2(-(look.x - p.x), -(look.z - p.z));
-        const surf = sampleSurface(p.x, p.z, ai.y + 3.0, smoothHeading);
 
-        const recoverRate = Math.hypot(ai.x - p.x, ai.z - p.z) > 2.5 ? 4.2 : 14.0;
-        ai.x = THREE.MathUtils.lerp(ai.x, p.x, Math.min(1, recoverRate * dt));
-        ai.z = THREE.MathUtils.lerp(ai.z, p.z, Math.min(1, recoverRate * dt));
-        ai.y = THREE.MathUtils.lerp(ai.y, surf.height, Math.min(1, 14 * dt));
-        ai.heading = lerpAngle(ai.heading, smoothHeading, Math.min(1, (recoverRate < 6 ? 4.5 : 9) * dt));
-        ai.pitch = THREE.MathUtils.lerp(ai.pitch, surf.slopePitch, Math.min(1, 8 * dt));
+        const surf = sampleSurface(p.x, p.z, ai.wasFar ? (ai.probeY || 26) : ai.y + 3.0, smoothHeading);
+        if (ai.wasFar) {
+          ai.x = p.x;
+          ai.z = p.z;
+          ai.y = surf.height;
+          ai.heading = smoothHeading;
+          ai.pitch = surf.slopePitch;
+          ai.wasFar = false;
+        } else {
+          const recoverRate = Math.hypot(ai.x - p.x, ai.z - p.z) > 2.5 ? 4.2 : 14.0;
+          ai.x = THREE.MathUtils.lerp(ai.x, p.x, Math.min(1, recoverRate * dt));
+          ai.z = THREE.MathUtils.lerp(ai.z, p.z, Math.min(1, recoverRate * dt));
+          ai.y = THREE.MathUtils.lerp(ai.y, surf.height, Math.min(1, 14 * dt));
+          ai.heading = lerpAngle(ai.heading, smoothHeading, Math.min(1, (recoverRate < 6 ? 4.5 : 9) * dt));
+          ai.pitch = THREE.MathUtils.lerp(ai.pitch, surf.slopePitch, Math.min(1, 8 * dt));
+        }
 
         ai.mesh.position.set(ai.x, ai.y, ai.z);
         ai.mesh.rotation.set(ai.pitch + ai.hitPitch, ai.heading, ai.hitRoll, "YXZ");
 
-        const spin = (ai.speed * dt) / 0.38;
-        for (let w = 0; w < ai.wheels.length; w++) ai.wheels[w].rotation.x -= spin;
+        if (distSq < 14400) {
+          const spin = (ai.speed * dt) / 0.38;
+          for (let w = 0; w < ai.wheels.length; w++) ai.wheels[w].rotation.x -= spin;
+        }
 
         if (
           roadMoisture > 0.38 &&
           ai.speed > 11 &&
           !surf.inTunnel &&
-          Math.abs(ai.x - playerCar.x) < 95 &&
-          Math.abs(ai.z - playerCar.z) < 95 &&
+          distSq < 9025 &&
           Math.random() < 0.22 * roadMoisture
         ) {
           spawnAiMist(ai.x - fx * ai.halfL, ai.y + 0.28, ai.z - fz * ai.halfL);
@@ -8195,6 +8499,14 @@ window.HorizonWorld = (() => {
           if (b.axis === "x") { b.x = b.pos; b.z = b.fixed; vx = b.dir * b.speed; }
           else { b.x = b.fixed; b.z = b.pos; vz = b.dir * b.speed; }
         }
+
+        const bdx = b.x - playerCar.x;
+        const bdz = b.z - playerCar.z;
+        if (bdx * bdx + bdz * bdz > 902500) {
+          b.mesh.visible = false;
+          continue;
+        }
+        b.mesh.visible = true;
 
         b.heading = lerpAngle(b.heading, Math.atan2(-vx, -vz), Math.min(1, 5 * dt));
         const bfx = -Math.sin(b.heading);
@@ -8250,10 +8562,13 @@ window.HorizonWorld = (() => {
       pedHeadInst, pedTorsoInst, pedPelvisInst, pedLegLInst, pedLegRInst,
       pedArmLInst, pedArmRInst, pedUmbStemInst, pedUmbTopInst,
     ];
+    const pedShadowInsts = new Set([pedTorsoInst, pedLegLInst, pedLegRInst, pedUmbTopInst]);
     allPedInsts.forEach((inst) => {
       inst.frustumCulled = false;
-      inst.castShadow = true;
+      inst.castShadow = pedShadowInsts.has(inst);
       inst.receiveShadow = true;
+      inst.updateMatrix();
+      inst.matrixAutoUpdate = false;
       pedGroup.add(inst);
     });
 
@@ -8290,6 +8605,7 @@ window.HorizonWorld = (() => {
         nextPause: 4 + rand() * 14,
         hasUmbrella: rand() < 0.78,
         umbOpen: 0,
+        culled: false,
       });
 
       _pCol.setHex(pedSkinColors[i % pedSkinColors.length]);
@@ -8407,10 +8723,14 @@ window.HorizonWorld = (() => {
       return hitAny;
     }
 
+    let pedFrameTick = 0;
+
     function updatePedestrians(dt, elapsed, playerCar, enabled, playerSpec = null, rainIntensity = 0) {
       pedGroup.visible = enabled && pedestrians.length > 0;
       if (!pedGroup.visible) return;
 
+      pedFrameTick++;
+      let anyPedMatrixDirty = false;
       const baseY = 0.16;
       const carHalfW = (playerSpec ? playerSpec.bodyW * 0.5 : 1.15) + 0.12;
       const carHalfL = (playerSpec ? playerSpec.bodyLen * 0.5 : 2.35) + 0.12;
@@ -8425,23 +8745,31 @@ window.HorizonWorld = (() => {
         const dzC = p.z - playerCar.z;
         const distSq = dxC * dxC + dzC * dzC;
 
-        // Cull far pedestrians (> 210m) cleanly for high FPS
+        // Cull far pedestrians (> 210m) cleanly for high FPS without redundant matrix uploads
         if (distSq > 44100) {
-          if (p.isNS) {
-            p.z += p.dir * p.speed * dt;
-            if (p.z > p.maxP) { p.z = p.maxP; p.dir = -1; }
-            else if (p.z < p.minP) { p.z = p.minP; p.dir = 1; }
-          } else {
-            p.x += p.dir * p.speed * dt;
-            if (p.x > p.maxP) { p.x = p.maxP; p.dir = -1; }
-            else if (p.x < p.minP) { p.x = p.minP; p.dir = 1; }
+          if (((pedFrameTick + i) & 3) === 0) {
+            if (p.isNS) {
+              p.z += p.dir * p.speed * dt * 4;
+              if (p.z > p.maxP) { p.z = p.maxP; p.dir = -1; }
+              else if (p.z < p.minP) { p.z = p.minP; p.dir = 1; }
+            } else {
+              p.x += p.dir * p.speed * dt * 4;
+              if (p.x > p.maxP) { p.x = p.maxP; p.dir = -1; }
+              else if (p.x < p.minP) { p.x = p.minP; p.dir = 1; }
+            }
           }
-          dummy.position.set(p.x, -50, p.z);
-          dummy.scale.set(0.001, 0.001, 0.001);
-          dummy.updateMatrix();
-          for (let m = 0; m < allPedInsts.length; m++) allPedInsts[m].setMatrixAt(i, dummy.matrix);
+          if (!p.culled) {
+            p.culled = true;
+            anyPedMatrixDirty = true;
+            dummy.position.set(p.x, -50, p.z);
+            dummy.scale.set(0.001, 0.001, 0.001);
+            dummy.updateMatrix();
+            for (let m = 0; m < allPedInsts.length; m++) allPedInsts[m].setMatrixAt(i, dummy.matrix);
+          }
           continue;
         }
+        p.culled = false;
+        anyPedMatrixDirty = true;
 
         // Natural occasional stroll pauses unless dodging a car
         const nearCar = distSq < 85 && Math.abs(playerCar.y) < 2.2;
@@ -8509,8 +8837,8 @@ window.HorizonWorld = (() => {
         }
 
         // Hard OBB collision against nearby AI traffic cars
-        for (let t = 0; t < trafficCars.length; t++) {
-          const ai = trafficCars[t];
+        for (let t = 0; t < nearAiList.length; t++) {
+          const ai = nearAiList[t];
           if (Math.abs(ai.y) > 2.2) continue;
           const adx = p.x - ai.x;
           const adz = p.z - ai.z;
@@ -8597,14 +8925,17 @@ window.HorizonWorld = (() => {
         }
       }
 
-      for (let m = 0; m < allPedInsts.length; m++) {
-        allPedInsts[m].instanceMatrix.needsUpdate = true;
+      if (anyPedMatrixDirty) {
+        for (let m = 0; m < allPedInsts.length; m++) {
+          allPedInsts[m].instanceMatrix.needsUpdate = true;
+        }
       }
     }
 
     function setTrafficLighting(headlightsOn, rtOn) {
       aiHeadlightMat.emissiveIntensity = headlightsOn ? 3.8 : 0.45;
-      aiHeadBeams.forEach((b) => (b.visible = headlightsOn && rtOn));
+      aiBeamsGlobalOn = Boolean(headlightsOn && rtOn);
+      aiHeadBeams.forEach((b) => (b.visible = aiBeamsGlobalOn));
       heliSearchBeams.forEach((b) => (b.visible = headlightsOn));
       boatCabinGlowMat.emissiveIntensity = headlightsOn ? 2.8 : 0.35;
       studAmberMat.emissiveIntensity = headlightsOn ? 1.35 : 0.18;
@@ -9173,8 +9504,10 @@ window.HorizonWorld = (() => {
             }
           }
 
+          float sunScatter = pow(max(dot(-V, L), 0.0), 4.0);
+          vec3 aerialFog = mix(uFogColor, mix(uFogColor, uSunColor, 0.50), sunScatter * 0.38);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
-          color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          color = mix(color, aerialFog, clamp(fogFactor, 0.0, 1.0));
 
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
@@ -9589,8 +9922,8 @@ window.HorizonWorld = (() => {
     waterMat.uniforms.uWaveSimMap.value = simTargetRead.texture;
     waterMat.uniforms.uSimSize.value = SIM_SIZE;
 
-    const PUDDLE_GRID = 64;
-    const PUDDLE_STEP = 0.56;
+    const PUDDLE_GRID = 36;
+    const PUDDLE_STEP = 1.0;
     const PUDDLE_SIZE = PUDDLE_GRID * PUDDLE_STEP;
     const PUDDLE_VERTS = (PUDDLE_GRID + 1) * (PUDDLE_GRID + 1);
 
@@ -10309,6 +10642,7 @@ window.HorizonWorld = (() => {
       setWaterUniform,
       setTrafficLighting,
       pedGroup,
+      streetPropsGroup,
       carWashZones,
       stepWaterSim,
       resetWaterSim,
