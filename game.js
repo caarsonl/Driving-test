@@ -1207,6 +1207,136 @@
       isPolice: false,
       isSixWheel: false,
     },
+    chiron: {
+      id: "chiron",
+      name: "Apex W16 Bolide",
+      defaultColor: "#2563eb",
+      aeroNote: "Quad-Turbo W16 Megacar · 510 km/h Active Airbrake (CdA 0.46)",
+      stats: { speed: 100, accel: 99, grip: 96, aero: 95, drift: 62 },
+      topSpeed: 122,
+      nitroTopSpeed: 142,
+      suspStiffness: 84,
+      suspDamping: 13.8,
+      suspTravel: 0.14,
+      rollMult: 0.44,
+      soundType: "v10",
+      enginePitch: 1.44,
+      engineHarmonic: 0.25,
+      wheelRadius: 0.41,
+      wheelWidth: 0.46,
+      wheelX: 1.18,
+      wheelZ: 1.46,
+      bodyLen: 4.74,
+      bodyW: 2.34,
+      hoodEyeY: 1.32,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    jesko: {
+      id: "jesko",
+      name: "Valkyr Absolut",
+      defaultColor: "#f8fafc",
+      aeroNote: "Ultra-Low Drag Longtail · 545 km/h Twin-Fin Vmax Spec (CdA 0.38)",
+      stats: { speed: 100, accel: 99, grip: 95, aero: 94, drift: 60 },
+      topSpeed: 132,
+      nitroTopSpeed: 151,
+      suspStiffness: 86,
+      suspDamping: 14.0,
+      suspTravel: 0.13,
+      rollMult: 0.42,
+      soundType: "v10",
+      enginePitch: 1.62,
+      engineHarmonic: 0.20,
+      wheelRadius: 0.40,
+      wheelWidth: 0.45,
+      wheelX: 1.17,
+      wheelZ: 1.54,
+      bodyLen: 5.04,
+      bodyW: 2.28,
+      hoodEyeY: 1.28,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    evhyper: {
+      id: "evhyper",
+      name: "Voltaria R-2000",
+      defaultColor: "#06b6d4",
+      aeroNote: "2,000hp Quad-Motor AWD EV · Sub-1.6s Launch & 520 km/h (CdA 0.42)",
+      stats: { speed: 100, accel: 100, grip: 98, aero: 95, drift: 66 },
+      topSpeed: 125,
+      nitroTopSpeed: 144,
+      suspStiffness: 84,
+      suspDamping: 13.6,
+      suspTravel: 0.14,
+      rollMult: 0.46,
+      soundType: "ev",
+      enginePitch: 1.18,
+      engineHarmonic: 0.14,
+      wheelRadius: 0.41,
+      wheelWidth: 0.44,
+      wheelX: 1.16,
+      wheelZ: 1.48,
+      bodyLen: 4.82,
+      bodyW: 2.30,
+      hoodEyeY: 1.32,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    vision: {
+      id: "vision",
+      name: "Nebula GT-X",
+      defaultColor: "#7c3aed",
+      aeroNote: "Vision Le Mans Hyper-Proto · 565 km/h Ground-Effect Aero (CdA 0.36)",
+      stats: { speed: 100, accel: 100, grip: 100, aero: 100, drift: 56 },
+      topSpeed: 136,
+      nitroTopSpeed: 157,
+      suspStiffness: 94,
+      suspDamping: 14.8,
+      suspTravel: 0.11,
+      rollMult: 0.34,
+      soundType: "gp",
+      enginePitch: 1.82,
+      engineHarmonic: 0.19,
+      wheelRadius: 0.39,
+      wheelWidth: 0.46,
+      wheelX: 1.16,
+      wheelZ: 1.60,
+      bodyLen: 5.06,
+      bodyW: 2.28,
+      hoodEyeY: 1.22,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
+    jetcar: {
+      id: "jetcar",
+      name: "Mach-Zero Thrust",
+      defaultColor: "#f59e0b",
+      aeroNote: "Turbine Land-Speed Record Car · 630 km/h Mach 0.51 Afterburner (CdA 0.34)",
+      stats: { speed: 100, accel: 100, grip: 94, aero: 98, drift: 44 },
+      topSpeed: 150,
+      nitroTopSpeed: 175,
+      suspStiffness: 96,
+      suspDamping: 15.2,
+      suspTravel: 0.10,
+      rollMult: 0.28,
+      soundType: "gp",
+      enginePitch: 1.94,
+      engineHarmonic: 0.16,
+      wheelRadius: 0.40,
+      wheelWidth: 0.42,
+      wheelX: 1.18,
+      wheelZ: 2.08,
+      bodyLen: 6.18,
+      bodyW: 2.16,
+      hoodEyeY: 1.26,
+      hasActiveAero: true,
+      isPolice: false,
+      isSixWheel: false,
+    },
   };
 
   const PAINT_FINISHES = {
@@ -1246,6 +1376,11 @@
     cybertruck: { twoToneY: 1.28, dirtBaseY: 0.46, dirtHeight: 1.05 },
     pickup:     { twoToneY: 1.34, dirtBaseY: 0.48, dirtHeight: 1.10 },
     monster:    { twoToneY: 1.84, dirtBaseY: 0.72, dirtHeight: 1.45 },
+    chiron:     { twoToneY: 0.74, dirtBaseY: 0.28, dirtHeight: 0.64 },
+    jesko:      { twoToneY: 0.68, dirtBaseY: 0.28, dirtHeight: 0.62 },
+    evhyper:    { twoToneY: 0.70, dirtBaseY: 0.28, dirtHeight: 0.64 },
+    vision:     { twoToneY: 0.68, dirtBaseY: 0.26, dirtHeight: 0.60 },
+    jetcar:     { twoToneY: 0.72, dirtBaseY: 0.26, dirtHeight: 0.62 },
   };
 
   // --- Persistent Player Profile (localStorage) ---
@@ -1273,6 +1408,69 @@
     };
   }
 
+  const VALID_SPEEDO_IDS = [
+    "modern", "analog", "cyber", "f1", "retro", "minimal",
+    "gtpro", "hyperdash", "fighter", "tracklab",
+    "megacar", "dynopro", "endurance", "holo3d",
+  ];
+
+  function createDefaultGuiConfig() {
+    return {
+      accentHex: "#38bdf8",
+      glass: "dark",
+      hudScale: 100,
+      opacity: 84,
+      blur: 12,
+      speedoScale: 100,
+      minimapSize: 196,
+      minimapShape: "square",
+      vis: {
+        brand: true,
+        toolbar: true,
+        compactToolbar: false,
+        minimap: true,
+        coords: true,
+        speedo: true,
+        fps: true,
+        banners: true,
+      },
+      positions: {},
+    };
+  }
+
+  function sanitizeGuiConfig(raw) {
+    const def = createDefaultGuiConfig();
+    if (!raw || typeof raw !== "object") return def;
+    const hexOk = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+    const clampN = (v, lo, hi, fb) => (typeof v === "number" && isFinite(v) ? THREE.MathUtils.clamp(v, lo, hi) : fb);
+    const out = {
+      accentHex: hexOk(raw.accentHex) ? raw.accentHex : def.accentHex,
+      glass: ["dark", "frosted", "oled", "clear"].includes(raw.glass) ? raw.glass : def.glass,
+      hudScale: clampN(raw.hudScale, 75, 125, def.hudScale),
+      opacity: clampN(raw.opacity, 20, 100, def.opacity),
+      blur: clampN(raw.blur, 0, 18, def.blur),
+      speedoScale: clampN(raw.speedoScale, 75, 135, def.speedoScale),
+      minimapSize: clampN(raw.minimapSize, 140, 260, def.minimapSize),
+      minimapShape: raw.minimapShape === "circle" ? "circle" : "square",
+      vis: { ...def.vis },
+      positions: {},
+    };
+    if (raw.vis && typeof raw.vis === "object") {
+      Object.keys(def.vis).forEach((k) => {
+        if (typeof raw.vis[k] === "boolean") out.vis[k] = raw.vis[k];
+      });
+    }
+    if (raw.positions && typeof raw.positions === "object") {
+      ["brand-card", "minimap-panel", "telemetry-panel", "gps-bar", "circuit-hud"].forEach((id) => {
+        const p = raw.positions[id];
+        if (p && typeof p.x === "number" && typeof p.y === "number" && isFinite(p.x) && isFinite(p.y)) {
+          out.positions[id] = { x: THREE.MathUtils.clamp(p.x, -1600, 1600), y: THREE.MathUtils.clamp(p.y, -1200, 1200) };
+        }
+      });
+    }
+    return out;
+  }
+
   function loadProfile() {
     const fallback = {
       activeCarId: "gt",
@@ -1282,6 +1480,7 @@
       dynamicCycle: false,
       speedoStyle: "modern",
       speedUnit: "KM/H",
+      guiConfig: createDefaultGuiConfig(),
       cars: {},
     };
     try {
@@ -1301,8 +1500,9 @@
         rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : 2,
         fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
         dynamicCycle: Boolean(parsed.dynamicCycle),
-        speedoStyle: ["modern", "analog", "cyber", "f1", "retro", "minimal", "gtpro", "hyperdash", "fighter", "tracklab"].includes(parsed.speedoStyle) ? parsed.speedoStyle : "modern",
+        speedoStyle: VALID_SPEEDO_IDS.includes(parsed.speedoStyle) ? parsed.speedoStyle : "modern",
         speedUnit: parsed.speedUnit === "MPH" ? "MPH" : "KM/H",
+        guiConfig: sanitizeGuiConfig(parsed.guiConfig),
         cars: cleanCars,
       };
     } catch (_) {
@@ -2802,6 +3002,9 @@
   let bannerTimer = 0;
 
   function showBanner(text) {
+    if (profileStore && profileStore.guiConfig && profileStore.guiConfig.vis && !profileStore.guiConfig.vis.banners) {
+      return;
+    }
     eventBanner.textContent = text;
     eventBanner.classList.add("visible");
     bannerTimer = 1.65;
@@ -3558,14 +3761,20 @@
     }
     if (code === "Escape") {
       if (mapOpen) { toggleMap(false); return; }
+      if (hudEditMode) { toggleHudEditMode(false); return; }
+      if (guiOpen) { toggleGuiModal(false); return; }
       if (speedoOpen) { toggleSpeedoModal(false); return; }
       if (garageOpen) { toggleGarage(false); return; }
     }
-    if (code === "KeyO" && !garageOpen && !mapOpen) {
+    if (code === "KeyI" && !garageOpen && !mapOpen && !speedoOpen) {
+      toggleGuiModal();
+      return;
+    }
+    if (code === "KeyO" && !garageOpen && !mapOpen && !guiOpen) {
       cycleSpeedoStyle();
       return;
     }
-    if (garageOpen || mapOpen || speedoOpen) return;
+    if (garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode) return;
 
     if (code === "KeyL") toggleSiren();
     if (code === "KeyU") toggleTransmission();
@@ -4157,6 +4366,136 @@
       pacejkaB: 10.6,
       pacejkaC: 1.12,
       tcsAllowSlip: 0.22,
+    },
+    chiron: {
+      mass: 1620,
+      Iz: 2450,
+      cgHeight: 0.36,
+      tireMu: 2.52,
+      brakeMu: 2.25,
+      rearMuMult: 1.10,
+      offroadMu: 0.88,
+      wetMuDrop: 0.32,
+      maxDriveForce: 29500,
+      nitroForce: 12400,
+      maxBrakeForce: 39500,
+      brakeBiasFront: 0.61,
+      awdFrontSplit: 0.40,
+      cdA: 0.46,
+      clFrontA: 1.35,
+      clRearA: 1.95,
+      sideArea: 2.2,
+      drsDragCut: 0.26,
+      drsRearDfCut: 0.28,
+      airbrakeDragAdd: 1.15,
+      airbrakeRearDfAdd: 0.92,
+      pacejkaB: 15.8,
+      pacejkaC: 1.15,
+      tcsAllowSlip: 0.06,
+    },
+    jesko: {
+      mass: 1320,
+      Iz: 2050,
+      cgHeight: 0.34,
+      tireMu: 2.54,
+      brakeMu: 2.26,
+      rearMuMult: 1.11,
+      offroadMu: 0.82,
+      wetMuDrop: 0.34,
+      maxDriveForce: 28800,
+      nitroForce: 12800,
+      maxBrakeForce: 38500,
+      brakeBiasFront: 0.60,
+      awdFrontSplit: 0.28,
+      cdA: 0.38,
+      clFrontA: 1.25,
+      clRearA: 1.80,
+      sideArea: 2.1,
+      drsDragCut: 0.28,
+      drsRearDfCut: 0.28,
+      airbrakeDragAdd: 0.96,
+      airbrakeRearDfAdd: 0.82,
+      pacejkaB: 16.0,
+      pacejkaC: 1.15,
+      tcsAllowSlip: 0.06,
+    },
+    evhyper: {
+      mass: 1680,
+      Iz: 2520,
+      cgHeight: 0.34,
+      tireMu: 2.56,
+      brakeMu: 2.28,
+      rearMuMult: 1.09,
+      offroadMu: 0.92,
+      wetMuDrop: 0.28,
+      maxDriveForce: 36500,
+      nitroForce: 13800,
+      maxBrakeForce: 41000,
+      brakeBiasFront: 0.60,
+      awdFrontSplit: 0.46,
+      cdA: 0.42,
+      clFrontA: 1.40,
+      clRearA: 2.05,
+      sideArea: 2.2,
+      drsDragCut: 0.24,
+      drsRearDfCut: 0.26,
+      airbrakeDragAdd: 0.92,
+      airbrakeRearDfAdd: 0.78,
+      pacejkaB: 16.2,
+      pacejkaC: 1.15,
+      tcsAllowSlip: 0.05,
+    },
+    vision: {
+      mass: 980,
+      Iz: 1520,
+      cgHeight: 0.29,
+      tireMu: 2.72,
+      brakeMu: 2.48,
+      rearMuMult: 1.12,
+      offroadMu: 0.76,
+      wetMuDrop: 0.34,
+      maxDriveForce: 27400,
+      nitroForce: 12600,
+      maxBrakeForce: 37500,
+      brakeBiasFront: 0.59,
+      awdFrontSplit: 0.36,
+      cdA: 0.36,
+      clFrontA: 2.10,
+      clRearA: 2.85,
+      sideArea: 1.9,
+      drsDragCut: 0.30,
+      drsRearDfCut: 0.32,
+      airbrakeDragAdd: 1.05,
+      airbrakeRearDfAdd: 0.88,
+      pacejkaB: 16.8,
+      pacejkaC: 1.14,
+      tcsAllowSlip: 0.05,
+    },
+    jetcar: {
+      mass: 1450,
+      Iz: 3600,
+      cgHeight: 0.32,
+      tireMu: 2.60,
+      brakeMu: 2.38,
+      rearMuMult: 1.14,
+      offroadMu: 0.72,
+      wetMuDrop: 0.34,
+      maxDriveForce: 44000,
+      nitroForce: 22000,
+      maxBrakeForce: 52000,
+      brakeBiasFront: 0.58,
+      awdFrontSplit: 0.30,
+      cdA: 0.34,
+      clFrontA: 1.95,
+      clRearA: 2.65,
+      sideArea: 2.6,
+      drsDragCut: 0.32,
+      drsRearDfCut: 0.30,
+      airbrakeDragAdd: 1.65,
+      airbrakeRearDfAdd: 1.15,
+      pacejkaB: 16.2,
+      pacejkaC: 1.14,
+      tcsAllowSlip: 0.05,
     },
   };
 
@@ -4752,7 +5091,7 @@
     const weather = liveWeather;
     const sp = activeSpec;
     const hp = HANDLING_PROFILES[sp.id] || HANDLING_PROFILES.gt;
-    const modalPaused = garageOpen || mapOpen || speedoOpen;
+    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode;
 
     const ext = controls
       ? controls.getInput()
@@ -6141,7 +6480,7 @@
   document.getElementById("btn-map-drive").addEventListener("click", () => toggleMap(false));
   document.getElementById("btn-map-clear").addEventListener("click", () => clearGPSDestination());
   document.getElementById("btn-gps-clear").addEventListener("click", () => clearGPSDestination());
-  document.getElementById("minimap-panel").addEventListener("click", () => toggleMap(true));
+  document.getElementById("minimap-panel").addEventListener("click", () => { if (!hudEditMode) toggleMap(true); });
   function samplePinSurface(px, pz, heading = 0) {
     const isSubseaPin =
       px >= 1515 && px <= 1545 &&
@@ -6613,10 +6952,10 @@
 
     const targetFov =
       mode === "COCKPIT"
-        ? 68 + Math.min(8, Math.abs(speed) * 0.09) + (usingNitro ? 3.5 : 0)
+        ? 68 + Math.min(12, Math.abs(speed) * 0.09) + (usingNitro ? 4.0 : 0)
         : mode === "HOOD"
-        ? 74
-        : 60 + Math.min(13, Math.abs(speed) * 0.14) + (usingNitro ? 4 : 0) + (car.aeroMode === "DRS" ? 1.5 : 0);
+        ? 74 + Math.min(6, Math.abs(speed) * 0.04)
+        : 60 + Math.min(19, Math.abs(speed) * 0.135) + (usingNitro ? 4.5 : 0) + (car.aeroMode === "DRS" ? 1.8 : 0);
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 6 * dt);
     camera.updateProjectionMatrix();
 
@@ -6648,8 +6987,10 @@
           ? 11.4
           : activeSpec.id === "pickup" || activeSpec.id === "cybertruck"
           ? 9.8
-          : activeSpec.id === "formula" || activeSpec.id === "lmp" || activeSpec.id === "hyper"
-          ? 8.6
+          : activeSpec.id === "jetcar"
+          ? 10.6
+          : activeSpec.id === "formula" || activeSpec.id === "lmp" || activeSpec.id === "hyper" || activeSpec.id === "chiron" || activeSpec.id === "jesko" || activeSpec.id === "evhyper" || activeSpec.id === "vision"
+          ? 8.7
           : 9.1;
       const dist = (car.inTunnel ? baseDist * 0.86 : baseDist) + Math.min(2.0, Math.abs(speed) * 0.024);
       const baseHeight = car.inTunnel
@@ -6968,8 +7309,14 @@
     { id: "hyperdash", label: "HYPER PRO", title: "Hypercar Cockpit" },
     { id: "fighter",   label: "JET HUD",   title: "Fighter Jet HUD" },
     { id: "tracklab",  label: "TRACK LAB", title: "Telemetry Lab Pro" },
+    { id: "megacar",   label: "MEGA 640",  title: "Megacar 640 Dial" },
+    { id: "dynopro",   label: "DYNO LAB",  title: "Dyno & Torque Lab" },
+    { id: "endurance", label: "THERMAL",   title: "Endurance Thermal" },
+    { id: "holo3d",    label: "HOLO 3D",   title: "Holographic 3D" },
   ];
-  const ADVANCED_SPEEDO_SET = new Set(["gtpro", "hyperdash", "fighter", "tracklab"]);
+  const ADVANCED_SPEEDO_SET = new Set([
+    "gtpro", "hyperdash", "fighter", "tracklab", "megacar", "dynopro", "endurance", "holo3d",
+  ]);
   let activeSpeedoStyle = profileStore.speedoStyle || "modern";
   let activeSpeedUnit = profileStore.speedUnit || "KM/H";
   let speedoOpen = false;
@@ -6994,21 +7341,32 @@
     startTime: 0,
     lastSec: null,
     bestSec: null,
+    split200: null,
+    split300: null,
     peakSpeed: 0,
     peakG: 0,
+  };
+
+  const thermalState = {
+    tireTemp: [54, 54, 56, 56], // FL, FR, RL, RR (°C)
+    brakeTemp: 95,              // °C
+    frontSlip: 0,
+    rearSlip: 0,
   };
 
   function sampleAdvancedTelemetry(vLong, spdDisplay) {
     const absMs = Math.abs(vLong);
     const kmh = absMs * 3.6;
-    const targetKmh = activeSpeedUnit === "MPH" ? 96.56 : 100.0;
+    const t100 = activeSpeedUnit === "MPH" ? 96.56 : 100.0;
+    const t200 = activeSpeedUnit === "MPH" ? 193.12 : 200.0;
+    const t300 = activeSpeedUnit === "MPH" ? 289.68 : 300.0;
     const nowSec = performance.now() * 0.001;
 
     if (spdDisplay > launchState.peakSpeed) launchState.peakSpeed = spdDisplay;
     const latG = THREE.MathUtils.clamp((car.accelLat || 0) / 9.81, -2.5, 2.5);
     const longG = THREE.MathUtils.clamp((car.accelLong || 0) / 9.81, -2.5, 2.5);
     const totG = Math.hypot(latG, longG);
-    if (totG > launchState.peakG && kmh > 5) launchState.peakG = Math.min(3.5, totG);
+    if (totG > launchState.peakG && kmh > 5) launchState.peakG = Math.min(3.8, totG);
 
     if (kmh < 1.5) {
       launchState.armed = true;
@@ -7017,21 +7375,60 @@
       launchState.running = true;
       launchState.armed = false;
       launchState.startTime = nowSec;
+      launchState.split200 = null;
+      launchState.split300 = null;
     } else if (launchState.running) {
       const el = nowSec - launchState.startTime;
-      if (kmh >= targetKmh) {
-        launchState.running = false;
-        launchState.lastSec = el;
-        if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
-      } else if (el > 18.0) {
+      if (kmh >= t100 && (launchState.lastSec === null || el < 15.0)) {
+        if (launchState.split200 === null && launchState.lastSec === null) {
+          launchState.lastSec = el;
+          if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
+        } else if (nowSec - launchState.startTime < 15.0 && kmh < t100 + 25) {
+          launchState.lastSec = el;
+          if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
+        }
+      }
+      if (kmh >= t200 && launchState.split200 === null) launchState.split200 = el;
+      if (kmh >= t300 && launchState.split300 === null) {
+        launchState.split300 = el;
         launchState.running = false;
       }
+      if (el > 28.0) launchState.running = false;
     }
+
+    // Live Tire & Brake Disc Thermal Simulation (zero-GC)
+    const slip = THREE.MathUtils.clamp(car.slipAmount || 0, 0, 1);
+    const wetCool = (car.tireWetness || 0) * 0.25;
+    const airCool = 0.014 + Math.min(0.06, kmh * 0.00012) + wetCool * 0.05;
+    const wheelLoad = [
+      Math.max(0.2, 0.5 - longG * 0.22 - latG * 0.24),
+      Math.max(0.2, 0.5 - longG * 0.22 + latG * 0.24),
+      Math.max(0.2, 0.5 + longG * 0.22 - latG * 0.24),
+      Math.max(0.2, 0.5 + longG * 0.22 + latG * 0.24),
+    ];
+    for (let i = 0; i < 4; i++) {
+      const isRear = i >= 2;
+      const heatIn = (kmh * 0.0018 + Math.abs(latG) * 0.35 + slip * (isRear ? 1.45 : 0.65) + (car.drifting && isRear ? 0.85 : 0)) * wheelLoad[i];
+      const amb = 44 - wetCool * 16;
+      thermalState.tireTemp[i] = THREE.MathUtils.clamp(
+        thermalState.tireTemp[i] + heatIn * 0.28 - (thermalState.tireTemp[i] - amb) * airCool * 0.22,
+        32,
+        122
+      );
+    }
+    const brkHeat = (car.brakePedal || 0) * Math.min(1.8, kmh / 120) * 14.0;
+    thermalState.brakeTemp = THREE.MathUtils.clamp(
+      thermalState.brakeTemp + brkHeat - (thermalState.brakeTemp - 72) * (0.015 + Math.min(0.06, kmh * 0.00018)),
+      65,
+      890
+    );
+    thermalState.frontSlip = THREE.MathUtils.clamp(slip * 0.45 + (car.absActive ? 0.35 : 0), 0, 1);
+    thermalState.rearSlip = THREE.MathUtils.clamp(slip * 0.92 + (car.drifting ? 0.25 : 0) + (car.tcsActive ? 0.22 : 0), 0, 1);
 
     if (frameCounter % 2 === 0) {
       telemThr[telemHead] = THREE.MathUtils.clamp(car.throttlePedal || 0, 0, 1);
       telemBrk[telemHead] = THREE.MathUtils.clamp(car.brakePedal || 0, 0, 1);
-      const maxDisp = activeSpeedUnit === "MPH" ? 260 : 420;
+      const maxDisp = Math.max(activeSpeedUnit === "MPH" ? 260 : 420, Math.ceil((activeSpec.nitroTopSpeed * (activeSpeedUnit === "MPH" ? 2.23694 : 3.6)) / 40) * 40);
       telemSpd[telemHead] = THREE.MathUtils.clamp(spdDisplay / maxDisp, 0, 1);
       telemHead = (telemHead + 1) % TELEM_LEN;
 
@@ -7121,7 +7518,8 @@
     ctx.clearRect(0, 0, W, H);
 
     const rpmFrac = THREE.MathUtils.clamp(rpm / Math.max(1000, rpmMax), 0, 1);
-    const maxDispSpd = unitLabel === "MPH" ? 260 : 420;
+    const carTopDisp = activeSpec.nitroTopSpeed * (unitLabel === "MPH" ? 2.23694 : 3.6);
+    const maxDispSpd = Math.max(unitLabel === "MPH" ? 260 : 420, Math.ceil(carTopDisp / 40) * 40);
     const spdFrac = THREE.MathUtils.clamp(spd / maxDispSpd, 0, 1);
     const nitroFrac = THREE.MathUtils.clamp(nitroPct / 100, 0, 1);
     const isRedline = rpmFrac >= 0.85;
@@ -8144,6 +8542,445 @@
 
       // Bottom Row: Live Scrolling Telemetry Oscilloscope
       drawTelemetryGraph(16, 264, W - 32, 100);
+    } else if (activeSpeedoStyle === "megacar") {
+      // 10) MEGACAR 640 DIAL — Non-Linear Dual-Scale 640 km/h Hypercar Master Dial + 0-100/200/300 Splits
+      ctx.clearRect(0, 0, W, H);
+      const cx = W * 0.5;
+      const cy = 186;
+      const R = 160;
+      const megaMax = unitLabel === "MPH" ? 400 : 640;
+      const midMark = unitLabel === "MPH" ? 180 : 300;
+      // Non-linear scale: 0..300 takes first 55%, 300..640 takes remaining 45% (classic Chiron/Jesko dial!)
+      const mapMegaFrac = (v) =>
+        v <= midMark ? (v / midMark) * 0.55 : 0.55 + Math.min(1, (v - midMark) / (megaMax - midMark)) * 0.45;
+
+      const bgG = ctx.createRadialGradient(cx, cy - 30, 18, cx, cy, R + 8);
+      bgG.addColorStop(0, "#172033");
+      bgG.addColorStop(0.82, "#070b14");
+      bgG.addColorStop(1, "#02040a");
+      ctx.fillStyle = bgG;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+      const accent = (profileStore.guiConfig && profileStore.guiConfig.accentHex) || "#38bdf8";
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#334155";
+      ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = accent;
+      ctx.beginPath(); ctx.arc(cx, cy, R - 8, 0, Math.PI * 2); ctx.stroke();
+
+      const startA = Math.PI * 0.78;
+      const endA = Math.PI * 2.22;
+      const spanA = endA - startA;
+
+      // Outer Power/RPM halo ring
+      ctx.lineCap = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.beginPath(); ctx.arc(cx, cy, R - 18, startA, endA); ctx.stroke();
+      if (rpmFrac > 0.01) {
+        ctx.strokeStyle = isRedline ? "#ef4444" : accent;
+        ctx.beginPath(); ctx.arc(cx, cy, R - 18, startA, startA + spanA * rpmFrac); ctx.stroke();
+      }
+
+      // Dual-scale speed markings (0..640 km/h or 0..400 mph)
+      const marks = unitLabel === "MPH"
+        ? [0, 30, 60, 90, 120, 150, 180, 220, 260, 300, 350, 400]
+        : [0, 50, 100, 150, 200, 250, 300, 360, 420, 480, 560, 640];
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      marks.forEach((mv) => {
+        const f = mapMegaFrac(mv);
+        const a = startA + f * spanA;
+        const isVmaxZone = mv >= (unitLabel === "MPH" ? 260 : 420);
+        ctx.strokeStyle = isVmaxZone ? "#f87171" : "#e2e8f0";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (R - 44), cy + Math.sin(a) * (R - 44));
+        ctx.lineTo(cx + Math.cos(a) * (R - 28), cy + Math.sin(a) * (R - 28));
+        ctx.stroke();
+        ctx.fillStyle = isVmaxZone ? "#fca5a5" : "#cbd5e1";
+        ctx.font = "800 14px ui-monospace, monospace";
+        ctx.fillText(String(mv), cx + Math.cos(a) * (R - 60), cy + Math.sin(a) * (R - 60));
+      });
+
+      // VMAX KEY Active Pill above center when > 380 km/h
+      const vmaxActive = speedMs * 3.6 >= 380;
+      ctx.fillStyle = vmaxActive ? "rgba(239, 68, 68, 0.28)" : "rgba(30, 41, 59, 0.65)";
+      ctx.strokeStyle = vmaxActive ? "#ef4444" : "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(cx - 56, cy - 68, 112, 22, 11) : ctx.rect(cx - 56, cy - 68, 112, 22);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = vmaxActive ? "#fca5a5" : "#94a3b8";
+      ctx.font = "900 11px Segoe UI, sans-serif";
+      ctx.fillText(vmaxActive ? "★ VMAX KEY ON ★" : `${powerVal} ${powerUnit} · ${boostBar}B`, cx, cy - 57);
+
+      // Sweeping glowing titanium needle
+      const nAng = startA + mapMegaFrac(spd) * spanA;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(nAng);
+      ctx.fillStyle = vmaxActive ? "#ef4444" : accent;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(-20, -4.5); ctx.lineTo(R - 34, -1.6); ctx.lineTo(R - 34, 1.6); ctx.lineTo(-20, 4.5);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // Center digital speed + gear core
+      ctx.fillStyle = "#0b1120";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 30px ui-monospace, monospace";
+      ctx.fillText(String(spd), cx, cy - 5);
+      ctx.fillStyle = accent;
+      ctx.font = "800 12px Segoe UI, sans-serif";
+      ctx.fillText(`${unitLabel} · G${gear}`, cx, cy + 20);
+
+      // Bottom 0-100 / 0-200 / 0-300 Multi-Milestone Acceleration Strip
+      const m1 = unitLabel === "MPH" ? "0-60" : "0-100";
+      const m2 = unitLabel === "MPH" ? "0-120" : "0-200";
+      const m3 = unitLabel === "MPH" ? "0-180" : "0-300";
+      const fmtS = (v) => (v !== null ? `${v.toFixed(2)}s` : "--.--");
+      ctx.fillStyle = "rgba(8, 12, 22, 0.92)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.26)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(14, H - 56, W - 28, 46, 10) : ctx.rect(14, H - 56, W - 28, 46);
+      ctx.fill(); ctx.stroke();
+
+      [
+        [m1, fmtS(launchState.lastSec), 98, "#22c55e"],
+        [m2, fmtS(launchState.split200), 270, "#38bdf8"],
+        [m3, fmtS(launchState.split300), 442, "#f59e0b"],
+      ].forEach(([lbl, val, mx, col]) => {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 10.5px Segoe UI, sans-serif";
+        ctx.fillText(lbl, mx, H - 41);
+        ctx.fillStyle = col;
+        ctx.font = "900 16px ui-monospace, monospace";
+        ctx.fillText(val, mx, H - 22);
+      });
+    } else if (activeSpeedoStyle === "dynopro") {
+      // 11) DYNO & TORQUE LAB — Live Engine HP/Torque Curve + Gear Ratio Ladder + F/R Wheel-Slip Bars
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#090b10";
+      ctx.strokeStyle = "rgba(251, 146, 60, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, W - 12, H - 12, 14) : ctx.rect(6, 6, W - 12, H - 12);
+      ctx.fill(); ctx.stroke();
+
+      // Header: Speed, Gear, Live Power & Peak Torque
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 46px ui-monospace, monospace";
+      ctx.fillText(`${spd}`, 20, 44);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 12px Segoe UI, sans-serif";
+      ctx.fillText(`${unitLabel}  ·  GEAR ${gear}  ·  ${rpm} RPM`, 20, 74);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fb923c";
+      ctx.font = "900 28px ui-monospace, monospace";
+      ctx.fillText(`${powerVal} ${powerUnit}`, W - 20, 40);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 13px ui-monospace, monospace";
+      ctx.fillText(`BOOST ${boostBar} BAR · NOS ${nitroPct}%`, W - 20, 68);
+
+      // Live Engine Torque (Amber) & Horsepower (Cyan) Dyno Curve Box
+      const gx = 18, gy = 94, gw = 330, gh = 166;
+      ctx.fillStyle = "#05070c";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.26)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.strokeRect(gx, gy, gw, gh);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(gx, gy + (gh * i) / 4); ctx.lineTo(gx + gw, gy + (gh * i) / 4); ctx.stroke();
+      }
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const f = i / 40;
+        const tq = activeSpec.soundType === "ev" ? 0.92 - f * 0.16 : 0.42 + 0.52 * Math.sin(f * Math.PI * 0.88);
+        const px = gx + f * gw;
+        const py = gy + gh - 12 - tq * (gh - 28);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const f = i / 40;
+        const tq = activeSpec.soundType === "ev" ? 0.92 - f * 0.16 : 0.42 + 0.52 * Math.sin(f * Math.PI * 0.88);
+        const hpNorm = Math.min(1, tq * (0.2 + f * 0.95));
+        const px = gx + f * gw;
+        const py = gy + gh - 12 - hpNorm * (gh - 28);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // Live Operating RPM Vertical Line + Glowing HP Dot
+      const curX = gx + rpmFrac * gw;
+      const curTq = activeSpec.soundType === "ev" ? 0.92 - rpmFrac * 0.16 : 0.42 + 0.52 * Math.sin(rpmFrac * Math.PI * 0.88);
+      const curHpY = gy + gh - 12 - Math.min(1, curTq * (0.2 + rpmFrac * 0.95)) * (gh - 28);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(curX, gy); ctx.lineTo(curX, gy + gh); ctx.stroke();
+      ctx.fillStyle = isRedline ? "#ef4444" : "#38bdf8";
+      ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(curX, curHpY, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.textAlign = "left";
+      ctx.font = "800 11px Segoe UI, sans-serif";
+      ctx.fillStyle = "#38bdf8"; ctx.fillText("— POWER", gx + 8, gy + 14);
+      ctx.fillStyle = "#f59e0b"; ctx.fillText("— TORQUE", gx + 76, gy + 14);
+
+      // Right Panel: 6-Gear Ratio Ladder
+      const lx = 364, ly = 94, lw = 158, lh = 166;
+      ctx.fillStyle = "#05070c";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.24)";
+      ctx.fillRect(lx, ly, lw, lh); ctx.strokeRect(lx, ly, lw, lh);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 11px Segoe UI, sans-serif";
+      ctx.fillText("GEAR RATIO LADDER", lx + 10, ly + 15);
+      for (let g = 1; g <= 6; g++) {
+        const isAct = String(gear) === String(g);
+        const by = ly + 30 + (g - 1) * 22;
+        const barW = (lw - 46) * (1.0 - (g - 1) * 0.11);
+        ctx.fillStyle = isAct ? "#fb923c" : "#64748b";
+        ctx.font = "800 12px ui-monospace, monospace";
+        ctx.fillText(`G${g}`, lx + 10, by + 7);
+        ctx.fillStyle = "rgba(30, 41, 59, 0.85)";
+        ctx.fillRect(lx + 34, by, lw - 44, 14);
+        ctx.fillStyle = isAct ? (isRedline ? "#ef4444" : "#fb923c") : "rgba(148, 163, 184, 0.28)";
+        ctx.fillRect(lx + 34, by, isAct ? barW * Math.max(0.25, rpmFrac) : barW * 0.5, 14);
+      }
+
+      // Bottom: Front vs Rear Wheel-Slip % Bars + 0-100/200/300 Splits
+      const drawSlipBar = (label, val, bx, by, bw) => {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "800 11px Segoe UI, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`${label} SLIP ${Math.round(val * 100)}%`, bx, by);
+        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        ctx.fillRect(bx, by + 8, bw, 14);
+        ctx.fillStyle = val > 0.6 ? "#ef4444" : val > 0.3 ? "#f59e0b" : "#22c55e";
+        ctx.fillRect(bx, by + 8, bw * val, 14);
+      };
+      drawSlipBar("FRONT", thermalState.frontSlip, 18, 282, 242);
+      drawSlipBar("REAR", thermalState.rearSlip, 280, 282, 242);
+
+      const fmtD = (v) => (v !== null ? `${v.toFixed(2)}s` : "--.--");
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `${unitLabel === "MPH" ? "0-60" : "0-100"}: ${fmtD(launchState.lastSec)}   |   ${unitLabel === "MPH" ? "0-120" : "0-200"}: ${fmtD(launchState.split200)}   |   ${unitLabel === "MPH" ? "0-180" : "0-300"}: ${fmtD(launchState.split300)}`,
+        W * 0.5,
+        348
+      );
+    } else if (activeSpeedoStyle === "endurance") {
+      // 12) ENDURANCE THERMAL — WEC Hypercar Pit-Wall Screen with Live Tire °C, Brake °C & Nitro Sec
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#080b12";
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, W - 12, H - 12, 14) : ctx.rect(6, 6, W - 12, H - 12);
+      ctx.fill(); ctx.stroke();
+
+      // Top WEC Shift Strip
+      for (let i = 0; i < 18; i++) {
+        const f = i / 17;
+        ctx.fillStyle = f <= rpmFrac ? (f > 0.84 ? "#ef4444" : f > 0.62 ? "#facc15" : "#22c55e") : "rgba(51, 65, 85, 0.42)";
+        ctx.fillRect(18 + i * 28.2, 16, 23, 12);
+      }
+
+      // Left: Speed + Gear + Downforce + Nitro Seconds Remaining
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 56px ui-monospace, monospace";
+      ctx.fillText(String(spd), 20, 74);
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 44px ui-monospace, monospace";
+      ctx.fillText(`G${gear}`, 174, 76);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 12px ui-monospace, monospace";
+      const nitroSec = (nitroPct / 24).toFixed(1);
+      ctx.fillText(`${unitLabel}  ·  ${rpm} RPM  ·  ERS ${nitroSec}s`, 20, 114);
+
+      // Right: Live Brake Disc Temperature Glow Gauge
+      const bTemp = Math.round(thermalState.brakeTemp);
+      const bFrac = THREE.MathUtils.clamp((bTemp - 65) / 800, 0, 1);
+      const bCol = bTemp > 520 ? "#ef4444" : bTemp > 280 ? "#f97316" : "#38bdf8";
+      ctx.fillStyle = "#111827";
+      ctx.strokeStyle = bCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(334, 42, 186, 82, 10) : ctx.rect(334, 42, 186, 82);
+      ctx.fill(); ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 11px Segoe UI, sans-serif";
+      ctx.fillText("BRAKE DISC TEMP", 427, 58);
+      ctx.fillStyle = bCol;
+      ctx.shadowColor = bTemp > 350 ? bCol : "transparent";
+      ctx.shadowBlur = bTemp > 350 ? 12 : 0;
+      ctx.font = "900 28px ui-monospace, monospace";
+      ctx.fillText(`${bTemp}°C`, 427, 86);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+      ctx.fillRect(352, 106, 150, 8);
+      ctx.fillStyle = bCol;
+      ctx.fillRect(352, 106, 150 * bFrac, 8);
+
+      // Bottom-Left: 4-Wheel Thermal Tire Temperature Map (°C)
+      const tempCol = (t) => (t > 98 ? "#ef4444" : t > 82 ? "#f59e0b" : t > 58 ? "#22c55e" : "#38bdf8");
+      const tPos = [
+        { lbl: "FL", x: 52, y: 170, t: thermalState.tireTemp[0] },
+        { lbl: "FR", x: 186, y: 170, t: thermalState.tireTemp[1] },
+        { lbl: "RL", x: 52, y: 274, t: thermalState.tireTemp[2] },
+        { lbl: "RR", x: 186, y: 274, t: thermalState.tireTemp[3] },
+      ];
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(102, 180, 74, 134);
+      tPos.forEach((tp) => {
+        const tc = tempCol(tp.t);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+        ctx.strokeStyle = tc;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(tp.x - 30, tp.y - 24, 72, 62, 8) : ctx.rect(tp.x - 30, tp.y - 24, 72, 62);
+        ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 11px Segoe UI, sans-serif";
+        ctx.fillText(tp.lbl, tp.x + 6, tp.y - 8);
+        ctx.fillStyle = tc;
+        ctx.font = "900 20px ui-monospace, monospace";
+        ctx.fillText(`${Math.round(tp.t)}°`, tp.x + 6, tp.y + 18);
+      });
+
+      // Bottom-Right: Live 2D G-Circle + Aero / Slipstream Badges
+      drawGForceMeter(368, 224, 62, true);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 13px ui-monospace, monospace";
+      ctx.fillText(`${totalG.toFixed(2)}G  ·  DF ${car.downforceKg}kg`, 368, 308);
+
+      const flags = [
+        { txt: "DRS", on: car.aeroMode === "DRS", col: "#22c55e", y: 168 },
+        { txt: "ABK", on: car.aeroMode === "AIRBRK", col: "#f97316", y: 204 },
+        { txt: "DRF", on: car.drifting, col: "#f59e0b", y: 240 },
+        { txt: "SLP", on: car.drafting, col: "#a855f7", y: 276 },
+      ];
+      flags.forEach((fl) => {
+        ctx.fillStyle = fl.on ? fl.col : "rgba(30, 41, 59, 0.7)";
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(454, fl.y - 13, 66, 26, 6) : ctx.rect(454, fl.y - 13, 66, 26);
+        ctx.fill();
+        ctx.fillStyle = fl.on ? "#020617" : "#475569";
+        ctx.font = "900 12px Segoe UI, sans-serif";
+        ctx.fillText(fl.txt, 487, fl.y + 1);
+      });
+    } else if (activeSpeedoStyle === "holo3d") {
+      // 13) HOLOGRAPHIC 3D — Perspective Tilted Arc, Animated Warp Ticks & Mach Shock-Ring
+      ctx.clearRect(0, 0, W, H);
+      const cx = W * 0.5;
+      const cy = 204;
+      const accent = (profileStore.guiConfig && profileStore.guiConfig.accentHex) || "#22d3ee";
+      const machVal = speedMs / 343;
+      const shockOn = speedMs * 3.6 >= 380;
+
+      // Perspective-foreshortened 3D holographic base ellipse rings
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1.0, 0.52);
+
+      // Outer floating warp ring with animated speed ticks
+      const phase = (performance.now() * 0.001 * (1 + speedMs * 0.06)) % (Math.PI * 2);
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.25)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 224, 0, Math.PI * 2); ctx.stroke();
+
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2 + phase * 0.15;
+        const lit = i / 36 <= rpmFrac;
+        ctx.strokeStyle = lit ? (isRedline ? "#f43f5e" : accent) : "rgba(148, 163, 184, 0.22)";
+        ctx.lineWidth = lit ? 6 : 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 184, Math.sin(a) * 184);
+        ctx.lineTo(Math.cos(a) * 212, Math.sin(a) * 212);
+        ctx.stroke();
+      }
+
+      // Mach shock-wave glowing ring above 380 km/h
+      if (shockOn) {
+        const pulse = 152 + Math.sin(performance.now() * 0.018) * 12;
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.78)";
+        ctx.lineWidth = 5;
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.arc(0, 0, pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // Inner nitro ring
+      ctx.strokeStyle = "rgba(168, 85, 247, 0.24)";
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(0, 0, 140, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#a855f7";
+      ctx.beginPath(); ctx.arc(0, 0, 140, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * nitroFrac); ctx.stroke();
+      ctx.restore();
+
+      // Floating holographic speed & gear core above the 3D ellipse
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 20;
+      ctx.font = "900 88px Segoe UI, system-ui, sans-serif";
+      ctx.fillText(String(spd), cx, 114);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = accent;
+      ctx.font = "800 16px ui-monospace, monospace";
+      ctx.fillText(`${unitLabel}  ·  GEAR ${gear}  ·  M ${machVal.toFixed(2)}`, cx, 166);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 14px ui-monospace, monospace";
+      ctx.fillText(`${rpm} RPM  ·  ${powerVal} ${powerUnit}  ·  ${totalG.toFixed(2)}G`, cx, 214);
+
+      // Floating 0-100 / 200 / 300 chips along bottom
+      const fmtH = (v) => (v !== null ? `${v.toFixed(2)}s` : "--.--");
+      ctx.fillStyle = "rgba(6, 14, 28, 0.72)";
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(22, 316, W - 44, 46, 12) : ctx.rect(22, 316, W - 44, 46);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "800 13px ui-monospace, monospace";
+      ctx.fillText(
+        `0-100: ${fmtH(launchState.lastSec)}   0-200: ${fmtH(launchState.split200)}   0-300: ${fmtH(launchState.split300)}`,
+        cx,
+        339
+      );
     }
   }
 
@@ -8651,6 +9488,305 @@
   bindButton("btn-unit-kmh", () => setSpeedUnit("KM/H"));
   bindButton("btn-unit-mph", () => setSpeedUnit("MPH"));
   syncSpeedoUI();
+
+  // =========================================================================
+  // 10B. CUSTOMISABLE GUI / HUD STUDIO + DRAG-TO-REPOSITION LAYOUT EDITOR
+  // =========================================================================
+  let guiOpen = false;
+  let hudEditMode = false;
+  const guiModal = document.getElementById("gui-modal");
+  const hudEditBar = document.getElementById("hud-edit-bar");
+  const controlsBarEl = document.getElementById("controls-bar");
+  const brandCardEl = document.getElementById("brand-card");
+  const minimapPanelEl = document.getElementById("minimap-panel");
+  const btnToolbarToggle = document.getElementById("btn-toolbar-toggle");
+
+  function hexToRgbTuple(hex) {
+    const clean = (hex || "#38bdf8").replace("#", "");
+    const n = parseInt(clean, 16);
+    if (!isFinite(n)) return "56, 189, 248";
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  }
+
+  const GUI_PRESETS = {
+    default: () => createDefaultGuiConfig(),
+    minimal: () => ({
+      ...createDefaultGuiConfig(),
+      glass: "clear",
+      opacity: 44,
+      blur: 6,
+      hudScale: 90,
+      speedoScale: 95,
+      minimapSize: 156,
+      minimapShape: "circle",
+      vis: { brand: false, toolbar: true, compactToolbar: true, minimap: true, coords: false, speedo: true, fps: false, banners: true },
+    }),
+    proracing: () => ({
+      ...createDefaultGuiConfig(),
+      accentHex: "#f59e0b",
+      glass: "oled",
+      opacity: 92,
+      blur: 14,
+      hudScale: 105,
+      speedoScale: 110,
+      minimapSize: 212,
+      minimapShape: "circle",
+      vis: { brand: true, toolbar: true, compactToolbar: true, minimap: true, coords: true, speedo: true, fps: true, banners: true },
+    }),
+    cinematic: () => ({
+      ...createDefaultGuiConfig(),
+      glass: "clear",
+      opacity: 24,
+      blur: 0,
+      hudScale: 85,
+      speedoScale: 85,
+      minimapSize: 140,
+      minimapShape: "circle",
+      vis: { brand: false, toolbar: true, compactToolbar: true, minimap: false, coords: false, speedo: true, fps: false, banners: false },
+    }),
+  };
+
+  function applyGuiConfig() {
+    const cfg = profileStore.guiConfig || createDefaultGuiConfig();
+    const root = document.documentElement;
+    const glassMap = {
+      dark:    { rgb: "10, 15, 28", alphaMult: 1.0 },
+      frosted: { rgb: "26, 38, 60", alphaMult: 0.82 },
+      oled:    { rgb: "2, 4, 8",    alphaMult: 1.08 },
+      clear:   { rgb: "8, 12, 22",  alphaMult: 0.42 },
+    };
+    const gm = glassMap[cfg.glass] || glassMap.dark;
+    const effAlpha = THREE.MathUtils.clamp((cfg.opacity / 100) * gm.alphaMult, 0.12, 0.98);
+
+    root.style.setProperty("--hud-accent", cfg.accentHex);
+    root.style.setProperty("--hud-accent-rgb", hexToRgbTuple(cfg.accentHex));
+    root.style.setProperty("--hud-bg-rgb", gm.rgb);
+    root.style.setProperty("--hud-bg-alpha", effAlpha.toFixed(2));
+    root.style.setProperty("--hud-blur", `${cfg.blur}px`);
+    root.style.setProperty("--hud-scale", (cfg.hudScale / 100).toFixed(2));
+    root.style.setProperty("--speedo-scale", (cfg.speedoScale / 100).toFixed(2));
+    root.style.setProperty("--minimap-size", `${cfg.minimapSize}px`);
+
+    if (brandCardEl) brandCardEl.classList.toggle("hidden", !cfg.vis.brand);
+    if (controlsBarEl) {
+      controlsBarEl.classList.toggle("hidden", !cfg.vis.toolbar);
+      controlsBarEl.classList.toggle("toolbar-compact", Boolean(cfg.vis.compactToolbar));
+      if (!cfg.vis.compactToolbar) controlsBarEl.classList.remove("toolbar-expanded");
+    }
+    if (btnToolbarToggle) btnToolbarToggle.classList.toggle("hidden", !cfg.vis.compactToolbar);
+    if (minimapPanelEl) {
+      minimapPanelEl.classList.toggle("hidden", !cfg.vis.minimap);
+      minimapPanelEl.classList.toggle("minimap-circle", cfg.minimapShape === "circle");
+    }
+    if (coordsEl) coordsEl.classList.toggle("hidden", !cfg.vis.coords);
+    if (telemetryPanelEl) telemetryPanelEl.classList.toggle("hidden", !cfg.vis.speedo);
+    const fpsEl = document.getElementById("fps-badge");
+    if (fpsEl) fpsEl.classList.toggle("hidden", !cfg.vis.fps);
+
+    // Apply saved drag offsets
+    ["brand-card", "minimap-panel", "telemetry-panel", "gps-bar", "circuit-hud"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const p = cfg.positions && cfg.positions[id];
+      el.style.setProperty("--drag-x", p ? `${Math.round(p.x)}px` : "0px");
+      el.style.setProperty("--drag-y", p ? `${Math.round(p.y)}px` : "0px");
+    });
+
+    // Sync GUI modal controls
+    document.querySelectorAll(".gui-swatch").forEach((sw) => {
+      sw.classList.toggle("selected", (sw.dataset.accent || "").toLowerCase() === cfg.accentHex.toLowerCase());
+    });
+    const picker = document.getElementById("gui-accent-picker");
+    if (picker) picker.value = cfg.accentHex;
+    document.querySelectorAll(".gui-glass-btn").forEach((b) => b.classList.toggle("selected", b.dataset.glass === cfg.glass));
+    document.querySelectorAll(".gui-mapshape-btn").forEach((b) => b.classList.toggle("selected", b.dataset.mapshape === cfg.minimapShape));
+
+    const bindVal = (rid, vid, val, suffix) => {
+      const r = document.getElementById(rid);
+      const v = document.getElementById(vid);
+      if (r) r.value = String(val);
+      if (v) v.textContent = `${val}${suffix}`;
+    };
+    bindVal("gui-range-scale", "gui-val-scale", cfg.hudScale, "%");
+    bindVal("gui-range-opacity", "gui-val-opacity", cfg.opacity, "%");
+    bindVal("gui-range-blur", "gui-val-blur", cfg.blur, "px");
+    bindVal("gui-range-speedo", "gui-val-speedo", cfg.speedoScale, "%");
+    bindVal("gui-range-map", "gui-val-map", cfg.minimapSize, "px");
+
+    document.querySelectorAll('input[data-gui-vis]').forEach((cb) => {
+      cb.checked = Boolean(cfg.vis[cb.dataset.guiVis]);
+    });
+
+    speedoNeedsRedraw = true;
+    if (activeSpeedoStyle !== "modern") syncSpeedoUI();
+  }
+
+  function toggleGuiModal(forceState = null) {
+    guiOpen = forceState !== null ? forceState : !guiOpen;
+    if (guiOpen) {
+      if (hudEditMode) toggleHudEditMode(false);
+      if (garageOpen) toggleGarage(false);
+      if (mapOpen) toggleMap(false);
+      if (speedoOpen) toggleSpeedoModal(false);
+      applyGuiConfig();
+    }
+    if (guiModal) guiModal.classList.toggle("hidden", !guiOpen);
+  }
+
+  function toggleHudEditMode(forceState = null) {
+    hudEditMode = forceState !== null ? forceState : !hudEditMode;
+    if (hudEditMode && guiOpen) toggleGuiModal(false);
+    document.body.classList.toggle("hud-edit-mode", hudEditMode);
+    if (hudEditBar) hudEditBar.classList.toggle("hidden", !hudEditMode);
+    if (hudEditMode) showBanner("DRAG ANY HUD PANEL TO MOVE");
+  }
+
+  (function initHudDragEditor() {
+    const draggables = ["brand-card", "minimap-panel", "telemetry-panel", "gps-bar", "circuit-hud"];
+    let activeDrag = null;
+
+    draggables.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("pointerdown", (e) => {
+        if (!hudEditMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const cfg = profileStore.guiConfig;
+        const cur = (cfg.positions && cfg.positions[id]) || { x: 0, y: 0 };
+        activeDrag = { id, el, startX: e.clientX, startY: e.clientY, baseX: cur.x, baseY: cur.y, pointerId: e.pointerId };
+        el.classList.add("hud-dragging");
+        if (el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!activeDrag || !hudEditMode) return;
+      const nx = THREE.MathUtils.clamp(activeDrag.baseX + (e.clientX - activeDrag.startX), -window.innerWidth * 0.85, window.innerWidth * 0.85);
+      const ny = THREE.MathUtils.clamp(activeDrag.baseY + (e.clientY - activeDrag.startY), -window.innerHeight * 0.85, window.innerHeight * 0.85);
+      activeDrag.el.style.setProperty("--drag-x", `${Math.round(nx)}px`);
+      activeDrag.el.style.setProperty("--drag-y", `${Math.round(ny)}px`);
+      profileStore.guiConfig.positions[activeDrag.id] = { x: Math.round(nx), y: Math.round(ny) };
+    });
+
+    const endDrag = () => {
+      if (!activeDrag) return;
+      activeDrag.el.classList.remove("hud-dragging");
+      activeDrag = null;
+      saveProfile();
+    };
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+  })();
+
+  // Bind GUI Customizer Modal controls
+  bindButton("btn-gui", () => toggleGuiModal());
+  bindButton("btn-gui-close", () => toggleGuiModal(false));
+  bindButton("btn-gui-done", () => toggleGuiModal(false));
+  bindButton("btn-gui-drag-mode", () => toggleHudEditMode(true));
+  bindButton("btn-hud-edit-done", () => toggleHudEditMode(false));
+  bindButton("btn-hud-edit-reset", () => {
+    profileStore.guiConfig.positions = {};
+    saveProfile();
+    applyGuiConfig();
+    showBanner("HUD POSITIONS RESET");
+  });
+  bindButton("btn-gui-reset-pos", () => {
+    profileStore.guiConfig.positions = {};
+    saveProfile();
+    applyGuiConfig();
+    showBanner("HUD POSITIONS RESET");
+  });
+  bindButton("btn-gui-reset-all", () => {
+    profileStore.guiConfig = createDefaultGuiConfig();
+    saveProfile();
+    applyGuiConfig();
+    showBanner("GUI RESET TO DEFAULTS");
+  });
+  bindButton("btn-toolbar-toggle", () => {
+    if (controlsBarEl) controlsBarEl.classList.toggle("toolbar-expanded");
+  });
+  const guiBackdropEl = document.getElementById("gui-backdrop");
+  if (guiBackdropEl) guiBackdropEl.addEventListener("click", () => toggleGuiModal(false));
+
+  document.querySelectorAll(".gui-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      const fn = GUI_PRESETS[btn.dataset.guiPreset];
+      if (!fn) return;
+      const keepPos = profileStore.guiConfig.positions || {};
+      profileStore.guiConfig = { ...fn(), positions: btn.dataset.guiPreset === "default" ? {} : keepPos };
+      if (btn.dataset.guiPreset === "proracing") setSpeedoStyle("tracklab", false);
+      else if (btn.dataset.guiPreset === "minimal" || btn.dataset.guiPreset === "cinematic") setSpeedoStyle("minimal", false);
+      saveProfile();
+      applyGuiConfig();
+      showBanner(`GUI PRESET: ${btn.textContent.toUpperCase()}`);
+    });
+  });
+
+  document.querySelectorAll(".gui-swatch").forEach((sw) => {
+    sw.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      profileStore.guiConfig.accentHex = sw.dataset.accent;
+      saveProfile();
+      applyGuiConfig();
+    });
+  });
+
+  const guiAccentPicker = document.getElementById("gui-accent-picker");
+  if (guiAccentPicker) {
+    guiAccentPicker.addEventListener("input", () => {
+      profileStore.guiConfig.accentHex = guiAccentPicker.value;
+      saveProfile();
+      applyGuiConfig();
+    });
+  }
+
+  document.querySelectorAll(".gui-glass-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      profileStore.guiConfig.glass = btn.dataset.glass;
+      saveProfile();
+      applyGuiConfig();
+    });
+  });
+
+  document.querySelectorAll(".gui-mapshape-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      profileStore.guiConfig.minimapShape = btn.dataset.mapshape;
+      saveProfile();
+      applyGuiConfig();
+    });
+  });
+
+  [
+    ["gui-range-scale", "hudScale"],
+    ["gui-range-opacity", "opacity"],
+    ["gui-range-blur", "blur"],
+    ["gui-range-speedo", "speedoScale"],
+    ["gui-range-map", "minimapSize"],
+  ].forEach(([elId, key]) => {
+    const r = document.getElementById(elId);
+    if (!r) return;
+    r.addEventListener("input", () => {
+      profileStore.guiConfig[key] = Number(r.value);
+      saveProfile();
+      applyGuiConfig();
+    });
+  });
+
+  document.querySelectorAll("input[data-gui-vis]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      profileStore.guiConfig.vis[cb.dataset.guiVis] = cb.checked;
+      saveProfile();
+      applyGuiConfig();
+    });
+  });
+
+  applyGuiConfig();
   bindButton("btn-warp", cycleWarp);
   syncTransmissionUI();
   bindButton("btn-sound", () => audio.toggle());
@@ -8783,7 +9919,7 @@
 
     if (controls) controls.poll(dt);
 
-    const modalPaused = garageOpen || mapOpen || speedoOpen;
+    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode;
 
     if (!modalPaused) {
       updateDynamicCycle(dt);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -12,15 +12,23 @@
   <div id="tunnel-overlay"></div>
   <div id="event-banner"></div>
 
+  <!-- Floating HUD Layout Drag-Edit Bar -->
+  <div id="hud-edit-bar" class="hidden">
+    <span>DRAG ANY HUD PANEL TO REPOSITION</span>
+    <button id="btn-hud-edit-reset" class="hud-btn">RESET POS</button>
+    <button id="btn-hud-edit-done" class="primary-action-btn compact">DONE</button>
+  </div>
+
   <!-- Top HUD Bar -->
   <div id="top-hud">
-    <div class="brand-card">
+    <div id="brand-card" class="brand-card">
       <div class="brand-title">VELOCITY COAST 3D</div>
       <div id="status-zone" class="brand-zone">METRO BAY CITY</div>
       <div id="active-car-label" class="brand-car">VERIDIAN GT</div>
     </div>
 
-    <div class="controls-bar">
+    <div id="controls-bar" class="controls-bar">
+      <button id="btn-toolbar-toggle" class="hud-btn hidden" title="Expand / Collapse Toolbar">MENU ▾</button>
       <button id="btn-pad" class="hud-btn" title="Controller Status">PAD: <span id="pad-label">OFF</span></button>
       <button id="btn-touch" class="hud-btn" title="Toggle Touch Controls">TOUCH: <span id="touch-label">OFF</span></button>
       <button id="btn-map" class="hud-btn accent-green" title="Open Interactive GPS Map [F]">MAP [F]</button>
@@ -34,6 +42,7 @@
       <button id="btn-trans" class="hud-btn" title="Toggle Auto / Manual Shifting [U] (Q/E to shift)">SHIFT: <span id="trans-label">AUTO</span></button>
       <button id="btn-camera" class="hud-btn" title="Switch Camera View [C]">CAM: <span id="cam-label">CHASE</span></button>
       <button id="btn-speedo" class="hud-btn" title="Choose Speedometer Style [O to Cycle]">DIAL: <span id="speedo-label">MODERN</span></button>
+      <button id="btn-gui" class="hud-btn" title="Customize GUI Theme, Layout & Drag Widgets [I]">GUI [I]</button>
       <button id="btn-warp" class="hud-btn" title="Fast Travel [X]">TRAVEL: <span id="warp-label">METRO BAY</span></button>
       <button id="btn-sound" class="hud-btn" title="Toggle Audio [M]">AUDIO: <span id="sound-label">MUTED</span></button>
       <button id="btn-reset" class="hud-btn" title="Reset Vehicle [R]">RESET [R]</button>
@@ -183,6 +192,11 @@
           <button class="car-option" data-car="cybertruck">Titan EV-X <span>Armored EV Pickup</span></button>
           <button class="car-option" data-car="pickup">Baja Raptor V8 <span>Trophy Off-Road</span></button>
           <button class="car-option" data-car="monster">Crusher 4x4 <span>Monster Truck</span></button>
+          <button class="car-option" data-car="chiron">Apex W16 Bolide <span>510 km/h W16 Megacar</span></button>
+          <button class="car-option" data-car="jesko">Valkyr Absolut <span>545 km/h Longtail</span></button>
+          <button class="car-option" data-car="evhyper">Voltaria R-2000 <span>2000hp EV Megacar</span></button>
+          <button class="car-option" data-car="vision">Nebula GT-X <span>565 km/h Vision Proto</span></button>
+          <button class="car-option" data-car="jetcar">Mach-Zero Thrust <span>630 km/h Jet Car</span></button>
         </div>
 
         <div class="car-details">
@@ -348,9 +362,134 @@
           <div class="speedo-card-title">Telemetry Lab <em class="pro-tag">PRO</em></div>
           <div class="speedo-card-desc">G-trail, 4-wheel slip, pedal bars, HP/PSI, timer & live graph</div>
         </button>
+        <button class="speedo-card pro-card" data-speedo="megacar">
+          <div class="speedo-preview prev-megacar"><span>640</span><small>DUAL-SCALE VMAX</small></div>
+          <div class="speedo-card-title">Megacar 640 Dial <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">640 km/h dual-scale needle, VMAX key & 0-100/200/300 splits</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="dynopro">
+          <div class="speedo-preview prev-dynopro"><span>DYNO</span><small>TORQUE / HP CURVE</small></div>
+          <div class="speedo-card-title">Dyno &amp; Torque Lab <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Live engine power curve, gear ladder & F/R wheel-slip bars</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="endurance">
+          <div class="speedo-preview prev-endurance"><span>°C</span><small>THERMAL WEC DASH</small></div>
+          <div class="speedo-card-title">Endurance Thermal <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Live 4-tire &amp; brake disc temperatures, nitro sec &amp; G-circle</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="holo3d">
+          <div class="speedo-preview prev-holo3d"><span>3D</span><small>MACH SHOCK HOLO</small></div>
+          <div class="speedo-card-title">Holographic 3D <em class="pro-tag">PRO</em></div>
+          <div class="speedo-card-desc">Tilted 3D arc, warp speed ticks, Mach ring &amp; attitude vectors</div>
+        </button>
       </div>
 
-      <button id="btn-speedo-done" class="primary-action-btn compact">APPLY & DRIVE</button>
+      <button id="btn-speedo-done" class="primary-action-btn compact">APPLY &amp; DRIVE</button>
+    </div>
+  </div>
+
+  <!-- Customisable GUI / HUD Studio Modal [I] -->
+  <div id="gui-modal" class="modal hidden">
+    <div id="gui-backdrop" class="modal-backdrop"></div>
+    <div class="modal-card gui-modal-card">
+      <div class="modal-header">
+        <h2>CUSTOMISE GUI &amp; HUD STUDIO</h2>
+        <button id="btn-gui-close" class="modal-close">✕</button>
+      </div>
+
+      <div class="gui-scroll-body">
+        <div class="gui-section">
+          <div class="gui-sec-title">QUICK LAYOUT PRESETS</div>
+          <div class="gui-chip-row">
+            <button class="style-chip gui-preset-btn" data-gui-preset="default">Default</button>
+            <button class="style-chip gui-preset-btn" data-gui-preset="minimal">Minimalist</button>
+            <button class="style-chip gui-preset-btn" data-gui-preset="proracing">Pro Racing</button>
+            <button class="style-chip gui-preset-btn" data-gui-preset="cinematic">Cinematic / Photo</button>
+          </div>
+        </div>
+
+        <div class="gui-section">
+          <div class="gui-sec-title">ACCENT COLOR &amp; GLASS THEME</div>
+          <div class="gui-color-row">
+            <button class="gui-swatch" data-accent="#38bdf8" title="Sky Cyan" style="background:#38bdf8"></button>
+            <button class="gui-swatch" data-accent="#ef4444" title="Racing Red" style="background:#ef4444"></button>
+            <button class="gui-swatch" data-accent="#22c55e" title="Emerald" style="background:#22c55e"></button>
+            <button class="gui-swatch" data-accent="#f59e0b" title="Amber Gold" style="background:#f59e0b"></button>
+            <button class="gui-swatch" data-accent="#a855f7" title="Hyper Violet" style="background:#a855f7"></button>
+            <button class="gui-swatch" data-accent="#ec4899" title="Neon Pink" style="background:#ec4899"></button>
+            <button class="gui-swatch" data-accent="#f8fafc" title="Pure White" style="background:#f8fafc"></button>
+            <button class="gui-swatch" data-accent="#4ade80" title="Phosphor Green" style="background:#4ade80"></button>
+            <label class="gui-custom-color" title="Custom Accent Color">
+              <span>CUSTOM</span>
+              <input id="gui-accent-picker" type="color" value="#38bdf8" />
+            </label>
+          </div>
+          <div class="gui-chip-row">
+            <button class="style-chip gui-glass-btn" data-glass="dark">Dark Glass</button>
+            <button class="style-chip gui-glass-btn" data-glass="frosted">Frosted</button>
+            <button class="style-chip gui-glass-btn" data-glass="oled">OLED Black</button>
+            <button class="style-chip gui-glass-btn" data-glass="clear">Transparent</button>
+          </div>
+        </div>
+
+        <div class="gui-section">
+          <div class="gui-sec-title">SIZING, OPACITY &amp; MINIMAP</div>
+          <div class="gui-slider-grid">
+            <label class="gui-slider-row">
+              <span>HUD Scale <strong id="gui-val-scale">100%</strong></span>
+              <input id="gui-range-scale" type="range" min="75" max="125" step="5" value="100" />
+            </label>
+            <label class="gui-slider-row">
+              <span>Panel Opacity <strong id="gui-val-opacity">84%</strong></span>
+              <input id="gui-range-opacity" type="range" min="20" max="100" step="4" value="84" />
+            </label>
+            <label class="gui-slider-row">
+              <span>Glass Blur <strong id="gui-val-blur">12px</strong></span>
+              <input id="gui-range-blur" type="range" min="0" max="18" step="2" value="12" />
+            </label>
+            <label class="gui-slider-row">
+              <span>Speedometer Size <strong id="gui-val-speedo">100%</strong></span>
+              <input id="gui-range-speedo" type="range" min="75" max="135" step="5" value="100" />
+            </label>
+            <label class="gui-slider-row">
+              <span>Minimap Size <strong id="gui-val-map">196px</strong></span>
+              <input id="gui-range-map" type="range" min="140" max="260" step="8" value="196" />
+            </label>
+            <div class="gui-slider-row">
+              <span>Minimap Shape</span>
+              <div class="gui-chip-row compact">
+                <button class="style-chip gui-mapshape-btn" data-mapshape="square">Square</button>
+                <button class="style-chip gui-mapshape-btn" data-mapshape="circle">Radar Circle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gui-section">
+          <div class="gui-sec-title">WIDGET VISIBILITY &amp; TOOLBAR</div>
+          <div class="gui-toggle-grid">
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="brand" checked /> <span>Brand / Zone Card</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="toolbar" checked /> <span>Top Controls Bar</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="compactToolbar" /> <span>Compact Menu Mode</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="minimap" checked /> <span>Minimap Radar</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="coords" checked /> <span>XYZ Coordinates</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="speedo" checked /> <span>Speedometer Panel</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="fps" checked /> <span>FPS Counter</span></label>
+            <label class="gui-toggle"><input type="checkbox" data-gui-vis="banners" checked /> <span>Event Banners</span></label>
+          </div>
+        </div>
+
+        <div class="gui-section">
+          <div class="gui-sec-title">DRAG-TO-REPOSITION LAYOUT</div>
+          <div class="gui-action-row">
+            <button id="btn-gui-drag-mode" class="hud-btn accent-purple">✋ DRAG &amp; MOVE HUD WIDGETS</button>
+            <button id="btn-gui-reset-pos" class="hud-btn">RESET POSITIONS</button>
+            <button id="btn-gui-reset-all" class="hud-btn">RESET ALL DEFAULTS</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-gui-done" class="primary-action-btn compact">SAVE &amp; DRIVE</button>
     </div>
   </div>
 
@@ -432,10 +571,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=26"></script>
-  <script src="world.js?v=26"></script>
-  <script src="cars.js?v=26"></script>
-  <script src="controls.js?v=26"></script>
-  <script src="game.js?v=26"></script>
+  <script src="roads.js?v=27"></script>
+  <script src="world.js?v=27"></script>
+  <script src="cars.js?v=27"></script>
+  <script src="controls.js?v=27"></script>
+  <script src="game.js?v=27"></script>
 </body>
 </html>
