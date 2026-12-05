@@ -3403,10 +3403,10 @@ window.HorizonWorld = (() => {
     const roadMatConcrete = createRealisticRoadMaterial(roadTexConcrete, reflTarget.texture, drawingBufferSize, false);
     const roadMatBoardwalk = createRealisticRoadMaterial(roadTexBoardwalk, reflTarget.texture, drawingBufferSize, false);
     const roadMatHK = createRealisticRoadMaterial(roadTexHK, reflTarget.texture, drawingBufferSize, false);
-    roadMatHK.polygonOffset = true;
-    roadMatHK.polygonOffsetFactor = -1;
-    roadMatHK.polygonOffsetUnits = -2;
     const roadMatInter = createRealisticRoadMaterial(roadTexCity, reflTarget.texture, drawingBufferSize, true);
+    roadMatInter.polygonOffset = true;
+    roadMatInter.polygonOffsetFactor = -1;
+    roadMatInter.polygonOffsetUnits = -2;
 
     const flatRoadRects = [];
     const flatRoadMeshes = [];
@@ -3464,14 +3464,14 @@ window.HorizonWorld = (() => {
 
       if (axis === "z") {
         mesh.position.set(coord, y, mid);
-        shadow.position.set(coord, 0.058, mid);
+        shadow.position.set(coord, Math.max(0.058, y + 0.022), mid);
         flatRoadRects.push({ minX: coord - width * 0.5, maxX: coord + width * 0.5, minZ: minP, maxZ: maxP, surfaceType: surfTag });
         roadSegments.push({ x1: coord, z1: minP, x2: coord, z2: maxP, w: width, kind: rKind });
       } else {
         mesh.rotation.z = Math.PI / 2;
         shadow.rotation.z = Math.PI / 2;
         mesh.position.set(mid, y + 0.008, coord);
-        shadow.position.set(mid, 0.060, coord);
+        shadow.position.set(mid, Math.max(0.060, y + 0.026), coord);
         flatRoadRects.push({ minX: minP, maxX: maxP, minZ: coord - width * 0.5, maxZ: coord + width * 0.5, surfaceType: surfTag });
         roadSegments.push({ x1: minP, z1: coord, x2: maxP, z2: coord, w: width, kind: rKind });
       }
@@ -3743,40 +3743,40 @@ window.HorizonWorld = (() => {
     addFlatRoad("x", 1860, 4220, 4540, HIGHWAY_WIDTH, 0.038, true);
 
     // 14A) Lantau Island & Chek Lap Kok HKG Airport
-    addFlatRoad("x", 660, 5140, 6360, 46, 0.052, true, "concrete");       // HKG Airport 1.2km Runway
-    addFlatRoad("x", 1120, 5180, 6500, HIGHWAY_WIDTH, 0.050, true, "hk"); // North Lantau Highway -> Tsing Ma
-    addFlatRoad("x", 1860, 5000, 6360, HIGHWAY_WIDTH, 0.050, true, "hk"); // HZMB -> Lantau South Expressway
-    addFlatRoad("x", 2240, 5240, 6260, ROAD_WIDTH, 0.048, false, "hk");   // South Lantau Coastal Road
-    addFlatRoad("z", 5240, 660, 2240, HIGHWAY_WIDTH, 0.050, true, "hk");  // Airport West Link
-    addFlatRoad("z", 5760, 660, 2240, ROAD_WIDTH, 0.048, false, "hk");    // Ngong Ping / Tung Chung Road
-    addFlatRoad("z", 6320, 660, 2240, HIGHWAY_WIDTH, 0.050, true, "hk");  // Tsing Ma Approach Link
+    addFlatRoad("x", 660, 5140, 6360, 46, 0.042, true, "concrete");       // HKG Airport 1.2km Runway (z = 637..683)
+    addFlatRoad("x", 1120, 5180, 6500, HIGHWAY_WIDTH, 0.038, true, "hk"); // North Lantau Highway -> Tsing Ma
+    addFlatRoad("x", 1860, 5000, 6360, HIGHWAY_WIDTH, 0.038, true, "hk"); // HZMB -> Lantau South Expressway
+    addFlatRoad("x", 2240, 5240, 6260, ROAD_WIDTH, 0.032, false, "hk");   // South Lantau Coastal Road
+    addFlatRoad("z", 5240, 683, 2240, HIGHWAY_WIDTH, 0.038, true, "hk");  // Airport West Link
+    addFlatRoad("z", 5760, 683, 2240, ROAD_WIDTH, 0.032, false, "hk");    // Ngong Ping / Tung Chung Road
+    addFlatRoad("z", 6320, 683, 2240, HIGHWAY_WIDTH, 0.038, true, "hk");  // Tsing Ma Approach Link
     [
       [5240, 1120], [5760, 1120], [6320, 1120],
       [5240, 1860], [5760, 1860], [6320, 1860],
       [5240, 2240], [5760, 2240], [6320, 2240],
     ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
-    // 14B) Kowloon Peninsula — Real HK Road Style paired with curved/diagonal Nathan Rd, Lai Chi Kok Rd, Waterloo Rd, Argyle St & Route 1/5 Flyovers!
-    addFlatRoad("x", 180, 7260, 8820, HIGHWAY_WIDTH, 0.050, true, "hk");  // Lung Cheung / Boundary St
-    addFlatRoad("x", 1120, 7180, 8820, HIGHWAY_WIDTH, 0.050, true, "hk"); // West Kowloon / Jordan Rd (from Tsing Ma)
-    addFlatRoad("x", 1320, 7340, 8820, ROAD_WIDTH, 0.048, false, "hk");   // Salisbury Rd / TST Waterfront
-    addFlatRoad("z", 7480, 1120, 1420, HIGHWAY_WIDTH, 0.050, true, "hk"); // Western Harbour Portal Link
-    addFlatRoad("z", 7760, -200, 180, HIGHWAY_WIDTH, 0.050, true, "hk");  // Lion Rock Approach Link
-    addFlatRoad("z", 8040, 1120, 1420, HIGHWAY_WIDTH, 0.050, true, "hk"); // Hung Hom Cross-Harbour Portal Link
-    addFlatRoad("z", 8520, -200, 180, HIGHWAY_WIDTH, 0.050, true, "hk");  // Tate's Cairn Approach Link
-    addFlatRoad("z", 8720, 180, 1420, HIGHWAY_WIDTH, 0.050, true, "hk");  // Kwun Tong / Kai Tak -> Eastern Harbour
+    // 14B) Kowloon Peninsula
+    addFlatRoad("x", 180, 7260, 8820, HIGHWAY_WIDTH, 0.038, true, "hk");  // Lung Cheung / Boundary St
+    addFlatRoad("x", 1120, 7180, 8820, HIGHWAY_WIDTH, 0.038, true, "hk"); // West Kowloon / Jordan Rd (from Tsing Ma)
+    addFlatRoad("x", 1320, 7340, 8820, ROAD_WIDTH, 0.032, false, "hk");   // Salisbury Rd / TST Waterfront
+    addFlatRoad("z", 7480, 1120, 1420, HIGHWAY_WIDTH, 0.038, true, "hk"); // Western Harbour Portal Link
+    addFlatRoad("z", 7760, -200, 180, HIGHWAY_WIDTH, 0.038, true, "hk");  // Lion Rock Approach Link
+    addFlatRoad("z", 8040, 1120, 1420, HIGHWAY_WIDTH, 0.038, true, "hk"); // Hung Hom Cross-Harbour Portal Link
+    addFlatRoad("z", 8520, -200, 180, HIGHWAY_WIDTH, 0.038, true, "hk");  // Tate's Cairn Approach Link
+    addFlatRoad("z", 8720, 180, 1420, HIGHWAY_WIDTH, 0.038, true, "hk");  // Kwun Tong / Kai Tak -> Eastern Harbour
     [
       [7480, 1120], [7480, 1320], [7760, 180], [8040, 1120], [8040, 1320],
       [8520, 180], [8720, 180], [8720, 1120], [8720, 1320],
     ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
-    // 14C) Hong Kong Island — Connaught/Hennessy/Repulse Bay paired with curved Island Eastern Corridor & Victoria Peak Switchbacks!
-    addFlatRoad("x", 1960, 7340, 8100, HIGHWAY_WIDTH, 0.050, true, "hk"); // Connaught Rd Central / Gloucester Rd
-    addFlatRoad("x", 2280, 7340, 8960, ROAD_WIDTH, 0.048, false, "hk");   // Queen's Rd Central / Hennessy Rd / King's Rd
-    addFlatRoad("x", 3180, 7340, 8960, HIGHWAY_WIDTH, 0.050, true, "hk"); // Repulse Bay / Deep Water Bay Coastal Rd
-    addFlatRoad("z", 7480, 1860, 3180, HIGHWAY_WIDTH, 0.050, true, "hk"); // Pok Fu Lam Rd -> Western Harbour
-    addFlatRoad("z", 8040, 1860, 3180, HIGHWAY_WIDTH, 0.050, true, "hk"); // Canal Rd / Aberdeen Tunnel Corridor
-    addFlatRoad("z", 8720, 1860, 3180, HIGHWAY_WIDTH, 0.050, true, "hk"); // Chai Wan / Eastern Harbour Corridor
+    // 14C) Hong Kong Island
+    addFlatRoad("x", 1960, 7340, 8100, HIGHWAY_WIDTH, 0.038, true, "hk"); // Connaught Rd Central / Gloucester Rd
+    addFlatRoad("x", 2280, 7340, 8960, ROAD_WIDTH, 0.032, false, "hk");   // Queen's Rd Central / Hennessy Rd / King's Rd
+    addFlatRoad("x", 3180, 7340, 8960, HIGHWAY_WIDTH, 0.038, true, "hk"); // Repulse Bay / Deep Water Bay Coastal Rd
+    addFlatRoad("z", 7480, 1860, 3180, HIGHWAY_WIDTH, 0.038, true, "hk"); // Pok Fu Lam Rd -> Western Harbour
+    addFlatRoad("z", 8040, 1860, 3180, HIGHWAY_WIDTH, 0.038, true, "hk"); // Canal Rd / Aberdeen Tunnel Corridor
+    addFlatRoad("z", 8720, 1860, 3180, HIGHWAY_WIDTH, 0.038, true, "hk"); // Chai Wan / Eastern Harbour Corridor
     [
       [7480, 1960], [7480, 2280], [7480, 3180],
       [8040, 1960], [8040, 2280], [8040, 3180],
@@ -3784,14 +3784,14 @@ window.HorizonWorld = (() => {
     ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
     // 14D) New Territories (Tuen Mun, Sha Tin, Tai Po, Tolo Harbour Highway)
-    addFlatRoad("x", -840, 7180, 8920, HIGHWAY_WIDTH, 0.050, true, "hk");  // Tolo Harbour Highway
-    addFlatRoad("x", -1360, 7180, 8920, HIGHWAY_WIDTH, 0.050, true, "hk"); // Sha Tin / Tsuen Wan Rd
-    addFlatRoad("x", -1940, 7180, 8920, HIGHWAY_WIDTH, 0.050, true, "hk"); // Fanling / Yuen Long Highway
-    addFlatRoad("z", 7240, -1940, -840, HIGHWAY_WIDTH, 0.050, true, "hk"); // Tuen Mun Road
-    addFlatRoad("z", 7760, -1940, -620, HIGHWAY_WIDTH, 0.050, true, "hk"); // Lion Rock -> Sha Tin Hwy
-    addFlatRoad("z", 8220, -1940, -840, ROAD_WIDTH, 0.048, false, "hk");   // Sha Tin Racecourse Ave
-    addFlatRoad("z", 8520, -1940, -620, HIGHWAY_WIDTH, 0.050, true, "hk"); // Tate's Cairn -> Ma On Shan
-    addFlatRoad("z", 8880, -1940, -840, ROAD_WIDTH, 0.048, false, "hk");   // Sai Kung Coastal Link
+    addFlatRoad("x", -840, 7180, 8920, HIGHWAY_WIDTH, 0.038, true, "hk");  // Tolo Harbour Highway
+    addFlatRoad("x", -1360, 7180, 8920, HIGHWAY_WIDTH, 0.038, true, "hk"); // Sha Tin / Tsuen Wan Rd
+    addFlatRoad("x", -1940, 7180, 8920, HIGHWAY_WIDTH, 0.038, true, "hk"); // Fanling / Yuen Long Highway
+    addFlatRoad("z", 7240, -1940, -840, HIGHWAY_WIDTH, 0.038, true, "hk"); // Tuen Mun Road
+    addFlatRoad("z", 7760, -1940, -620, HIGHWAY_WIDTH, 0.038, true, "hk"); // Lion Rock -> Sha Tin Hwy
+    addFlatRoad("z", 8220, -1940, -840, ROAD_WIDTH, 0.032, false, "hk");   // Sha Tin Racecourse Ave
+    addFlatRoad("z", 8520, -1940, -620, HIGHWAY_WIDTH, 0.038, true, "hk"); // Tate's Cairn -> Ma On Shan
+    addFlatRoad("z", 8880, -1940, -840, ROAD_WIDTH, 0.032, false, "hk");   // Sai Kung Coastal Link
     [
       [7240, -840], [7760, -840], [8220, -840], [8520, -840], [8880, -840],
       [7240, -1360], [7760, -1360], [8220, -1360], [8520, -1360], [8880, -1360],
@@ -3800,7 +3800,7 @@ window.HorizonWorld = (() => {
 
     // Sculpt subtle real-world 3D road crown, gentle concrete slab level variations & worn wheel ruts
     // (fades cleanly to 0 at every intersection, road end, and outer curb so zero seams appear)
-    (function sculptRoad3DMicroRelief() {
+    function sculptRoad3DMicroRelief(corridorApi) {
       for (let i = 0; i < flatRoadMeshes.length; i++) {
         const rm = flatRoadMeshes[i];
         const pos = rm.geo.attributes.position;
@@ -3813,13 +3813,11 @@ window.HorizonWorld = (() => {
           const wx = rm.axis === "z" ? rm.coord + lx : rm.mid - ly;
           const wz = rm.axis === "z" ? rm.mid - ly : rm.coord + lx;
 
-          // Taper smoothly to 0 at curbs and road ends
           const acrossNorm = Math.min(1.0, Math.abs(lx) / Math.max(0.1, halfW));
           const curbFade = Math.cos(acrossNorm * Math.PI * 0.5);
           const endDist = halfL - Math.abs(ly);
           let mask = curbFade * smoothstep(2.0, 16.0, endDist);
 
-          // Taper smoothly to 0 approaching any intersection so junction patches stay 100% flush
           if (mask > 0.005) {
             for (let k = 0; k < intersectionsList.length; k++) {
               const it = intersectionsList[k];
@@ -3831,11 +3829,13 @@ window.HorizonWorld = (() => {
             }
           }
 
+          if (mask > 0.005 && corridorApi && corridorApi.isPointOnRoad(wx, wz, 4.0, 2.0)) {
+            mask = 0;
+          }
+
           if (mask > 0.005) {
-            // Subtle drainage crown (+1.4cm center) minus faint worn tire ruts (-0.6cm in lanes)
             const crown = 0.014 * curbFade;
             const rutDip = -0.0065 * Math.exp(-Math.pow((acrossNorm - 0.48) / 0.18, 2.0));
-            // Gentle natural concrete slab settling & subtle elevation ripple (±1.2cm)
             const slabWave = (noise2DJS(wx * 0.042, wz * 0.042) - 0.5) * 0.022
                            + (noise2DJS(wx * 0.14 + 5.1, wz * 0.14 - 3.2) - 0.5) * 0.008;
             const dz = THREE.MathUtils.clamp((crown + rutDip + slabWave) * mask, -0.011, 0.016);
@@ -3846,7 +3846,7 @@ window.HorizonWorld = (() => {
         pos.needsUpdate = true;
         rm.geo.computeVertexNormals();
       }
-    })();
+    }
 
     // Counter-Clockwise (+Y Upward) Winding so Circuit Tarmac, Skyways & ALL Bridge Decks render face-up
     function buildElevatedRibbon(samples, halfW, mat) {
@@ -5667,7 +5667,7 @@ window.HorizonWorld = (() => {
           isInsideMainRoad3D,
         })
       : null;
-
+    sculptRoad3DMicroRelief(customRoads);
     // Instanced Highway Cat's-Eye Studs & Cobra-Head Streetlamps
     const studAmberMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.95, metalness: 0.55, roughness: 0.28 });
     const studWhiteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, emissive: 0xe2e8f0, emissiveIntensity: 0.75, metalness: 0.55, roughness: 0.28 });
@@ -6624,9 +6624,8 @@ window.HorizonWorld = (() => {
       if (cx + hw > 1353 && cx - hw < 1407 && cz + hd > -354 && cz - hd < -298) return false;
       if (cx + hw > -1580 && cx - hw < 1280 && cz + hd > 2350 && cz - hd < 2570) return false;
       if (cx + hw > 410 && cx - hw < 1560 && cz + hd > 710 && cz - hd < 1430) return false;
-      // Clear 1:64 Hong Kong Landmarks, Airport Runway, Peak, Big Buddha, Racecourse & HK Tire Garages
       if (cx + hw > 5080 && cx - hw < 6420 && cz + hd > 440 && cz - hd < 780) return false; // HKG Airport Runway & Terminal
-      if (cx + hw > 5620 && cx - hw < 5920 && cz + hd > 1960 && cz - hd < 2260) return false; // Lantau Big Buddha Peak
+      if (cx + hw > 5880 && cx - hw < 6200 && cz + hd > 1890 && cz - hd < 2210) return false; // Lantau Big Buddha Peak
       if (cx + hw > 7540 && cx - hw < 7860 && cz + hd > 2760 && cz - hd < 3120) return false; // Victoria Peak
       if (cx + hw > 7540 && cx - hw < 8280 && cz + hd > 1860 && cz - hd < 2210) return false; // IFC Two, BoC Tower, HKCEC, Wheel
       if (cx + hw > 7280 && cx - hw < 7460 && cz + hd > 1080 && cz - hd < 1280) return false; // ICC West Kowloon
@@ -7335,7 +7334,8 @@ window.HorizonWorld = (() => {
     const nathanCos = Math.cos(nathanTheta);
     const nathanSin = Math.sin(nathanTheta);
     // Keep cross-street mouths cleanly open along Nathan Road (Prince Edward, Lai Chi Kok, Argyle, Jordan, Salisbury)
-    const nathanCrossGaps = [180, 365, 465, 645, 1120, 1320];
+    // In Section 11B-1 (Tong Lau street canyon)
+    const nathanCrossGaps = [180, 365, 465, 645, 1120, 1140, 1320];
 
     // 11B-1) Dense Street-Front Tong Lau (唐樓) Tenements hugging BOTH sidewalks of angled Nathan Road!
     //        Creates the authentic Mong Kok / Sham Shui Po street canyon where neon signboards anchor into real walls!
@@ -8306,9 +8306,9 @@ window.HorizonWorld = (() => {
       peakTower.position.set(7680, 110, 2940);
       scene.add(peakTower);
 
-      // 8) Lantau Ngong Ping Peak & Tian Tan Giant Bronze Buddha (5760, 2120)
-      const lanPeak = createSculptedMountainMesh(112, 95, 5760, 2120, false);
-      lanPeak.position.set(5760, -2, 2120);
+      // 8) Lantau Ngong Ping Peak & Tian Tan Giant Bronze Buddha (6040, 2050 — clear of all Lantau roads)
+      const lanPeak = createSculptedMountainMesh(112, 95, 6040, 2050, false);
+      lanPeak.position.set(6040, -2, 2050);
       scene.add(lanPeak);
       const buddha = new THREE.Group();
       const lotus = new THREE.Mesh(new THREE.CylinderGeometry(12, 15, 5, 12), hkSilverMat);
@@ -8317,7 +8317,7 @@ window.HorizonWorld = (() => {
       torso.position.y = 14; buddha.add(torso);
       const head = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 10), hkBronzeMat);
       head.position.y = 24; buddha.add(head);
-      buddha.position.set(5760, 92, 2120);
+      buddha.position.set(6040, 84, 2050);
       scene.add(buddha);
 
       // 9) Tai Mo Shan (HK Highest Peak + Weather Radar Dome: 7460, -1620)
@@ -8356,7 +8356,8 @@ window.HorizonWorld = (() => {
       const hkCos = Math.cos(hkTheta);
       const hkSin = Math.sin(hkTheta);
       const hkNx = (z) => 7675 + ((z - 140) / 1205) * 153;
-      const hkGaps = [180, 365, 465, 645, 778, 1120, 1320];
+      // In Section 12D step 13A (Nathan Rd sidewalks & white pedestrian railings)
+      const hkGaps = [180, 365, 465, 645, 778, 1120, 1140, 1320];
       const hkSwMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 });
       const hkRailMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.25 });
       const hkSwBoxes = [];
@@ -8428,7 +8429,8 @@ window.HorizonWorld = (() => {
       });
       const trussMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
       const sharedUnitBox = new THREE.BoxGeometry(1, 1, 1);
-      const signCrossBlock = [180, 365, 465, 645, 1120, 1320];
+      // In Section 12D step 13B (Overhanging HK neon signboards)
+      const signCrossBlock = [180, 365, 465, 645, 1120, 1140, 1320];
       for (let i = 0; i < 38; i++) {
         const sz = 235 + i * 27.5;
         let skipSign = false;

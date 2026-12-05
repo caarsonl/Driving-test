@@ -515,7 +515,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.051,
       halfW: 11.2,
       segs: 60,
       barriers: false,
@@ -537,7 +537,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.062,
+      groundRibbonY: 0.055,
       halfW: 8.4,
       segs: 48,
       barriers: false,
@@ -558,7 +558,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.064,
+      groundRibbonY: 0.057,
       halfW: 8.4,
       segs: 44,
       barriers: false,
@@ -579,7 +579,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.052,
+      groundRibbonY: 0.049,
       halfW: 6.4,
       segs: 44,
       barriers: false,
@@ -600,7 +600,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.052,
+      groundRibbonY: 0.049,
       halfW: 6.4,
       segs: 44,
       barriers: false,
@@ -621,7 +621,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.062,
+      groundRibbonY: 0.053,
       halfW: 9.0,
       segs: 56,
       barriers: false,
@@ -643,7 +643,7 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.064,
+      groundRibbonY: 0.057,
       halfW: 9.0,
       segs: 56,
       barriers: false,
@@ -666,24 +666,29 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "hk",
       surfaceType: "BRIDGE",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.048,
+      minBarrierY: 0.45,
       halfW: 8.4,
-      segs: 68,
+      segs: 72,
       barriers: true,
       neonIdx: 3,
       piers: true,
       analyticDist(d, total) {
-        if (d < 120) return 11.2 * smooth01(d / 120);
-        if (d > total - 120) return 11.2 * smooth01((total - d) / 120);
+        if (d <= 22) return 0.0;
+        if (d < 142) return 11.2 * smooth01((d - 22) / 120);
+        if (d >= total - 22) return 0.0;
+        if (d > total - 142) return 11.2 * smooth01((total - 22 - d) / 120);
         return 11.2;
       },
       pts: [
-        [7260, 0.0, 180],
+        [7275, 0.0, 180],
+        [7275, 0.0, 204],
         [7340, 8.5, 360],
         [7395, 11.2, 620],
-        [7430, 11.2, 880],
-        [7460, 11.2, 1120],
-        [7480, 0.0, 1340],
+        [7420, 11.2, 880],
+        [7425, 11.2, 1120],
+        [7425, 0.0, 1296],
+        [7425, 0.0, 1320],
       ],
       gpsConnectStart: "hk_kln_w_n",
       gpsConnectEnd: "hk_kln_w_s",
@@ -694,24 +699,29 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "hk",
       surfaceType: "BRIDGE",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.048,
+      minBarrierY: 0.45,
       halfW: 8.6,
-      segs: 64,
+      segs: 72,
       barriers: true,
       neonIdx: 4,
       piers: true,
       analyticDist(d, total) {
-        if (d < 110) return 10.2 * smooth01(d / 110);
-        if (d > total - 110) return 10.2 * smooth01((total - d) / 110);
+        if (d <= 18) return 0.0;
+        if (d < 102) return 10.2 * smooth01((d - 18) / 84);
+        if (d >= total - 22) return 0.0;
+        if (d > total - 142) return 10.2 * smooth01((total - 22 - d) / 120);
         return 10.2;
       },
       pts: [
         [8520, 0.0, 180],
-        [8465, 8.0, 420],
+        [8520, 0.0, 200],
+        [8465, 10.2, 420],
         [8385, 10.2, 720],
-        [8240, 10.2, 1010],
-        [8080, 6.0, 1210],
-        [8040, 0.0, 1340],
+        [8230, 10.2, 1000],
+        [8110, 10.2, 1120],
+        [8110, 0.0, 1296],
+        [8110, 0.0, 1320],
       ],
       gpsConnectStart: "hk_kln_t_n",
       gpsConnectEnd: "hk_kln_m_s",
@@ -722,27 +732,30 @@ window.HorizonRoads = (() => {
       kind: "viaduct",
       matKey: "hk",
       surfaceType: "BRIDGE",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.048,
+      minBarrierY: 0.45,
       halfW: 9.6,
-      segs: 74,
+      segs: 68,
       barriers: true,
       neonIdx: 0,
       piers: true,
       analyticDist(d, total) {
-        if (d < 130) return 9.6 * smooth01(d / 130);
-        if (d > total - 130) return 9.6 * smooth01((total - d) / 130);
+        if (d <= 20) return 0.0;
+        if (d < 150) return 9.6 * smooth01((d - 20) / 130);
+        if (d >= total - 20) return 0.0;
+        if (d > total - 150) return 9.6 * smooth01((total - 20 - d) / 130);
         return 9.6;
       },
       pts: [
-        [7480, 0.0, 1960],
-        [7760, 7.2, 1955],
-        [8060, 9.6, 1945],
+        [8100, 0.0, 1960],
+        [8122, 0.0, 1960],
         [8380, 9.6, 1968],
         [8680, 9.6, 2035],
-        [8920, 4.0, 2145],
+        [8920, 4.5, 2145],
+        [8960, 0.0, 2258],
         [8960, 0.0, 2280],
       ],
-      gpsConnectStart: "hk_isl_w_n",
+      gpsConnectStart: "hk_isl_m_n",
       gpsConnectEnd: "hk_isl_e_m",
     },
     {
@@ -751,7 +764,8 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.058,
+      groundRibbonY: 0.050,
+      minBarrierY: 0.45,
       halfW: 6.8,
       segs: 80,
       barriers: true,
@@ -777,9 +791,9 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.048,
       halfW: 10.2,
-      segs: 68,
+      segs: 112,
       barriers: true,
       lowGuardrail: true,
       piers: false,
@@ -800,9 +814,9 @@ window.HorizonRoads = (() => {
       kind: "hk",
       matKey: "hk",
       surfaceType: "ROAD",
-      groundRibbonY: 0.056,
+      groundRibbonY: 0.048,
       halfW: 10.2,
-      segs: 56,
+      segs: 96,
       barriers: true,
       lowGuardrail: true,
       piers: false,
@@ -810,8 +824,8 @@ window.HorizonRoads = (() => {
         [5240, 0.0, 1860],
         [5540, 0.0, 1560],
         [5940, 0.0, 1280],
-        [6320, 0.0, 1140],
-        [6500, 0.0, 1120],
+        [6260, 0.0, 1140],
+        [6320, 0.0, 1120],
       ],
       gpsConnectStart: "hk_lan_w_s",
       gpsConnectEnd: "hk_lan_e_n",
@@ -1443,6 +1457,15 @@ window.HorizonRoads = (() => {
       return false;
     }
 
+    function segmentOverlapsAnyRoad(excludeId, ax, ay, az, bx, by, bz, pad = 1.4) {
+      for (let f = 0; f <= 1.001; f += 0.25) {
+        const sx = ax + (bx - ax) * f;
+        const sy = ay + (by - ay) * f;
+        const sz = az + (bz - az) * f;
+        if (overlapsAnyRoad(excludeId, sx, sy, sz, pad)) return true;
+      }
+      return false;
+    }
     const tubeArchMat = new THREE.MeshStandardMaterial({
       color: 0x334155,
       emissive: 0x0f1f36,
@@ -1617,8 +1640,8 @@ window.HorizonRoads = (() => {
               const offB = (side === -1 ? b.leftOff : b.rightOff) + 0.65;
               const axN = a.x + a.rx * side * offA, azN = a.z + a.rz * side * offA;
               const bxN = b.x + b.rx * side * offB, bzN = b.z + b.rz * side * offB;
+              if (segmentOverlapsAnyRoad(cfg.id, axN, a.y, azN, bxN, b.y, bzN, 1.0)) return;
               const nx = (axN + bxN) * 0.5, nz = (azN + bzN) * 0.5;
-              if (overlapsAnyRoad(cfg.id, nx, my, nz, 0.75)) return;
               const eDx = bxN - axN, eDz = bzN - azN;
               const eH = Math.hypot(eDx, eDz) || 0.001;
               bucket.push({
@@ -1662,11 +1685,11 @@ window.HorizonRoads = (() => {
             const azB = a.z + a.rz * side * offA;
             const bxB = b.x + b.rx * side * offB;
             const bzB = b.z + b.rz * side * offB;
+
+            if (segmentOverlapsAnyRoad(cfg.id, axB, a.y, azB, bxB, b.y, bzB, 1.4)) return;
+
             const mxB = (axB + bxB) * 0.5;
             const mzB = (azB + bzB) * 0.5;
-
-            if (overlapsAnyRoad(cfg.id, mxB, my, mzB, 0.4)) return;
-
             const eDx = bxB - axB;
             const eDz = bzB - azB;
             const eH = Math.hypot(eDx, eDz) || 0.001;
