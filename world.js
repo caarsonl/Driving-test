@@ -2311,7 +2311,7 @@ window.HorizonWorld = (() => {
           float dApexia = boxDist2D(p, vec2(-420.0, 640.0), vec2(1620.0, 1480.0));
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
-          float dTunnelRidge = boxDist2D(p, vec2(-145.0, -885.0), vec2(145.0, -335.0));
+          float dTunnelRidge = boxDist2D(p, vec2(-13.5, -885.0), vec2(13.5, -335.0));
           float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
           float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
           float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
@@ -2518,7 +2518,7 @@ window.HorizonWorld = (() => {
           float dApexia = boxDist2D(p, vec2(-420.0, 640.0), vec2(1620.0, 1480.0));
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
-          float dTunnelRidge = boxDist2D(p, vec2(-145.0, -885.0), vec2(145.0, -335.0));
+          float dTunnelRidge = boxDist2D(p, vec2(-13.5, -885.0), vec2(13.5, -335.0));
           float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
           float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
           float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
@@ -4382,23 +4382,28 @@ window.HorizonWorld = (() => {
     });
 
     const peakData = [
-      { x: -158, z: -465, r: 86, h: 128 },
-      { x: 162, z: -475, r: 86, h: 138 },
-      { x: -192, z: -580, r: 108, h: 172 },
-      { x: 196, z: -595, r: 108, h: 182 },
-      { x: -156, z: -740, r: 86, h: 130 },
-      { x: 160, z: -735, r: 86, h: 138 },
-      { x: 0, z: -485, r: 88, h: 134, isCenter: true },
-      { x: 0, z: -610, r: 106, h: 172, isCenter: true },
-      { x: 0, z: -735, r: 88, h: 138, isCenter: true },
-      { x: -275, z: -545, r: 112, h: 126 },
-      { x: 278, z: -565, r: 112, h: 132 },
-      { x: -262, z: -715, r: 106, h: 114 },
-      { x: 266, z: -710, r: 106, h: 120 },
-      { x: -88, z: -445, r: 44, h: 54, noSnow: true },
-      { x: 90, z: -445, r: 44, h: 56, noSnow: true },
-      { x: -88, z: -785, r: 44, h: 52, noSnow: true },
-      { x: 90, z: -785, r: 44, h: 54, noSnow: true },
+      { x: -138, z: -455, r: 96, h: 132 },
+      { x: 142, z: -465, r: 96, h: 142 },
+      { x: -182, z: -580, r: 118, h: 176 },
+      { x: 186, z: -595, r: 118, h: 186 },
+      { x: -136, z: -745, r: 96, h: 134 },
+      { x: 140, z: -740, r: 96, h: 142 },
+      { x: 0, z: -475, r: 98, h: 138, isCenter: true },
+      { x: 0, z: -610, r: 114, h: 176, isCenter: true },
+      { x: 0, z: -745, r: 98, h: 140, isCenter: true },
+      { x: -265, z: -545, r: 116, h: 128 },
+      { x: 268, z: -565, r: 116, h: 134 },
+      { x: -252, z: -715, r: 110, h: 116 },
+      { x: 256, z: -710, r: 110, h: 122 },
+      // Foothills & portal buttresses sealing seamlessly against south & north tunnel portal walls
+      { x: -46, z: -378, r: 34, h: 48, noSnow: true },
+      { x: 46, z: -378, r: 34, h: 48, noSnow: true },
+      { x: -46, z: -842, r: 34, h: 46, noSnow: true },
+      { x: 46, z: -842, r: 34, h: 46, noSnow: true },
+      { x: -76, z: -412, r: 58, h: 60, noSnow: true },
+      { x: 78, z: -412, r: 58, h: 62, noSnow: true },
+      { x: -76, z: -808, r: 58, h: 58, noSnow: true },
+      { x: 78, z: -808, r: 58, h: 60, noSnow: true },
     ];
 
     peakData.forEach((pk) => {
@@ -4409,21 +4414,20 @@ window.HorizonWorld = (() => {
         const lx = pos.getX(vi);
         const ly = pos.getY(vi);
         const lz = pos.getZ(vi);
-        const wx = pk.x + lx;
-        const wz = pk.z + lz;
-        if (wz > -385) {
-          pos.setZ(vi, -385 - pk.z);
-        }
-        if (wz < -835) {
-          pos.setZ(vi, -835 - pk.z);
-        }
-        if (ly + yBase < 19.5 && wz > -850 && wz < -375 && Math.abs(wx) < 24) {
+        let wx = pk.x + lx;
+        let wy = ly + yBase;
+        let wz = pk.z + lz;
+        if (wz > -343) wz = -343;
+        if (wz < -877) wz = -877;
+        // Keep interior of tunnel bore (|x| < 14.5, y < 14.2) completely clear; portal pillars cover |x| = 12.6..23.4
+        if (Math.abs(wx) < 14.5 && wy < 14.2) {
           if (pk.isCenter) {
-            pos.setY(vi, 19.5 - yBase);
+            wy = 14.2;
           } else {
-            pos.setX(vi, (wx >= 0 ? 24 : -24) - pk.x);
+            wx = wx >= 0 ? 14.5 : -14.5;
           }
         }
+        pos.setXYZ(vi, wx - pk.x, wy - yBase, wz - pk.z);
       }
       pos.needsUpdate = true;
       mtn.geometry.computeVertexNormals();
@@ -7252,10 +7256,10 @@ window.HorizonWorld = (() => {
       const rockList = [];
       ISLANDS.forEach((isl) => {
         const edges = [
-          { axis: "x", fixed: isl.minZ - 1.6, from: isl.minX + 18, to: isl.maxX - 18 },
-          { axis: "x", fixed: isl.maxZ + 1.6, from: isl.minX + 18, to: isl.maxX - 18 },
-          { axis: "z", fixed: isl.minX - 1.6, from: isl.minZ + 18, to: isl.maxZ - 18 },
-          { axis: "z", fixed: isl.maxX + 1.6, from: isl.minZ + 18, to: isl.maxZ - 18 },
+          { axis: "x", fixed: isl.minZ - 3.2, from: isl.minX + 18, to: isl.maxX - 18 },
+          { axis: "x", fixed: isl.maxZ + 3.2, from: isl.minX + 18, to: isl.maxX - 18 },
+          { axis: "z", fixed: isl.minX - 3.2, from: isl.minZ + 18, to: isl.maxZ - 18 },
+          { axis: "z", fixed: isl.maxX + 3.2, from: isl.minZ + 18, to: isl.maxZ - 18 },
         ];
         edges.forEach((e) => {
           for (let p = e.from; p <= e.to; p += 38) {
