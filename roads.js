@@ -127,15 +127,16 @@ window.HorizonRoads = (() => {
       endFlareHalfW: 7.4,
       endFlareLen: 32,
       minBarrierY: 0.45,
-      segs: 64,
+      segs: 68,
       barriers: true,
       neonIdx: 1,
       piers: true,
       startMerge: { side: 1, taperLen: 48, parallelLen: 30, axis: "z", edgeCoord: -62.8, dir: 1 },
       analyticDist(d, total) {
         if (d <= 118) return 22.0;
-        if (d >= total - 52) return 0.0;
-        return 22.0 * (1 - smooth01((d - 118) / (total - 170)));
+        if (d < 375) return 22.0 - 13.0 * smooth01((d - 118) / 257);
+        if (d >= total - 20) return 0.0;
+        return 9.0 * (1 - smooth01((d - 375) / (total - 395)));
       },
       pts: [
         [-57.8, 22.0, 685],
@@ -143,10 +144,12 @@ window.HorizonRoads = (() => {
         [-57.8, 22.0, 758],
         [-56.2, 22.0, 770],
         [-38.0, 22.0, 804],
-        [35.0, 17.5, 864],
-        [145.0, 10.5, 882],
-        [226.0, 3.2, 892],
-        [258.0, 0.0, 916],
+        [35.0, 18.5, 858],
+        [140.0, 12.0, 860],
+        [195.0, 9.0, 862],
+        [242.0, 4.8, 878],
+        [258.0, 1.4, 910],
+        [260.0, 0.0, 932],
         [260.0, 0.0, 950],
       ],
       gpsConnectStart: "sky_ns_m",
@@ -225,16 +228,16 @@ window.HorizonRoads = (() => {
       tubeMaxZ: -380,
       analyticY(z) {
         if (z >= -300 || z <= -828) return 0.0;
-        if (z > -395) return -7.5 * smooth01((-300 - z) / 95);
-        if (z >= -755) return -7.5;
-        return -7.5 + 7.5 * smooth01((-755 - z) / 73);
+        if (z > -395) return -9.5 * smooth01((-300 - z) / 95);
+        if (z >= -755) return -9.5;
+        return -9.5 + 9.5 * smooth01((-755 - z) / 73);
       },
       pts: [
         [1540, 0.0, -280],
         [1530, 0.0, -298],
-        [1530, -7.5, -395],
-        [1530, -7.5, -580],
-        [1530, -7.5, -755],
+        [1530, -9.5, -395],
+        [1530, -9.5, -580],
+        [1530, -9.5, -755],
         [1530, 0.0, -830],
         [1520, 0.0, -844],
       ],
@@ -250,7 +253,8 @@ window.HorizonRoads = (() => {
       segs: 90,
       barriers: true,
       lowGuardrail: true,
-      piers: false,
+      piers: true,
+      minPierY: 1.5,
       pts: [
         [-300, 0.0, -1020],
         [-332, 0.0, -1020],
@@ -442,7 +446,8 @@ window.HorizonRoads = (() => {
       segs: 64,
       barriers: true,
       lowGuardrail: true,
-      piers: false,
+      piers: true,
+      minPierY: 1.5,
       pts: [
         [-620, 0.0, -2780],
         [-620, 0.0, -2814],
@@ -468,10 +473,11 @@ window.HorizonRoads = (() => {
       segs: 72,
       barriers: true,
       lowGuardrail: true,
-      piers: false,
+      piers: true,
+      minPierY: 1.5,
       pts: [
-        [4220, 0.0, 1860],
-        [4320, 0.0, 1875],
+        [4340, 0.0, 1860],
+        [4345, 0.0, 1900],
         [4435, 0.8, 2060],
         [4472, 1.8, 2380],
         [4430, 1.4, 2740],
@@ -492,6 +498,8 @@ window.HorizonRoads = (() => {
       halfW: 7.8,
       segs: 76,
       barriers: false,
+      piers: true,
+      minPierY: 1.5,
       pts: [
         [-3620, 0.0, 1960],
         [-3720, 0.0, 1978],
@@ -1621,7 +1629,7 @@ window.HorizonRoads = (() => {
         const gx = mx + midRx * centerShift;
         const gz = mz + midRz * centerShift;
 
-        if (my > 1.35 && actualW > 0.75) {
+        if ((my > 1.35 || (cfg.kind === "bridge" && my > 0.15)) && actualW > 0.75) {
           girderBatch.push({
             x: gx,
             y: my - 1.15,
@@ -1663,16 +1671,12 @@ window.HorizonRoads = (() => {
           }
 
           if (cfg.piers && my > (cfg.minPierY !== undefined ? cfg.minPierY : 5.2) && actualW > cfg.halfW * 1.5 && i % 5 === 2) {
-            const onStreet = isOnFlatRoad && isOnFlatRoad(gx, gz);
-            const onLowerBridge =
-              (Math.abs(gx) < 16 && gz > 370 && gz < 650) ||
-              (Math.abs(gx - 1280) < 16 && gz > 350 && gz < 650) ||
-              (Math.abs(gz) < 16 && gx > 310 && gx < 970) ||
-              (Math.abs(gx + 72) < 15 && gz > -230 && gz < 1190) ||
-              (Math.abs(gz - 60) < 15 && gx > -965 && gx < 205);
             const pierTop = Math.min(a.y, b.y) - 1.35;
             const pierBot = -4.0;
-            if (!onStreet && !onLowerBridge && pierTop > pierBot + 1.0) {
+            const blockedBelow =
+              overlapsAnyRoad(cfg.id, gx, 0, gz, 2.4) ||
+              overlapsAnyRoad(cfg.id, gx, pierTop * 0.5, gz, 2.4);
+            if (!blockedBelow && pierTop > pierBot + 1.0) {
               pierBatch.push({ x: gx, y: (pierTop + pierBot) * 0.5, z: gz, sx: 1.5, sy: pierTop - pierBot, sz: 1.5, rx: 0, ry: 0, rz: 0 });
               addCircleCollider(gx, gz, 1.05, -2, pierTop, false);
             }
@@ -1733,7 +1737,7 @@ window.HorizonRoads = (() => {
           });
 
           if (inSubseaTube && i % 4 === 1) {
-            ceilingStripBatch.push({ x: mx, y: -1.15, z: mz, sx: 4.4, sy: 0.24, sz: 3.2, rx: 0, ry: yaw, rz: 0 });
+            ceilingStripBatch.push({ x: mx, y: -3.15, z: mz, sx: 4.4, sy: 0.24, sz: 3.2, rx: 0, ry: yaw, rz: 0 });
           }
         }
       }
@@ -1765,7 +1769,7 @@ window.HorizonRoads = (() => {
         const archGeo = new THREE.CylinderGeometry(cfg.halfW + 1.25, cfg.halfW + 1.25, len, 24, 1, true, -Math.PI / 2, Math.PI);
         archGeo.rotateX(-Math.PI / 2);
         const tube = new THREE.Mesh(archGeo, tubeArchMat);
-        tube.position.set(1530, -7.5, midZ);
+        tube.position.set(1530, -9.5, midZ);
         tube.scale.set(1.0, 0.66, 1.0);
         scene.add(tube);
 

@@ -7584,7 +7584,7 @@
       }
       return surf;
     }
-    return world.sampleSurface(px, pz, 38, heading);
+    return world.sampleSurface(px, pz, 60, heading);
   }
 
   if (btnMapWarp) {

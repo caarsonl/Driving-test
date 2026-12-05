@@ -347,7 +347,7 @@ window.HorizonWorld = (() => {
 
   function isPointInTunnel(x, z, y = 0) {
     const T = CONFIG.TUNNEL;
-    if (Math.abs(x - T.x) <= T.halfW + 1.8 && z <= T.startZ && z >= T.endZ) return true;
+    if (y < T.height + 2.0 && Math.abs(x - T.x) <= T.halfW + 1.8 && z <= T.startZ && z >= T.endZ) return true;
     if (y < -2.0 && x >= 1515 && x <= 1545 && z >= -784 && z <= -374) return true;
     return false;
   }
@@ -3300,8 +3300,16 @@ window.HorizonWorld = (() => {
       const id = isl.maxZ - isl.minZ;
       const icx = (isl.minX + isl.maxX) * 0.5;
       const icz = (isl.minZ + isl.maxZ) * 0.5;
-      addSeawallBox(icx, isl.minZ, iw + 2.4, 2.6);
-      addSeawallBox(icx, isl.maxZ, iw + 2.4, 2.6);
+      const addSeawallXWithGap = (zEdge, gapMinX, gapMaxX) => {
+        const w1 = gapMinX - (isl.minX - 1.2);
+        const w2 = (isl.maxX + 1.2) - gapMaxX;
+        if (w1 > 0.5) addSeawallBox((isl.minX - 1.2 + gapMinX) * 0.5, zEdge, w1, 2.6);
+        if (w2 > 0.5) addSeawallBox((gapMaxX + isl.maxX + 1.2) * 0.5, zEdge, w2, 2.6);
+      };
+      if (isl.id === "palm") addSeawallXWithGap(isl.minZ, 1518, 1542);
+      else addSeawallBox(icx, isl.minZ, iw + 2.4, 2.6);
+      if (isl.id === "solara") addSeawallXWithGap(isl.maxZ, 1518, 1542);
+      else addSeawallBox(icx, isl.maxZ, iw + 2.4, 2.6);
       addSeawallBox(isl.minX, icz, 2.6, id + 2.4);
       addSeawallBox(isl.maxX, icz, 2.6, id + 2.4);
     });
@@ -3542,6 +3550,7 @@ window.HorizonWorld = (() => {
     [
       [1080, 0, HIGHWAY_WIDTH + 0.6], [1080, -280, ROAD_WIDTH + 0.8], [1080, 260, ROAD_WIDTH + 0.8],
       [1280, 0, HIGHWAY_WIDTH + 0.8], [1280, -280, HIGHWAY_WIDTH + 0.6], [1280, 260, HIGHWAY_WIDTH + 0.6],
+      [1280, 330, HIGHWAY_WIDTH + 0.6],
       [1540, 0, HIGHWAY_WIDTH + 0.6], [1540, -280, ROAD_WIDTH + 0.8], [1190, -280, ROAD_WIDTH + 0.6],
     ].forEach(([ix, iz, sz]) => addIntersection(ix, iz, sz));
 
@@ -3640,12 +3649,12 @@ window.HorizonWorld = (() => {
     addFlatRoad("z", 740, 2220, 2720, ROAD_WIDTH, 0.032, false, "concrete");
     addFlatRoad("z", 1480, 2220, 2720, ROAD_WIDTH, 0.032, false, "concrete");
     [
-      [-1080, 2220], [-1080, 2460], [-1080, 2720],
-      [-860, 2220], [-860, 2460], [-860, 2720],
-      [0, 2220], [0, 2460], [0, 2720],
-      [740, 2220], [740, 2460], [740, 2720],
-      [1480, 2220], [1480, 2460], [1480, 2720],
-    ].forEach(([ix, iz]) => addIntersection(ix, iz, iz === 2460 ? 36.4 : HIGHWAY_WIDTH + 0.6));
+      [-1080, 2220], [-1080, 2720],
+      [-860, 2220], [-860, 2720],
+      [0, 2220], [0, 2720],
+      [740, 2220], [740, 2720],
+      [1480, 2220], [1480, 2720],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
     // 9) Redrock Desert Highways + Compacted Dirt Canyon Roads + South Bridge Approach
     addFlatRoad("z", 2440, -1360, 840, HIGHWAY_WIDTH, 0.038, true);
@@ -5434,10 +5443,9 @@ window.HorizonWorld = (() => {
       hk_kln_w_m: [7480, 620], hk_kln_n_m: [7760, 620], hk_kln_m_m: [8040, 620], hk_kln_t_m: [8520, 620], hk_kln_e_m: [8720, 620],
       hk_kln_w_h: [7480, 1120], hk_kln_n_h: [7760, 1120], hk_kln_m_h: [8040, 1120], hk_kln_t_h: [8520, 1120], hk_kln_e_h: [8720, 1120],
       hk_kln_w_s: [7480, 1320], hk_kln_n_s: [7760, 1320], hk_kln_m_s: [8040, 1320], hk_kln_t_s: [8520, 1320], hk_kln_e_s: [8720, 1320],
-      hk_isl_w_n: [7480, 1960], hk_isl_c_n: [7760, 1960], hk_isl_m_n: [8040, 1960], hk_isl_e_n: [8720, 1960],
-      hk_isl_w_m: [7480, 2280], hk_isl_c_m: [7760, 2280], hk_isl_m_m: [8040, 2280], hk_isl_e_m: [8720, 2280],
-      hk_isl_w_p: [7480, 2720], hk_isl_c_p: [7760, 2720], hk_isl_m_p: [8040, 2720], hk_isl_e_p: [8720, 2720],
-      hk_isl_w_s: [7480, 3180], hk_isl_c_s: [7760, 3180], hk_isl_m_s: [8040, 3180], hk_isl_e_s: [8720, 3180],
+      hk_isl_w_n: [7480, 1960], hk_isl_m_n: [8040, 1960], hk_isl_e_n: [8720, 1960],
+      hk_isl_w_m: [7480, 2280], hk_isl_m_m: [8040, 2280], hk_isl_e_m: [8720, 2280],
+      hk_isl_w_s: [7480, 3180], hk_isl_m_s: [8040, 3180], hk_isl_e_s: [8720, 3180],
       hk_nt_w_s: [7240, -840], hk_nt_n_s: [7760, -840], hk_nt_c_s: [8220, -840], hk_nt_t_s: [8520, -840], hk_nt_e_s: [8880, -840],
       hk_nt_w_m: [7240, -1360], hk_nt_n_m: [7760, -1360], hk_nt_c_m: [8220, -1360], hk_nt_t_m: [8520, -1360], hk_nt_e_m: [8880, -1360],
       hk_nt_w_n: [7240, -1940], hk_nt_n_n: [7760, -1940], hk_nt_c_n: [8220, -1940], hk_nt_t_n: [8520, -1940], hk_nt_e_n: [8880, -1940],
@@ -5567,17 +5575,16 @@ window.HorizonWorld = (() => {
       ["hk_kln_w_n", "hk_kln_n_n"], ["hk_kln_n_n", "hk_kln_m_n"], ["hk_kln_m_n", "hk_kln_t_n"], ["hk_kln_t_n", "hk_kln_e_n"],
       ["hk_kln_w_h", "hk_kln_n_h"], ["hk_kln_n_h", "hk_kln_m_h"], ["hk_kln_m_h", "hk_kln_t_h"], ["hk_kln_t_h", "hk_kln_e_h"],
       ["hk_kln_w_s", "hk_kln_n_s"], ["hk_kln_n_s", "hk_kln_m_s"], ["hk_kln_m_s", "hk_kln_t_s"], ["hk_kln_t_s", "hk_kln_e_s"],
+      ["hk_kln_n_n", "hk_kln_n_m"], ["hk_kln_n_m", "hk_kln_n_h"],
       ["hk_kln_w_h", "hk_kln_w_s"], ["hk_kln_m_h", "hk_kln_m_s"],
       ["hk_kln_e_n", "hk_kln_e_m"], ["hk_kln_e_m", "hk_kln_e_h"], ["hk_kln_e_h", "hk_kln_e_s"],
       ["hk_kln_w_s", "hk_isl_w_n"], ["hk_kln_m_s", "hk_isl_m_n"], ["hk_kln_e_s", "hk_isl_e_n"], // 3 Victoria Harbour Crossings
-      ["hk_isl_w_n", "hk_isl_c_n"], ["hk_isl_c_n", "hk_isl_m_n"], ["hk_isl_m_n", "hk_isl_e_n"],
-      ["hk_isl_w_m", "hk_isl_c_m"], ["hk_isl_c_m", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_e_m"],
-      ["hk_isl_w_p", "hk_isl_c_p"], ["hk_isl_c_p", "hk_isl_m_p"], ["hk_isl_m_p", "hk_isl_e_p"],
-      ["hk_isl_w_s", "hk_isl_c_s"], ["hk_isl_c_s", "hk_isl_m_s"], ["hk_isl_m_s", "hk_isl_e_s"],
-      ["hk_isl_w_n", "hk_isl_w_m"], ["hk_isl_w_m", "hk_isl_w_p"], ["hk_isl_w_p", "hk_isl_w_s"],
-      ["hk_isl_c_n", "hk_isl_c_m"], ["hk_isl_c_m", "hk_isl_c_p"], ["hk_isl_c_p", "hk_isl_c_s"],
-      ["hk_isl_m_n", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_m_p"], ["hk_isl_m_p", "hk_isl_m_s"],
-      ["hk_isl_e_n", "hk_isl_e_m"], ["hk_isl_e_m", "hk_isl_e_p"], ["hk_isl_e_p", "hk_isl_e_s"],
+      ["hk_isl_w_n", "hk_isl_m_n"],
+      ["hk_isl_w_m", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_e_m"],
+      ["hk_isl_w_s", "hk_isl_m_s"], ["hk_isl_m_s", "hk_isl_e_s"],
+      ["hk_isl_w_n", "hk_isl_w_m"], ["hk_isl_w_m", "hk_isl_w_s"],
+      ["hk_isl_m_n", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_m_s"],
+      ["hk_isl_e_n", "hk_isl_e_m"], ["hk_isl_e_m", "hk_isl_e_s"],
       ["hk_kln_n_n", "hk_nt_n_s"], ["hk_kln_t_n", "hk_nt_t_s"], // Lion Rock & Tate's Cairn Bridges
       ["hk_nt_w_s", "hk_nt_n_s"], ["hk_nt_n_s", "hk_nt_c_s"], ["hk_nt_c_s", "hk_nt_t_s"], ["hk_nt_t_s", "hk_nt_e_s"],
       ["hk_nt_w_m", "hk_nt_n_m"], ["hk_nt_n_m", "hk_nt_c_m"], ["hk_nt_c_m", "hk_nt_t_m"], ["hk_nt_t_m", "hk_nt_e_m"],
@@ -5633,6 +5640,17 @@ window.HorizonWorld = (() => {
           }
         }
       }
+      if (x >= VIADUCT.eastStartX - 2 && x <= VIADUCT.curveCX + 2 && Math.abs(z + 1140) <= VIADUCT.halfW + pad) {
+        if (Math.abs(y - evalEastViaduct(x).h) < 4.2) return true;
+      }
+      if (z >= VIADUCT.curveCZ - 2 && z <= VIADUCT.southEndZ + 2 && Math.abs(x - 1280) <= VIADUCT.halfW + pad) {
+        if (Math.abs(y - evalSouthViaduct(z).h) < 4.2) return true;
+      }
+      if (x >= VIADUCT.curveCX - 2 && z <= VIADUCT.curveCZ + 2) {
+        const rDist = Math.hypot(x - VIADUCT.curveCX, z - VIADUCT.curveCZ);
+        if (Math.abs(rDist - VIADUCT.curveR) <= VIADUCT.halfW + pad && Math.abs(y - VIADUCT.deckH) < 4.2) return true;
+      }
+      if (isPointInTunnel(x, z, y)) return true;
       return false;
     }
 
@@ -6076,10 +6094,17 @@ window.HorizonWorld = (() => {
         if (cx >= SKYWAY_SOLARA.rampUpStart - 4 && cx <= SKYWAY_SOLARA.rampDownEnd + 4 && Math.abs(cz - SKYWAY_SOLARA.coord) <= SKYWAY_SOLARA.halfW + hd + 1.8) {
           if (evalSkywayDeck(cx, SKYWAY_SOLARA).h < 6.5) return false;
         }
-        // Clear Drive-In Landmark driveway entries (Spiral Garage & Car Washes)
+        // Clear Drive-In Landmark driveway entries (Spiral Garage, Car Washes, Toll Plaza & all 6 Tire Garages)
         if (cx + hw > -196 && cx - hw < -183 && cz + hd > -254 && cz - hd < -238) return false;
         if (cx + hw > 77 && cx - hw < 93 && cz + hd > -254 && cz - hd < -238) return false;
         if (cx + hw > 1172 && cx - hw < 1188 && cz + hd > -294 && cz - hd < -278) return false;
+        if (cx + hw > 296 && cx - hw < 320 && cz + hd > -16 && cz - hd < 16) return false;
+        if (cx + hw > -94 && cx - hw < -76 && cz + hd > -298 && cz - hd < -244) return false;
+        if (cx + hw > 231 && cx - hw < 249 && cz + hd > 948 && cz - hd < 1007) return false;
+        if (cx + hw > -749 && cx - hw < -731 && cz + hd > 278 && cz - hd < 337) return false;
+        if (cx + hw > 1371 && cx - hw < 1389 && cz + hd > -338 && cz - hd < -278) return false;
+        if (cx + hw > 8371 && cx - hw < 8389 && cz + hd > 2228 && cz - hd < 2282) return false;
+        if (cx + hw > 7911 && cx - hw < 7929 && cz + hd > 568 && cz - hd < 626) return false;
         // Clear stunt ramps & existing sidewalks
         for (let r = 0; r < ramps.length; r++) {
           if (Math.abs(cx - ramps[r].x) < 15 && Math.abs(cz - ramps[r].z) < 15) return false;
@@ -6091,6 +6116,8 @@ window.HorizonWorld = (() => {
       // 1) Generate raised paved sidewalks & curb stones along both sides of every city street
       for (let i = 0; i < flatRoadRects.length; i++) {
         const r = flatRoadRects[i];
+        if (r.surfaceType === "DIRT" || r.surfaceType === "SNOW" || r.surfaceType === "BOARDWALK") continue;
+        if (r.minX > 4900) continue; // Hong Kong builds its own sidewalks & railings
         const rw = r.maxX - r.minX;
         const rd = r.maxZ - r.minZ;
         const isNS = rd >= rw;
@@ -6171,6 +6198,9 @@ window.HorizonWorld = (() => {
       for (let i = 0; i < intersectionsList.length; i++) {
         const it = intersectionsList[i];
         if (!isOnIslandLand(it.x, it.z) || isPointInTunnel(it.x, it.z, 0)) continue;
+        if (it.x > 4900 || Math.abs(it.z - 2460) < 24) continue; // HK uses yellow crossings; no crosswalks on airport runway
+        const interRoad = getFlatRoadAt(it.x, it.z);
+        if (interRoad && (interRoad.surfaceType === "DIRT" || interRoad.surfaceType === "SNOW" || interRoad.surfaceType === "BOARDWALK")) continue;
 
         const armOffX = it.patchW * 0.5 + 1.85;
         const armOffZ = it.patchD * 0.5 + 1.85;
@@ -7262,12 +7292,12 @@ window.HorizonWorld = (() => {
 
     // Dramatic Snow-Capped Glacier Peaks along the Northern Rim (clear of Z = -2780 expressway)
     [-920, -420, 180, 780, 1340].forEach((gx, idx) => {
-      const mtnR = 78 + (idx % 3) * 14;
+      const mtnR = 76 + (idx % 3) * 12;
       const mtnH = 155 + (idx % 3) * 35;
-      const mtn = createSculptedMountainMesh(mtnR, mtnH, gx, -2980, true);
-      mtn.position.set(gx, -4, -2980);
+      const mtn = createSculptedMountainMesh(mtnR, mtnH, gx, -3060, true);
+      mtn.position.set(gx, -4, -3060);
       scene.add(mtn);
-      addCircleCollider(gx, -2980, mtnR * 0.85, -4, mtnH, false);
+      addCircleCollider(gx, -3060, mtnR * 0.85, -4, mtnH, false);
     });
 
     // 11) Emerald Coast & Historic Old Town (Mediterranean Villas, Heritage Brick Old Town & Coastal Resorts)
