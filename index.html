@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=29" />
 </head>
 <body>
   <div id="canvas-container"></div>
   <div id="flash-overlay"></div>
   <div id="tunnel-overlay"></div>
   <div id="event-banner"></div>
+  <div id="combo-pill" class="hidden"></div>
 
   <!-- Floating HUD Layout Drag-Edit Bar -->
   <div id="hud-edit-bar" class="hidden">
@@ -188,8 +189,23 @@
     <div id="garage-backdrop" class="modal-backdrop"></div>
     <div class="modal-card garage-card">
       <div class="modal-header">
-        <h2>VEHICLE GARAGE</h2>
+        <div class="garage-hdr-left">
+          <h2>VEHICLE GARAGE</h2>
+          <span id="garage-count-pill" class="garage-count-pill">26 / 26</span>
+        </div>
         <button id="btn-garage-close" class="modal-close">✕</button>
+      </div>
+
+      <div class="garage-toolbar">
+        <input id="garage-search" class="garage-search" type="search" placeholder="Search vehicle, class, or speed..." autocomplete="off" />
+        <div class="garage-filter-bar">
+          <button class="garage-cat-btn active" data-gcat="all">ALL</button>
+          <button class="garage-cat-btn" data-gcat="street">STREET & GT</button>
+          <button class="garage-cat-btn" data-gcat="track">TRACK & HYPER</button>
+          <button class="garage-cat-btn" data-gcat="offroad">OFF-ROAD</button>
+          <button class="garage-cat-btn" data-gcat="utility">UTILITY & EV</button>
+          <button class="garage-cat-btn" data-gcat="air">AIRCRAFT</button>
+        </div>
       </div>
 
       <div class="garage-grid">
@@ -226,6 +242,7 @@
           <div class="garage-title-row">
             <h3 id="spec-car-name">Veridian GT</h3>
             <div class="garage-title-actions">
+              <button id="btn-garage-random" class="factory-btn" title="Randomize paint, finish & livery">🎲 RANDOM</button>
               <button id="btn-factory-style" class="factory-btn" title="Apply vehicle signature factory paint, finish & livery">FACTORY STYLE</button>
               <button id="btn-wash-car" class="wash-btn" title="Wash dirt & mud off vehicle">WASH CAR</button>
             </div>
@@ -271,6 +288,7 @@
               <button class="swatch" data-color="#ec4899" data-name="Neon Magenta" style="background:#ec4899"></button>
               <button class="swatch" data-color="#f8fafc" data-name="Glacier White" style="background:#f8fafc"></button>
               <button class="swatch" data-color="#1e293b" data-name="Midnight Slate" style="background:#1e293b"></button>
+              <label class="swatch custom-swatch" title="Custom Paint Color"><input id="garage-custom-color" type="color" value="#e11d48" /><span>+</span></label>
             </div>
 
             <div class="paint-header">
@@ -314,7 +332,8 @@
             </div>
           </div>
 
-          <button id="btn-garage-drive" class="primary-action-btn">DRIVE VEHICLE</button>
+          <div id="garage-tire-summary" class="garage-tire-summary">TIRES: MEDIUM SPORT · 100% HEALTH (Drive into any 🔧 World Tire Garage to swap)</div>
+          <button id="btn-garage-drive" class="primary-action-btn garage-drive-sticky">DRIVE VEHICLE</button>
         </div>
       </div>
     </div>
@@ -780,6 +799,6 @@
   <script src="world.js?v=33"></script>
   <script src="cars.js?v=32"></script>
   <script src="controls.js?v=33"></script>
-  <script src="game.js?v=35"></script>
+  <script src="game.js?v=36"></script>
 </body>
 </html>

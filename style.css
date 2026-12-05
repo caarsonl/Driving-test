@@ -2763,3 +2763,144 @@ body.touch-mode .tire-deg-badge {
   padding: 1px 4px;
   white-space: nowrap;
 }
+
+
+/* Upgraded Garage UI + Combo Pill */
+.garage-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.garage-count-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.garage-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.garage-search {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 9px;
+  padding: 8px 12px;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.garage-search:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.garage-filter-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.garage-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.garage-cat-btn {
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+}
+
+.garage-cat-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.car-option.garage-hidden {
+  display: none;
+}
+
+.custom-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: conic-gradient(#ef4444, #f59e0b, #10b981, #38bdf8, #a855f7, #ef4444);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.custom-swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.custom-swatch span {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.garage-tire-summary {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.garage-drive-sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+#combo-pill {
+  position: fixed;
+  top: 136px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.88);
+  border: 1.5px solid #f59e0b;
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+body.touch-mode #combo-pill {
+  top: calc(max(8px, env(safe-area-inset-top)) + 296px);
+  font-size: 11px;
+  padding: 4px 12px;
+}

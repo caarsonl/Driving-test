@@ -1593,6 +1593,7 @@
       tireDegEnabled: true,
       tireDegRate: 1,
       tireCompound: "medium",
+      speedTrapRecords: {},
       speedUnit: "KM/H",
       guiConfig: createDefaultGuiConfig(),
       cars: {},
@@ -1621,6 +1622,7 @@
         tireDegEnabled: parsed.tireDegEnabled !== undefined ? Boolean(parsed.tireDegEnabled) : true,
         tireDegRate: [1, 2, 4].includes(parsed.tireDegRate) ? parsed.tireDegRate : 1,
         tireCompound: TIRE_COMPOUNDS[parsed.tireCompound] ? parsed.tireCompound : "medium",
+        speedTrapRecords: parsed.speedTrapRecords && typeof parsed.speedTrapRecords === "object" ? parsed.speedTrapRecords : {},
         speedUnit: parsed.speedUnit === "MPH" ? "MPH" : parsed.speedUnit === "KTS" ? "KTS" : "KM/H",
         guiConfig: sanitizeGuiConfig(parsed.guiConfig),
         cars: cleanCars,
@@ -3614,13 +3616,23 @@
     bodyMat.color.set(hex);
     bodyShaderUniforms.uPearlColor.value.copy(computePearlShiftColor(hex));
 
+    let matchedPreset = false;
     document.querySelectorAll(".swatch").forEach((sw) => {
+      if (!sw.dataset.color) return;
       const match = sw.dataset.color.toLowerCase() === hex.toLowerCase();
       sw.classList.toggle("selected", match);
       if (match) {
+        matchedPreset = true;
         document.getElementById("paint-name").textContent = sw.dataset.name;
       }
     });
+    const customSw = document.querySelector(".custom-swatch");
+    const customInp = document.getElementById("garage-custom-color");
+    if (customSw) customSw.classList.toggle("selected", !matchedPreset);
+    if (customInp && /^#[0-9a-fA-F]{6}$/.test(hex)) customInp.value = hex;
+    if (!matchedPreset) {
+      document.getElementById("paint-name").textContent = `Custom (${hex.toUpperCase()})`;
+    }
 
     if (persist) {
       getCarProfile(activeCarId).paintHex = hex;
@@ -3909,7 +3921,7 @@
     });
   });
 
-  document.querySelectorAll(".swatch").forEach((sw) => {
+  document.querySelectorAll(".swatch[data-color]").forEach((sw) => {
     sw.addEventListener("click", (e) => {
       e.currentTarget.blur();
       selectPaintColor(sw.dataset.color);
@@ -3958,6 +3970,68 @@
       showBanner(`FACTORY STYLE: ${activeSpec.name.toUpperCase()}`);
     });
   }
+
+  const randomGarageBtn = document.getElementById("btn-garage-random");
+  if (randomGarageBtn) {
+    randomGarageBtn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      const cols = ["#e11d48", "#f97316", "#f59e0b", "#10b981", "#06b6d4", "#2563eb", "#7c3aed", "#ec4899", "#f8fafc", "#1e293b"];
+      const fins = ["gloss", "metallic", "matte", "satin", "chrome", "pearl"];
+      const livs = ["clean", "dual", "center", "twotone", "side"];
+      const accs = ["#f8fafc", "#0f172a", "#facc15", "#ef4444", "#38bdf8", "#22c55e"];
+      selectPaintColor(cols[Math.floor(Math.random() * cols.length)], true);
+      selectPaintFinish(fins[Math.floor(Math.random() * fins.length)], true);
+      selectLivery(livs[Math.floor(Math.random() * livs.length)], true);
+      selectAccentColor(accs[Math.floor(Math.random() * accs.length)], true);
+      audio.playChime(523, 880);
+    });
+  }
+
+  const customColorInput = document.getElementById("garage-custom-color");
+  if (customColorInput) {
+    customColorInput.addEventListener("input", (e) => {
+      selectPaintColor(e.target.value, true);
+    });
+  }
+
+  let activeGarageCat = "all";
+  let garageSearchQuery = "";
+  function filterGarageList() {
+    const q = garageSearchQuery.trim().toLowerCase();
+    let shown = 0;
+    const allOpts = document.querySelectorAll(".car-option");
+    allOpts.forEach((btn) => {
+      const id = btn.dataset.car;
+      let cat = "street";
+      if (["bushplane", "fighterjet"].includes(id)) cat = "air";
+      else if (["supercar", "formula", "lmp", "gt3", "hyper", "chiron", "jesko", "evhyper", "vision", "jetcar"].includes(id)) cat = "track";
+      else if (["rally", "buggy", "suv", "pickup", "monster"].includes(id)) cat = "offroad";
+      else if (["ev", "police", "truck", "cybertruck"].includes(id)) cat = "utility";
+      const txt = btn.textContent.toLowerCase();
+      const matchCat = activeGarageCat === "all" || cat === activeGarageCat;
+      const matchSearch = !q || txt.includes(q) || id.includes(q);
+      const visible = matchCat && matchSearch;
+      btn.classList.toggle("garage-hidden", !visible);
+      if (visible) shown++;
+    });
+    const pill = document.getElementById("garage-count-pill");
+    if (pill) pill.textContent = `${shown} / ${allOpts.length}`;
+  }
+  const garageSearchEl = document.getElementById("garage-search");
+  if (garageSearchEl) {
+    garageSearchEl.addEventListener("input", (e) => {
+      garageSearchQuery = e.target.value || "";
+      filterGarageList();
+    });
+  }
+  document.querySelectorAll(".garage-cat-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      activeGarageCat = btn.dataset.gcat || "all";
+      document.querySelectorAll(".garage-cat-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      filterGarageList();
+    });
+  });
 
   document.getElementById("garage-backdrop").addEventListener("click", () => toggleGarage(false));
   document.getElementById("btn-garage-close").addEventListener("click", () => toggleGarage(false));
@@ -6213,7 +6287,8 @@
             } else if (sp.isAircraft && car.airTime > 1.8) {
               showBanner(`TOUCHDOWN · ${Math.round(Math.abs(car.vy) * 197)} FPM · FLIGHT ${car.airTime.toFixed(1)}S`);
             } else if (!sp.isAircraft && car.airTime > 0.55) {
-              showBanner(`AIR TIME ${car.airTime.toFixed(1)}S!`);
+              const airDist = car.airStartX !== undefined ? Math.round(Math.hypot(car.x - car.airStartX, car.z - car.airStartZ)) : 0;
+              showBanner(airDist > 10 ? `🚀 BIG AIR: ${airDist}M · ${car.airTime.toFixed(1)}S!` : `🚀 AIR TIME ${car.airTime.toFixed(1)}S!`);
             }
           }
         }
@@ -6230,6 +6305,7 @@
         car.inWater = latestSurf.overWater;
         car.airTime = 0;
       } else {
+        if (car.grounded) { car.airStartX = car.x; car.airStartZ = car.z; }
         car.grounded = false;
         car.inWater = false;
         car.airTime += subDt;
@@ -8440,7 +8516,70 @@
     speedoNeedsRedraw = true;
     hudCache.speed = -1;
     if (activeSpeedoStyle !== "modern" && typeof car !== "undefined" && typeof activeSpec !== "undefined") {
-      const unitMult = getSpeedUnitMult(activeSpeedUnit);
+      const comboPillEl = document.getElementById("combo-pill");
+    if (!activeSpec.isAircraft) {
+      const kmhNow = Math.hypot(car.vx, car.vz) * 3.6;
+      // 1) 8 Speed Trap Radar Cameras
+      if (world.speedTraps && kmhNow >= 80) {
+        for (let ti = 0; ti < world.speedTraps.length; ti++) {
+          const st = world.speedTraps[ti];
+          if (st.cooldown <= 0 && Math.hypot(car.x - st.x, car.z - st.z) < 22) {
+            st.cooldown = 6.5;
+            st.flashTimer = 0.28;
+            if (flashOverlay) {
+              flashOverlay.style.opacity = "0.45";
+              setTimeout(() => { flashOverlay.style.opacity = "0"; }, 90);
+            }
+            const spdInt = Math.round(kmhNow);
+            const recs = profileStore.speedTrapRecords || (profileStore.speedTrapRecords = {});
+            const prevBest = recs[st.id] || 0;
+            const isRec = spdInt > prevBest;
+            if (isRec) {
+              recs[st.id] = spdInt;
+              saveProfile();
+            }
+            audio.playChime(isRec ? 1046 : 784, isRec ? 1396 : 987);
+            showBanner(`📸 ${st.name}: ${spdInt} KM/H${isRec ? " — NEW RECORD!" : ` (BEST ${prevBest})`}`);
+            break;
+          }
+        }
+      }
+      // 2) Interactive Gas / EV Service Hubs
+      if (world.serviceHubs && kmhNow < 14) {
+        car._hubCooldown = Math.max(0, (car._hubCooldown || 0) - 0.016);
+        if (car._hubCooldown <= 0) {
+          for (let hi = 0; hi < world.serviceHubs.length; hi++) {
+            const hub = world.serviceHubs[hi];
+            if (Math.hypot(car.x - hub.x, car.z - hub.z) < hub.r) {
+              car._hubCooldown = 8.0;
+              car.nitro = 100;
+              if (car.tireTemp) car.tireTemp = car.tireTemp.map(() => 42);
+              audio.playChime(659, 987);
+              showBanner(`⚡ ${hub.name}: NITRO 100% & TIRES COOLED!`);
+              break;
+            }
+          }
+        }
+      }
+      // 3) Live Drift Combo Score
+      const isDriftingNow = car.grounded && kmhNow > 32 && Math.abs(car.slipAngle || 0) > 0.22;
+      if (isDriftingNow) {
+        car._driftScore = (car._driftScore || 0) + kmhNow * 0.45;
+        car._driftHold = 1.4;
+      } else if ((car._driftHold || 0) > 0) {
+        car._driftHold -= 0.016;
+        if (car._driftHold <= 0) car._driftScore = 0;
+      }
+      if (comboPillEl) {
+        const showDrift = (car._driftScore || 0) > 120 && (car._driftHold || 0) > 0;
+        comboPillEl.classList.toggle("hidden", !showDrift);
+        if (showDrift) comboPillEl.textContent = `🔥 DRIFT CHAIN: ${Math.round(car._driftScore).toLocaleString()} PTS`;
+      }
+    } else if (comboPillEl) {
+      comboPillEl.classList.add("hidden");
+    }
+
+    const unitMult = getSpeedUnitMult(activeSpeedUnit);
       const spd = Math.round(Math.hypot(car.vx || 0, car.vz || 0) * unitMult);
       const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
       const rpm = Math.round((car.rpm || 850) / 25) * 25;
@@ -11249,6 +11388,11 @@
     if (tireDegBadgeEl) {
       tireDegBadgeEl.textContent = enabled ? `DEG ${rate}x` : "DEG OFF";
       tireDegBadgeEl.classList.toggle("deg-off", !enabled);
+    }
+    const gTireEl = document.getElementById("garage-tire-summary");
+    if (gTireEl) {
+      const avgPct = enabled ? Math.round((car.tireHealth[0] + car.tireHealth[1] + car.tireHealth[2] + car.tireHealth[3]) * 25) : 100;
+      gTireEl.textContent = `TIRES: ${activeTc.name.toUpperCase()} · ${enabled ? `${avgPct}% HEALTH (DEG ${rate}x)` : "DEG OFF (100%)"} · Swap at any 🔧 World Tire Garage`;
     }
     const cornerIds = ["pit-h-fl", "pit-h-fr", "pit-h-rl", "pit-h-rr"];
     const barIds = ["pit-b-fl", "pit-b-fr", "pit-b-rl", "pit-b-rr"];

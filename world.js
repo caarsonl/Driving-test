@@ -4382,29 +4382,46 @@ window.HorizonWorld = (() => {
     });
 
     const peakData = [
-      { x: -118, z: -430, r: 96, h: 128 },
-      { x: 122, z: -445, r: 98, h: 138 },
-      { x: -162, z: -575, r: 124, h: 172 },
-      { x: 164, z: -590, r: 126, h: 182 },
-      { x: -116, z: -740, r: 98, h: 130 },
-      { x: 120, z: -735, r: 100, h: 138 },
+      { x: -158, z: -445, r: 92, h: 128 },
+      { x: 162, z: -455, r: 92, h: 138 },
+      { x: -192, z: -580, r: 112, h: 172 },
+      { x: 196, z: -595, r: 112, h: 182 },
+      { x: -156, z: -740, r: 92, h: 130 },
+      { x: 160, z: -735, r: 92, h: 138 },
       { x: 0, z: -475, r: 102, h: 118, yBase: 16.5 },
       { x: 0, z: -610, r: 116, h: 156, yBase: 16.5 },
       { x: 0, z: -745, r: 100, h: 124, yBase: 16.5 },
-      { x: -255, z: -545, r: 122, h: 126 },
-      { x: 258, z: -565, r: 124, h: 132 },
-      { x: -242, z: -715, r: 116, h: 114 },
-      { x: 246, z: -710, r: 118, h: 120 },
-      // Lower organic foothills sealing the tunnel flanks down to the shoreline
-      { x: -72, z: -395, r: 62, h: 56, noSnow: true },
-      { x: 74, z: -395, r: 62, h: 58, noSnow: true },
-      { x: -72, z: -825, r: 62, h: 54, noSnow: true },
-      { x: 74, z: -825, r: 62, h: 56, noSnow: true },
+      { x: -275, z: -545, r: 116, h: 126 },
+      { x: 278, z: -565, r: 116, h: 132 },
+      { x: -262, z: -715, r: 110, h: 114 },
+      { x: 266, z: -710, r: 110, h: 120 },
+      { x: -88, z: -420, r: 48, h: 54, noSnow: true },
+      { x: 90, z: -420, r: 48, h: 56, noSnow: true },
+      { x: -88, z: -805, r: 48, h: 52, noSnow: true },
+      { x: 90, z: -805, r: 48, h: 54, noSnow: true },
     ];
 
     peakData.forEach((pk) => {
       const yBase = pk.yBase || -4;
       const mtn = createSculptedMountainMesh(pk.r, pk.h, pk.x, pk.z, !pk.noSnow && pk.h > 105);
+      if (!pk.yBase) {
+        const pos = mtn.geometry.attributes.position;
+        for (let vi = 0; vi < pos.count; vi++) {
+          const lx = pos.getX(vi);
+          const ly = pos.getY(vi);
+          const lz = pos.getZ(vi);
+          const wx = pk.x + lx;
+          const wz = pk.z + lz;
+          if (ly + yBase < 19.5 && wz > -860 && wz < -365 && Math.abs(wx) < 25) {
+            pos.setX(vi, (wx >= 0 ? 25 : -25) - pk.x);
+          }
+          if (wz > -358 && pk.z < -360) {
+            pos.setZ(vi, -358 - pk.z);
+          }
+        }
+        pos.needsUpdate = true;
+        mtn.geometry.computeVertexNormals();
+      }
       mtn.position.set(pk.x, yBase, pk.z);
       scene.add(mtn);
 
@@ -6237,6 +6254,12 @@ window.HorizonWorld = (() => {
       if (cx + hw > -2370 && cx - hw < -2270 && cz + hd > 2170 && cz - hd < 2270) return false; // Obsidian EV/Gas Hub
       if (cx + hw > -370 && cx - hw < -310 && cz + hd > 150 && cz - hd < 210) return false; // Metro Helipad
       if (cx + hw > 3560 && cx - hw < 3720 && cz + hd > 3895 && cz - hd < 3975) return false; // Ferris Pier
+      if (cx + hw > -112 && cx - hw < -58 && cz + hd > -314 && cz - hd < -258) return false;
+      if (cx + hw > 213 && cx - hw < 267 && cz + hd > 967 && cz - hd < 1023) return false;
+      if (cx + hw > -767 && cx - hw < -713 && cz + hd > 297 && cz - hd < 353) return false;
+      if (cx + hw > 1353 && cx - hw < 1407 && cz + hd > -354 && cz - hd < -298) return false;
+      if (cx + hw > -1580 && cx - hw < 1280 && cz + hd > 2350 && cz - hd < 2570) return false;
+      if (cx + hw > 410 && cx - hw < 1560 && cz + hd > 710 && cz - hd < 1430) return false;
       return true;
     }
 
@@ -7275,7 +7298,7 @@ window.HorizonWorld = (() => {
     const farMtnInst = new THREE.InstancedMesh(farMtnGeo, farMtnMat, 72);
     for (let i = 0; i < 72; i++) {
       const a = (i / 72) * Math.PI * 2;
-      const rad = 4550 + (i % 4) * 280;
+      const rad = 5450 + (i % 4) * 320;
       const h = 155 + (i % 5) * 58;
       const w = 380 + (i % 3) * 130;
       dummy.position.set(420 + Math.cos(a) * rad, h * 0.5 - 4, Math.sin(a) * rad);
@@ -7587,6 +7610,276 @@ window.HorizonWorld = (() => {
     buildDriveInTireGarage(240, 995, "APEXIA GP PIT GARAGE", 950);
     buildDriveInTireGarage(-740, 325, "KUROSHIO NEON TIRE GARAGE", 280);
     buildDriveInTireGarage(1380, -326, "PALM MARINA TIRE GARAGE", -280);
+
+    // =========================================================================
+    // 12C. REAL-WORLD INFRASTRUCTURE, EVERYDAY STREET ITEMS & SPEED TRAPS
+    // =========================================================================
+    const speedTraps = [];
+    const serviceHubs = [
+      { x: -335, z: -120, r: 24, name: "METRO BAY EV & FUEL HUB" },
+      { x: 2650, z: -680, r: 24, name: "REDROCK DESERT FUEL & EV HUB" },
+      { x: 3140, z: 2240, r: 24, name: "EMERALD COAST EV & FUEL HUB" },
+      { x: -2320, z: 2220, r: 24, name: "OBSIDIAN AUTOBAHN FUEL HUB" },
+    ];
+    let lighthouseHead = null;
+
+    (() => {
+      const infraSteelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.34 });
+      const signWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x1e293b, emissiveIntensity: 0.35, roughness: 0.45 });
+      const glassOverpassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, roughness: 0.15, metalness: 0.45 });
+
+      function makeHighwaySignTex(line1, line2, bgHex = "#065f46") {
+        const c = document.createElement("canvas");
+        c.width = 512; c.height = 160;
+        const g = c.getContext("2d");
+        g.fillStyle = bgHex; g.fillRect(0, 0, 512, 160);
+        g.strokeStyle = "#f8fafc"; g.lineWidth = 8; g.strokeRect(8, 8, 496, 144);
+        g.fillStyle = "#ffffff"; g.font = "bold 44px Segoe UI, sans-serif"; g.textAlign = "center";
+        g.fillText(line1, 256, 68);
+        g.fillStyle = "#fde047"; g.font = "bold 30px Segoe UI, sans-serif";
+        g.fillText(line2, 256, 122);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const gantries = [
+        { x: 0, z: 340, ry: 0, span: 28, h: 8.6, l1: "APEXIA GP  ↓", l2: "SKYWAY · AIRPORT 2KM", bg: "#065f46" },
+        { x: 255, z: 0, ry: Math.PI / 2, span: 28, h: 8.8, l1: "GOLDEN BAY BRIDGE →", l2: "PALM MARINA · REDROCK", bg: "#065f46" },
+        { x: 0, z: -365, ry: 0, span: 26, h: 8.6, l1: "ALPINE TUNNEL  ↑", l2: "PINECREST · GLACIER PASS", bg: "#065f46" },
+        { x: -460, z: 720, ry: Math.PI / 2, span: 26, h: 8.6, l1: "KUROSHIO NEON ←", l2: "WESTPORT HARBOR", bg: "#1e3a8a" },
+        { x: -1620, z: 2460, ry: Math.PI / 2, span: 30, h: 9.0, l1: "OBSIDIAN AUTOBAHN", l2: "NO SPEED LIMIT · SPACEPORT", bg: "#7f1d1d" },
+        { x: 2050, z: 0, ry: Math.PI / 2, span: 26, h: 8.6, l1: "REDROCK DESERT →", l2: "DIRT STAGE · SOLAR FARM", bg: "#065f46" },
+      ];
+      gantries.forEach((gt) => {
+        const grp = new THREE.Group();
+        const half = gt.span * 0.5;
+        [-half, half].forEach((sx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, gt.h, 8), infraSteelMat);
+          post.position.set(sx, gt.h * 0.5, 0);
+          grp.add(post);
+        });
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(gt.span + 1.0, 0.65, 0.75), infraSteelMat);
+        truss.position.set(0, gt.h - 0.3, 0);
+        grp.add(truss);
+        const boardMat = new THREE.MeshStandardMaterial({
+          map: makeHighwaySignTex(gt.l1, gt.l2, gt.bg),
+          roughness: 0.42,
+          emissive: 0x0f172a,
+          emissiveIntensity: 0.35,
+        });
+        const board = new THREE.Mesh(new THREE.BoxGeometry(11.5, 3.5, 0.28), boardMat);
+        board.position.set(0, gt.h - 0.5, 0);
+        grp.add(board);
+        grp.position.set(gt.x, 0, gt.z);
+        grp.rotation.y = gt.ry;
+        scene.add(grp);
+      });
+
+      [
+        { x: 0, z: 62, span: 30 },
+        { x: 0, z: 835, span: 30 },
+      ].forEach((ov) => {
+        const grp = new THREE.Group();
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(ov.span, 0.65, 4.2), infraSteelMat);
+        deck.position.set(0, 6.4, 0);
+        grp.add(deck);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(ov.span, 0.25, 4.5), infraSteelMat);
+        roof.position.set(0, 9.6, 0);
+        grp.add(roof);
+        [-2.0, 2.0].forEach((gz) => {
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(ov.span - 1, 2.6, 0.14), glassOverpassMat);
+          glass.position.set(0, 8.0, gz);
+          grp.add(glass);
+        });
+        [-ov.span * 0.5, ov.span * 0.5].forEach((sx) => {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 9.8, 4.4), infraSteelMat);
+          tower.position.set(sx, 4.9, 0);
+          grp.add(tower);
+        });
+        grp.position.set(ov.x, 0, ov.z);
+        scene.add(grp);
+      });
+
+      const contCols = [0xdc2626, 0x2563eb, 0x059669, 0xd97706, 0x0891b2];
+      contCols.forEach((col, ci) => {
+        const cMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.72, metalness: 0.18 });
+        for (let row = 0; row < 2; row++) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.9, 2.6), cMat);
+          box.position.set(-2240 + ci * 14, 1.45 + row * 2.95, 110 + (ci % 2) * 8);
+          scene.add(box);
+          addAABB(box.position.x - 6.2, box.position.x + 6.2, box.position.z - 1.4, box.position.z + 1.4, 0, 6.2, true);
+        }
+      });
+      const craneMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.45 });
+      [-2280, -2195].forEach((cx) => {
+        const cg = new THREE.Group();
+        [-6, 6].forEach((lx) => {
+          [-8, 8].forEach((lz) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(1.4, 34, 1.4), craneMat);
+            leg.position.set(lx, 17, lz);
+            cg.add(leg);
+          });
+        });
+        const boom = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 52), craneMat);
+        boom.position.set(0, 34.5, -8);
+        cg.add(boom);
+        cg.position.set(cx, 0, 150);
+        scene.add(cg);
+      });
+
+      const lhGrp = new THREE.Group();
+      const lhBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.8, 4.0, 14), infraSteelMat);
+      lhBase.position.y = 2.0;
+      lhGrp.add(lhBase);
+      const redStripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+      for (let s = 0; s < 5; s++) {
+        const seg = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.2 - s * 0.42, 4.6 - s * 0.42, 6.2, 16),
+          s % 2 === 0 ? signWhiteMat : redStripeMat
+        );
+        seg.position.y = 7.0 + s * 6.2;
+        lhGrp.add(seg);
+      }
+      lighthouseHead = new THREE.Group();
+      lighthouseHead.position.y = 37.5;
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.2, 12), glassOverpassMat);
+      lighthouseHead.add(lantern);
+      const beaconMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 3.6 });
+      const beaconCore = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 3.2), beaconMat);
+      lighthouseHead.add(beaconCore);
+      lhGrp.add(lighthouseHead);
+      const lhCap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.6, 12), redStripeMat);
+      lhCap.position.y = 40.2;
+      lhGrp.add(lhCap);
+      lhGrp.position.set(4380, 0, 3960);
+      scene.add(lhGrp);
+      addCircleCollider(4380, 3960, 7.6, -2, 42, true);
+
+      const kioskMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+      const awningMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
+      [
+        { x: 640, z: -1168 },
+        { x: -1350, z: 2190 },
+        { x: 2410, z: 1650 },
+      ].forEach((rs) => {
+        const rg = new THREE.Group();
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(26, 0.2, 16), infraSteelMat);
+        pad.position.y = 0.08;
+        rg.add(pad);
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.4, 4.2), kioskMat);
+        booth.position.set(0, 1.8, -3.5);
+        rg.add(booth);
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.35, 2.4), awningMat);
+        awning.position.set(0, 3.2, -0.8);
+        rg.add(awning);
+        [-6.5, 6.5].forEach((tx) => {
+          const tbl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 1.4), woodMat);
+          tbl.position.set(tx, 0.52, 2.5);
+          rg.add(tbl);
+        });
+        rg.position.set(rs.x, 0, rs.z);
+        scene.add(rg);
+      });
+
+      const radarBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
+      const radarLocations = [
+        { x: 18, z: 165, name: "METRO BAY AVE RADAR" },
+        { x: 520, z: 14, name: "GOLDEN BAY BRIDGE RADAR" },
+        { x: 18, z: -610, name: "ALPINE TUNNEL RADAR" },
+        { x: 18, z: 860, name: "APEXIA BOULEVARD RADAR" },
+        { x: -640, z: 74, name: "KUROSHIO SKYWAY RADAR" },
+        { x: -1850, z: 2444, name: "OBSIDIAN AUTOBAHN SPEED TRAP" },
+        { x: 2460, z: -220, name: "REDROCK HIGHWAY RADAR" },
+        { x: 2880, z: 2444, name: "EMERALD COAST RADAR" },
+      ];
+      radarLocations.forEach((rl, idx) => {
+        const rGrp = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.2, 8), infraSteelMat);
+        pole.position.y = 2.6;
+        rGrp.add(pole);
+        const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.7, 1.15), radarBodyMat);
+        camBox.position.set(0, 5.0, 0);
+        rGrp.add(camBox);
+        const strobeMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.6,
+        });
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), strobeMat);
+        strobe.position.set(0, 5.0, 0.62);
+        rGrp.add(strobe);
+        rGrp.position.set(rl.x, 0, rl.z);
+        scene.add(rGrp);
+        speedTraps.push({
+          id: `trap_${idx}`,
+          name: rl.name,
+          x: rl.x,
+          z: rl.z,
+          strobeMat,
+          flashTimer: 0,
+          cooldown: 0,
+        });
+      });
+
+      const hydrants = [];
+      const mailboxes = [];
+      const cones = [];
+      const delineators = [];
+      const meters = [];
+      const roofACs = [];
+
+      for (let i = 0; i < sidewalkRects.length; i += 2) {
+        const sr = sidewalkRects[i];
+        const w = sr.maxX - sr.minX;
+        const d = sr.maxZ - sr.minZ;
+        if (w < 14 || d < 14) continue;
+        hydrants.push({ x: sr.minX + 2.2, z: sr.minZ + 2.2 });
+        mailboxes.push({ x: sr.maxX - 2.4, z: sr.minZ + 2.4 });
+        meters.push({ x: (sr.minX + sr.maxX) * 0.5, z: sr.minZ + 1.6 });
+        if (i % 6 === 0) cones.push({ x: sr.minX + 4.5, z: sr.maxZ - 2.0 });
+      }
+      for (let bx = 340; bx <= 920; bx += 45) {
+        delineators.push({ x: bx, z: -13.5, y: evalBridge(bx).h });
+        delineators.push({ x: bx, z: 13.5, y: evalBridge(bx).h });
+      }
+      for (let i = 0; i < minimapBuildings.length; i += 3) {
+        const b = minimapBuildings[i];
+        if (b.h && b.h > 10) roofACs.push({ x: b.minX + b.w * 0.35, y: b.h, z: b.minZ + b.d * 0.35 });
+      }
+
+      if (hydrants.length) {
+        const hInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 }), hydrants.length);
+        hydrants.forEach((p, i) => { dummy.position.set(p.x, 0.45, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); hInst.setMatrixAt(i, dummy.matrix); });
+        hInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(hInst);
+      }
+      if (mailboxes.length) {
+        const mInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 1.05, 0.5), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }), mailboxes.length);
+        mailboxes.forEach((p, i) => { dummy.position.set(p.x, 0.55, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); mInst.setMatrixAt(i, dummy.matrix); });
+        mInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(mInst);
+      }
+      if (meters.length) {
+        const pInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 }), meters.length);
+        meters.forEach((p, i) => { dummy.position.set(p.x, 0.65, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pInst.setMatrixAt(i, dummy.matrix); });
+        pInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(pInst);
+      }
+      if (cones.length) {
+        const cInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.26, 0.75, 8), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.2 }), cones.length);
+        cones.forEach((p, i) => { dummy.position.set(p.x, 0.38, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); cInst.setMatrixAt(i, dummy.matrix); });
+        cInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(cInst);
+      }
+      if (delineators.length) {
+        const dInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.55 }), delineators.length);
+        delineators.forEach((p, i) => { dummy.position.set(p.x, p.y + 0.5, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); dInst.setMatrixAt(i, dummy.matrix); });
+        dInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(dInst);
+      }
+      if (roofACs.length) {
+        const acInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 1.3, 2.2), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 }), roofACs.length);
+        roofACs.forEach((p, i) => { dummy.position.set(p.x, p.y + 0.65, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); acInst.setMatrixAt(i, dummy.matrix); });
+        acInst.instanceMatrix.needsUpdate = true; streetPropsGroup.add(acInst);
+      }
+    })();
 
     // 3) Metro Waterfront Multi-Story Spiral Parking Garage + Skyline Rooftop Lookout
     const SPIRAL_GARAGE = {
@@ -10381,6 +10674,17 @@ window.HorizonWorld = (() => {
     const _monoLook = new THREE.Vector3();
 
     function updateLivingWorld(dt, elapsed, playerCar, playerSpec, onPropHit = null) {
+      if (lighthouseHead) lighthouseHead.rotation.y += dt * 1.4;
+      for (let ti = 0; ti < speedTraps.length; ti++) {
+        const st = speedTraps[ti];
+        if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt);
+        if (st.flashTimer > 0) {
+          st.flashTimer = Math.max(0, st.flashTimer - dt);
+          st.strobeMat.emissiveIntensity = 8.0 * (st.flashTimer / 0.28);
+        } else {
+          st.strobeMat.emissiveIntensity = 0.5;
+        }
+      }
       // 1) Golden Bay Toll Plaza Animated Barrier Arms
       for (let i = 0; i < tollArms.length; i++) {
         const arm = tollArms[i];
@@ -12119,6 +12423,8 @@ window.HorizonWorld = (() => {
       streetPropsGroup,
       carWashZones,
       tireGarageZones,
+      speedTraps,
+      serviceHubs,
       stepWaterSim,
       resetWaterSim,
       updateTrafficAndBoats,
