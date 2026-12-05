@@ -8299,11 +8299,11 @@ window.HorizonWorld = (() => {
       vPeak.position.set(7680, -2, 2940);
       scene.add(vPeak);
       const peakTower = new THREE.Group();
-      const ptBase = new THREE.Mesh(new THREE.BoxGeometry(26, 12, 16), hkGlassMat);
-      ptBase.position.y = 6; peakTower.add(ptBase);
+      const ptBase = new THREE.Mesh(new THREE.BoxGeometry(26, 24, 16), hkGlassMat);
+      ptBase.position.y = 12; peakTower.add(ptBase);
       const ptBowl = new THREE.Mesh(new THREE.BoxGeometry(38, 7.5, 18), hkSilverMat);
-      ptBowl.position.y = 16; peakTower.add(ptBowl);
-      peakTower.position.set(7680, 110, 2940);
+      ptBowl.position.y = 26; peakTower.add(ptBowl);
+      peakTower.position.set(7680, 92, 2940);
       scene.add(peakTower);
 
       // 8) Lantau Ngong Ping Peak & Tian Tan Giant Bronze Buddha (6040, 2050 — clear of all Lantau roads)
