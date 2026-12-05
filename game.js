@@ -1535,7 +1535,7 @@
       vis: {
         brand: true,
         toolbar: true,
-        compactToolbar: false,
+        compactToolbar: typeof window !== "undefined" && ((window.HorizonControls && window.HorizonControls.isTouchDevice) || window.innerWidth <= 820),
         minimap: true,
         coords: true,
         speedo: true,
