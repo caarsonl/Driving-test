@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -204,7 +204,10 @@
         <div class="car-details">
           <div class="garage-title-row">
             <h3 id="spec-car-name">Veridian GT</h3>
-            <button id="btn-wash-car" class="wash-btn" title="Wash dirt & mud off vehicle">WASH CAR</button>
+            <div class="garage-title-actions">
+              <button id="btn-factory-style" class="factory-btn" title="Apply vehicle signature factory paint, finish & livery">FACTORY STYLE</button>
+              <button id="btn-wash-car" class="wash-btn" title="Wash dirt & mud off vehicle">WASH CAR</button>
+            </div>
           </div>
           <p id="spec-aero-note" class="aero-note">Active DRS + Airbrake · Balanced Aero (CdA 0.68)</p>
 
@@ -634,10 +637,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=29"></script>
-  <script src="world.js?v=29"></script>
-  <script src="cars.js?v=29"></script>
-  <script src="controls.js?v=29"></script>
-  <script src="game.js?v=29"></script>
+  <script src="roads.js?v=30"></script>
+  <script src="world.js?v=30"></script>
+  <script src="cars.js?v=30"></script>
+  <script src="controls.js?v=30"></script>
+  <script src="game.js?v=30"></script>
 </body>
 </html>

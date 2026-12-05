@@ -1422,6 +1422,35 @@
     side:    { name: "Side Flash",     mode: 4.0 },
   };
 
+  const FACTORY_STYLES = {
+    gt:         { color: "#e11d48", finish: "metallic", livery: "dual",    accent: "#f8fafc" },
+    muscle:     { color: "#f97316", finish: "gloss",    livery: "dual",    accent: "#1e293b" },
+    supercar:   { color: "#2563eb", finish: "pearl",    livery: "center",  accent: "#f8fafc" },
+    formula:    { color: "#f59e0b", finish: "gloss",    livery: "side",    accent: "#1e293b" },
+    lmp:        { color: "#f8fafc", finish: "gloss",    livery: "dual",    accent: "#e11d48" },
+    gt3:        { color: "#10b981", finish: "satin",    livery: "side",    accent: "#f59e0b" },
+    drift:      { color: "#7c3aed", finish: "pearl",    livery: "side",    accent: "#ec4899" },
+    rally:      { color: "#2563eb", finish: "metallic", livery: "side",    accent: "#f59e0b" },
+    ev:         { color: "#06b6d4", finish: "pearl",    livery: "twotone", accent: "#1e293b" },
+    buggy:      { color: "#f97316", finish: "matte",    livery: "clean",   accent: "#1e293b" },
+    suv:        { color: "#10b981", finish: "matte",    livery: "twotone", accent: "#1e293b" },
+    police:     { color: "#1e293b", finish: "gloss",    livery: "clean",   accent: "#f8fafc" },
+    truck:      { color: "#e11d48", finish: "metallic", livery: "dual",    accent: "#f59e0b" },
+    hyper:      { color: "#ec4899", finish: "pearl",    livery: "center",  accent: "#06b6d4" },
+    jdm:        { color: "#f8fafc", finish: "pearl",    livery: "side",    accent: "#e11d48" },
+    classic:    { color: "#e11d48", finish: "gloss",    livery: "center",  accent: "#f8fafc" },
+    cybertruck: { color: "#f8fafc", finish: "chrome",   livery: "clean",   accent: "#1e293b" },
+    pickup:     { color: "#f97316", finish: "satin",    livery: "twotone", accent: "#1e293b" },
+    monster:    { color: "#7c3aed", finish: "metallic", livery: "side",    accent: "#f59e0b" },
+    chiron:     { color: "#2563eb", finish: "metallic", livery: "twotone", accent: "#1e293b" },
+    jesko:      { color: "#f8fafc", finish: "pearl",    livery: "center",  accent: "#f97316" },
+    evhyper:    { color: "#06b6d4", finish: "chrome",   livery: "side",    accent: "#f8fafc" },
+    vision:     { color: "#7c3aed", finish: "pearl",    livery: "center",  accent: "#06b6d4" },
+    jetcar:     { color: "#f59e0b", finish: "chrome",   livery: "dual",    accent: "#e11d48" },
+    bushplane:  { color: "#f97316", finish: "gloss",    livery: "side",    accent: "#f8fafc" },
+    fighterjet: { color: "#1e293b", finish: "matte",    livery: "clean",   accent: "#38bdf8" },
+  };
+
   const CAR_SHADER_METRICS = {
     gt:       { twoToneY: 0.78, dirtBaseY: 0.34, dirtHeight: 0.70 },
     muscle:   { twoToneY: 0.86, dirtBaseY: 0.36, dirtHeight: 0.72 },
@@ -1463,15 +1492,16 @@
     if (Array.isArray(src.bestSectors) && src.bestSectors.length === 3) {
       bestSectors = src.bestSectors.map((v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null));
     }
+    const fs = FACTORY_STYLES[carId] || { color: sp.defaultColor, finish: "metallic", livery: "clean", accent: "#f8fafc" };
     return {
       odometerKm: num(src.odometerKm, 0),
       topSpeedKmh: num(src.topSpeedKmh, 0),
       bestLapSec: typeof src.bestLapSec === "number" && isFinite(src.bestLapSec) && src.bestLapSec > 0 ? src.bestLapSec : null,
       bestSectors,
-      paintHex: validColor(src.paintHex, sp.defaultColor),
-      finishId: typeof src.finishId === "string" && src.finishId ? src.finishId : "metallic",
-      liveryId: typeof src.liveryId === "string" && src.liveryId ? src.liveryId : "clean",
-      accentHex: validColor(src.accentHex, "#f8fafc"),
+      paintHex: validColor(src.paintHex, fs.color || sp.defaultColor),
+      finishId: typeof src.finishId === "string" && src.finishId ? src.finishId : fs.finish,
+      liveryId: typeof src.liveryId === "string" && src.liveryId ? src.liveryId : fs.livery,
+      accentHex: validColor(src.accentHex, fs.accent),
       dirtLevel: THREE.MathUtils.clamp(num(src.dirtLevel, 0), 0, 1),
     };
   }
@@ -3645,10 +3675,11 @@
     rebuildPlayerCarModel(carId);
 
     if (loadSavedStyle) {
-      selectPaintColor(cp.paintHex || sp.defaultColor, false);
-      selectPaintFinish(cp.finishId || "metallic", false);
-      selectLivery(cp.liveryId || "clean", false);
-      selectAccentColor(cp.accentHex || "#f8fafc", false);
+      const fs = FACTORY_STYLES[carId] || { color: sp.defaultColor, finish: "metallic", livery: "clean", accent: "#f8fafc" };
+      selectPaintColor(cp.paintHex || fs.color, false);
+      selectPaintFinish(cp.finishId || fs.finish, false);
+      selectLivery(cp.liveryId || fs.livery, false);
+      selectAccentColor(cp.accentHex || fs.accent, false);
     }
 
     if (typeof car !== "undefined") {
@@ -3851,6 +3882,20 @@
     washCarBtn.addEventListener("click", (e) => {
       e.currentTarget.blur();
       washPlayerCar();
+    });
+  }
+
+  const factoryStyleBtn = document.getElementById("btn-factory-style");
+  if (factoryStyleBtn) {
+    factoryStyleBtn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      const fs = FACTORY_STYLES[activeCarId] || { color: activeSpec.defaultColor, finish: "metallic", livery: "clean", accent: "#f8fafc" };
+      selectPaintColor(fs.color, true);
+      selectPaintFinish(fs.finish, true);
+      selectLivery(fs.livery, true);
+      selectAccentColor(fs.accent, true);
+      audio.playChime(660, 990);
+      showBanner(`FACTORY STYLE: ${activeSpec.name.toUpperCase()}`);
     });
   }
 
