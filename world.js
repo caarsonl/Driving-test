@@ -2349,6 +2349,7 @@ window.HorizonWorld = (() => {
           float patchFade = 1.0 - smoothstep(150.0, 206.0, max(relPatch.x, relPatch.y));
 
           float landDist = signedWaterDist(wp.xz);
+          float openWaterMask = smoothstep(0.0, 6.0, landDist);
           float shoreCalm = smoothstep(8.0, 54.0, landDist);
 
           float ampScale = uWaveStrength * patchFade * shoreCalm;
