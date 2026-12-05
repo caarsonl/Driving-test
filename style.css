@@ -105,7 +105,7 @@ body {
   top: 14px;
   left: 18px;
   right: 18px;
-  z-index: 15;
+  z-index: 36;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -164,10 +164,10 @@ body {
   background: rgba(var(--hud-bg-rgb), var(--hud-bg-alpha));
   backdrop-filter: blur(var(--hud-blur));
   color: #e2e8f0;
-  border: 1px solid rgba(var(--hud-accent-rgb), 0.28);
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 10px;
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.3);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.45px;
   cursor: pointer;
@@ -960,13 +960,44 @@ body {
   gap: 8px;
 }
 
-/* Compact Toolbar Mode */
-.controls-bar.toolbar-compact > .hud-btn:not(#btn-toolbar-toggle):not(#fps-badge):not(#btn-gui):not(#btn-speedo):not(#btn-garage):not(#btn-map) {
+/* Compact Toolbar Mode + Floating Menu Grid Drawer */
+.controls-bar.toolbar-compact:not(.toolbar-expanded) > :not(#btn-toolbar-toggle):not(#btn-map):not(#btn-garage):not(#btn-speedo):not(#btn-gui) {
   display: none;
 }
 
-.controls-bar.toolbar-compact.toolbar-expanded > .hud-btn {
+.controls-bar.toolbar-compact.toolbar-expanded {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  max-width: 680px;
+  margin-left: auto;
+  z-index: 38;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(var(--hud-bg-rgb), 0.94);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.35);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+}
+
+.controls-bar.toolbar-compact.toolbar-expanded > .hud-btn,
+.controls-bar.toolbar-compact.toolbar-expanded > #fps-badge {
   display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  width: 100%;
+  font-size: 11px;
+}
+
+.controls-bar.toolbar-compact.toolbar-expanded > .hud-btn.hidden {
+  display: none;
 }
 
 /* Floating HUD Layout Drag-Edit Mode */
@@ -1772,19 +1803,24 @@ body.touch-mode .controls-bar {
   scrollbar-width: none;
   justify-content: flex-start;
   margin-left: auto;
+  gap: 6px;
+}
+
+body.touch-mode .controls-bar.toolbar-compact {
+  overflow-x: visible;
+  max-width: none;
+}
+
+body.touch-mode .controls-bar.toolbar-compact:not(.toolbar-expanded) > #btn-speedo,
+body.touch-mode .controls-bar.toolbar-compact:not(.toolbar-expanded) > #btn-gui {
+  display: none;
 }
 
 body.touch-mode .controls-bar.toolbar-compact.toolbar-expanded {
-  flex-wrap: wrap;
-  overflow-x: visible;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
   max-width: calc(100vw - 20px);
-  background: rgba(var(--hud-bg-rgb), 0.92);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 12px;
-  padding: 6px;
-  gap: 5px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 
 body.touch-mode .controls-bar::-webkit-scrollbar {
@@ -2491,4 +2527,102 @@ body.touch-mode .odo-row {
 .accent-swatch.selected {
   border-color: #ffffff;
   box-shadow: 0 0 0 2px #38bdf8;
+}
+
+
+.tire-hud-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.tire-hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.tire-hud-left,
+.tire-hud-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tire-deg-badge {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+}
+
+.tire-deg-badge.deg-off {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.tire-mini-corners {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.tire-mini-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.tire-mini-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+}
+
+.tire-mini-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #22c55e;
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+body.touch-mode .tire-hud-strip {
+  gap: 3px;
+  padding-top: 4px;
+}
+
+body.touch-mode .tire-hud-top {
+  font-size: 9px;
+}
+
+body.touch-mode .tire-hud-left > span:nth-child(2) {
+  display: none;
+}
+
+body.touch-mode .tire-hud-top {
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+
+body.touch-mode .tire-deg-badge {
+  font-size: 7.5px;
+  padding: 1px 4px;
+  white-space: nowrap;
 }

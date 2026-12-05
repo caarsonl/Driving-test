@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -150,14 +150,6 @@
         <div class="bar-track"><div id="wetness-fill" class="bar-fill wetness"></div></div>
       </div>
 
-      <div id="tire-health-row" class="bar-row">
-        <div class="bar-meta">
-          <span>TIRES <em id="tire-compound-tag" class="tire-comp-tag">MED</em></span>
-          <span id="tire-health-text">100%</span>
-        </div>
-        <div class="bar-track"><div id="tire-health-fill" class="bar-fill tire-health" style="width: 100%"></div></div>
-      </div>
-
       <div class="aero-row">
         <span>AERO DOWNFORCE</span>
         <span id="aero-df-text">0 kg</span>
@@ -166,6 +158,27 @@
       <div class="odo-row">
         <span id="odo-value">ODO 0.0 km</span>
         <span id="dirt-pill" class="dirt-pill clean">CLEAN</span>
+      </div>
+    </div>
+
+    <div id="tire-health-row" class="tire-hud-strip">
+      <div class="tire-hud-top">
+        <span class="tire-hud-left">
+          <span id="tire-hud-dot" class="comp-dot" style="background:#eab308"></span>
+          <span>TYRE</span>
+          <em id="tire-compound-tag" class="tire-comp-tag">MED</em>
+        </span>
+        <span class="tire-hud-right">
+          <em id="tire-deg-badge" class="tire-deg-badge">DEG 1x</em>
+          <span id="tire-health-text">100%</span>
+        </span>
+      </div>
+      <div class="bar-track"><div id="tire-health-fill" class="bar-fill tire-health" style="width: 100%"></div></div>
+      <div class="tire-mini-corners">
+        <div class="tire-mini-cell"><span>FL</span><div class="tire-mini-track"><div id="tire-mini-fl" class="tire-mini-fill" style="width:100%"></div></div></div>
+        <div class="tire-mini-cell"><span>FR</span><div class="tire-mini-track"><div id="tire-mini-fr" class="tire-mini-fill" style="width:100%"></div></div></div>
+        <div class="tire-mini-cell"><span>RL</span><div class="tire-mini-track"><div id="tire-mini-rl" class="tire-mini-fill" style="width:100%"></div></div></div>
+        <div class="tire-mini-cell"><span>RR</span><div class="tire-mini-track"><div id="tire-mini-rr" class="tire-mini-fill" style="width:100%"></div></div></div>
       </div>
     </div>
   </div>
@@ -739,6 +752,6 @@
   <script src="world.js?v=32"></script>
   <script src="cars.js?v=32"></script>
   <script src="controls.js?v=33"></script>
-  <script src="game.js?v=33"></script>
+  <script src="game.js?v=34"></script>
 </body>
 </html>

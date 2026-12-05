@@ -10525,6 +10525,9 @@
   const tireHealthFillEl = document.getElementById("tire-health-fill");
   const tireHealthTextEl = document.getElementById("tire-health-text");
   const tireCompoundTagEl = document.getElementById("tire-compound-tag");
+  const tireHudDotEl = document.getElementById("tire-hud-dot");
+  const tireDegBadgeEl = document.getElementById("tire-deg-badge");
+  const tireMiniEls = ["tire-mini-fl", "tire-mini-fr", "tire-mini-rl", "tire-mini-rr"].map((id) => document.getElementById(id));
 
   const minimapCanvas = document.getElementById("minimap");
   const mapCtx = minimapCanvas.getContext("2d");
@@ -10934,6 +10937,11 @@
             tireCompoundTagEl.textContent = tc.short;
             tireCompoundTagEl.style.color = tc.color;
           }
+          if (tireHudDotEl) tireHudDotEl.style.background = tc.color;
+          if (tireDegBadgeEl) {
+            tireDegBadgeEl.textContent = profileStore.tireDegEnabled ? `DEG ${profileStore.tireDegRate || 1}x` : "DEG OFF";
+            tireDegBadgeEl.classList.toggle("deg-off", !profileStore.tireDegEnabled);
+          }
           if (tireHealthFillEl) {
             tireHealthFillEl.style.width = `${profileStore.tireDegEnabled ? avgH : 100}%`;
             tireHealthFillEl.style.background = !profileStore.tireDegEnabled
@@ -10945,7 +10953,14 @@
               : "#22c55e";
           }
           if (tireHealthTextEl) {
-            tireHealthTextEl.textContent = profileStore.tireDegEnabled ? (minH <= 18 ? `${minH}% PIT!` : `${avgH}%`) : "DEG OFF";
+            tireHealthTextEl.textContent = profileStore.tireDegEnabled ? (minH <= 18 ? `${minH}% PIT!` : `${avgH}%`) : "100%";
+          }
+          for (let ti = 0; ti < 4; ti++) {
+            const mEl = tireMiniEls[ti];
+            if (!mEl) continue;
+            const pct = profileStore.tireDegEnabled ? Math.round((car.tireHealth[ti] ?? 1) * 100) : 100;
+            mEl.style.width = `${pct}%`;
+            mEl.style.background = !profileStore.tireDegEnabled ? "#38bdf8" : pct <= 20 ? "#ef4444" : pct <= 45 ? "#f59e0b" : "#22c55e";
           }
         }
       }
@@ -11110,6 +11125,11 @@
       tireCompoundTagEl.textContent = activeTc.short;
       tireCompoundTagEl.style.color = activeTc.color;
     }
+    if (tireHudDotEl) tireHudDotEl.style.background = activeTc.color;
+    if (tireDegBadgeEl) {
+      tireDegBadgeEl.textContent = enabled ? `DEG ${rate}x` : "DEG OFF";
+      tireDegBadgeEl.classList.toggle("deg-off", !enabled);
+    }
     const cornerIds = ["pit-h-fl", "pit-h-fr", "pit-h-rl", "pit-h-rr"];
     const barIds = ["pit-b-fl", "pit-b-fr", "pit-b-rl", "pit-b-rr"];
     for (let i = 0; i < 4; i++) {
@@ -11254,7 +11274,12 @@
       controlsBarEl.classList.toggle("toolbar-compact", Boolean(cfg.vis.compactToolbar));
       if (!cfg.vis.compactToolbar) controlsBarEl.classList.remove("toolbar-expanded");
     }
-    if (btnToolbarToggle) btnToolbarToggle.classList.toggle("hidden", !cfg.vis.compactToolbar);
+    if (btnToolbarToggle) {
+      btnToolbarToggle.classList.toggle("hidden", !cfg.vis.compactToolbar);
+      const isExp = Boolean(controlsBarEl && controlsBarEl.classList.contains("toolbar-expanded"));
+      btnToolbarToggle.classList.toggle("active", isExp);
+      btnToolbarToggle.textContent = isExp ? "CLOSE ✕" : "MENU ▾";
+    }
     if (minimapPanelEl) {
       minimapPanelEl.classList.toggle("hidden", !cfg.vis.minimap);
       minimapPanelEl.classList.toggle("minimap-circle", cfg.minimapShape === "circle");
@@ -11409,9 +11434,22 @@
     applyGuiConfig();
     showBanner("GUI RESET TO DEFAULTS");
   });
-  bindButton("btn-toolbar-toggle", () => {
-    if (controlsBarEl) controlsBarEl.classList.toggle("toolbar-expanded");
-  });
+  function setToolbarExpanded(open) {
+    if (!controlsBarEl) return;
+    const next = typeof open === "boolean" ? open : !controlsBarEl.classList.contains("toolbar-expanded");
+    controlsBarEl.classList.toggle("toolbar-expanded", next);
+    if (btnToolbarToggle) {
+      btnToolbarToggle.classList.toggle("active", next);
+      btnToolbarToggle.textContent = next ? "CLOSE ✕" : "MENU ▾";
+    }
+  }
+  bindButton("btn-toolbar-toggle", () => setToolbarExpanded());
+  const canvasWrapEl = document.getElementById("canvas-container");
+  if (canvasWrapEl) {
+    canvasWrapEl.addEventListener("pointerdown", () => {
+      if (controlsBarEl && controlsBarEl.classList.contains("toolbar-expanded")) setToolbarExpanded(false);
+    });
+  }
   const guiBackdropEl = document.getElementById("gui-backdrop");
   if (guiBackdropEl) guiBackdropEl.addEventListener("click", () => toggleGuiModal(false));
 
