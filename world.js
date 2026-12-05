@@ -7378,6 +7378,7 @@ window.HorizonWorld = (() => {
     const carWashRollers = [];
     const carWashMistGroups = [];
     const tireGarageZones = [];
+    const busStopZones = [];
 
     // 1) Golden Bay Bridge Toll Plaza (x = 308, z = 0) with 4 Animated Barrier Arms
     (function buildGoldenBayTollPlaza() {
@@ -8846,15 +8847,20 @@ window.HorizonWorld = (() => {
         scene.add(hp);
       });
 
-      // Instanced Modern Glass Bus Shelters along major avenues
+      // Instanced Modern Glass Bus Shelters across all cities & districts
       const busStops = [
-        [15, -140, Math.PI / 2], [15, 70, Math.PI / 2], [-15, 195, -Math.PI / 2],
-        [1065, -200, -Math.PI / 2], [1295, -180, Math.PI / 2],
-        [15, 840, Math.PI / 2], [-15, 1080, -Math.PI / 2],
-        [-845, 140, Math.PI / 2], [-875, 420, -Math.PI / 2],
-        [1535, -1080, Math.PI / 2], [1505, -1260, -Math.PI / 2],
+        [15, -140, Math.PI / 2], [15, 70, Math.PI / 2], [-15, 195, -Math.PI / 2], [-15, -80, -Math.PI / 2],
+        [1065, -200, -Math.PI / 2], [1295, -180, Math.PI / 2], [1295, 120, Math.PI / 2],
+        [15, 840, Math.PI / 2], [-15, 1080, -Math.PI / 2], [185, 950, Math.PI / 2],
+        [-845, 140, Math.PI / 2], [-875, 420, -Math.PI / 2], [-635, 360, Math.PI / 2],
+        [1535, -1080, Math.PI / 2], [1505, -1260, -Math.PI / 2], [1295, -960, Math.PI / 2],
+        [-15, -1140, -Math.PI / 2], [280, -1125, 0],
         [3405, 2720, -Math.PI / 2], [3435, 3160, Math.PI / 2], [3875, 2740, Math.PI / 2],
-      ].filter(([bx, bz]) => isClearOfRoadsAndWater(bx, bz, 2.2, 2.2));
+        [-2095, 280, -Math.PI / 2], [-2065, 520, Math.PI / 2],
+        [15, 2235, 0], [-620, 2235, 0],
+        [2845, -360, -Math.PI / 2], [-2575, 2460, -Math.PI / 2],
+      ].filter(([bx, bz]) => !isOnFlatRoad(bx, bz));
+      busStops.forEach(([bx, bz, ry]) => busStopZones.push({ x: bx, z: bz, ry }));
 
       if (busStops.length) {
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, roughness: 0.15, metalness: 0.5 });
@@ -9791,33 +9797,35 @@ window.HorizonWorld = (() => {
     }
 
     const compiledLoops = [
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 12, probeY: 26 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 10, probeY: 26 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 12, probeY: 26 },
-      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 10, probeY: 26 },
-      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 8, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[1], true, 3.8), count: 7, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 7, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[2], true, 3.8), count: 6, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 7, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 10, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[4], true, 3.8), count: 9, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 10, probeY: 26 },
-      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 12, probeY: 13.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 9, probeY: 1.5 },
-      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 10, probeY: 24 },
-      { loop: buildSmoothLaneLoop(ROUTES[9], false, 3.8), count: 12, probeY: 28 },
-      { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 14, probeY: 24 },
-      { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 10, probeY: 22 },
-      { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 14, probeY: 30 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 3.2), count: 18, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], false, 7.2), count: 16, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 3.2), count: 18, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[0], true, 7.2), count: 16, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], false, 3.8), count: 14, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[1], true, 3.8), count: 12, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], false, 3.8), count: 12, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[2], true, 3.8), count: 10, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[3], false, 3.8), count: 12, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], false, 3.8), count: 16, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[4], true, 3.8), count: 14, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[5], false, 3.6), count: 14, probeY: 26 },
+      { loop: buildSmoothLaneLoop(ROUTES[6], false, 3.4), count: 16, probeY: 13.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[7], false, 3.8), count: 14, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop(ROUTES[8], false, 3.2), count: 14, probeY: 24 },
+      { loop: buildSmoothLaneLoop(ROUTES[9], false, 3.8), count: 16, probeY: 28 },
+      { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 18, probeY: 24 },
+      { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 16, probeY: 22 },
+      { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 18, probeY: 30 },
     ];
 
     compiledLoops.forEach(({ loop, count, probeY }, loopIdx) => {
       const isOuterSlowLane = loopIdx === 1 || loopIdx === 3;
+      const isCityBusLoop = loopIdx >= 4 && loopIdx <= 10;
       for (let i = 0; i < count; i++) {
         const r = rand();
         let type = "sedan";
-        if (isOuterSlowLane && r < 0.45) type = r < 0.25 ? "truck" : "bus";
+        if (isOuterSlowLane && r < 0.48) type = r < 0.22 ? "truck" : "bus";
+        else if (isCityBusLoop && (i % 4 === 0 || r < 0.22)) type = "bus";
         else if (r < 0.24) type = "sedan";
         else if (r < 0.38) type = "taxi";
         else if (r < 0.52) type = "hatchback";
@@ -9845,6 +9853,10 @@ window.HorizonWorld = (() => {
         built.group.rotation.y = p.heading;
 
         trafficCars.push({
+          vehicleType: type,
+          busStopTimer: 0,
+          busStopCooldown: 0,
+          lastBusStopIdx: -1,
           mesh: built.group,
           wheels: built.wheels,
           tailMeshes: built.tailMeshes,
@@ -10136,6 +10148,37 @@ window.HorizonWorld = (() => {
         let targetSpeed = ai.cruiseSpeed;
         let atRedLight = false;
         let blockedByPlayer = false;
+
+        if (ai.vehicleType === "bus") {
+          if (ai.busStopCooldown > 0) ai.busStopCooldown = Math.max(0, ai.busStopCooldown - dt);
+          if (ai.busStopTimer > 0) {
+            ai.busStopTimer = Math.max(0, ai.busStopTimer - dt);
+            targetSpeed = 0;
+            atRedLight = true;
+            if (ai.busStopTimer <= 0) ai.busStopCooldown = 14.0;
+          } else if (ai.y < 3.0 && ai.busStopCooldown <= 0 && busStopZones.length) {
+            for (let bIdx = 0; bIdx < busStopZones.length; bIdx++) {
+              if (bIdx === ai.lastBusStopIdx) continue;
+              const bs = busStopZones[bIdx];
+              const bdx = bs.x - ai.x;
+              const bdz = bs.z - ai.z;
+              if (Math.abs(bdx) > 30 || Math.abs(bdz) > 30) continue;
+              const fwd = bdx * fx + bdz * fz;
+              const lat = Math.abs(bdx * rx + bdz * rz);
+              if (lat < 14.0 && fwd > -2.5 && fwd < 24.0) {
+                atRedLight = true;
+                if (fwd <= 4.5) {
+                  targetSpeed = 0;
+                  ai.busStopTimer = 3.5;
+                  ai.lastBusStopIdx = bIdx;
+                } else {
+                  targetSpeed = Math.min(targetSpeed, ai.cruiseSpeed * THREE.MathUtils.clamp((fwd - 4.5) / 18, 0.12, 1));
+                }
+                break;
+              }
+            }
+          }
+        }
 
         if (ai.y < 3.0) {
           const isNS = Math.abs(fz) > Math.abs(fx);
@@ -12455,6 +12498,7 @@ window.HorizonWorld = (() => {
       roadSegments,
       ramps,
       trafficCars,
+      busStopZones,
       boats,
       trafficLights,
       circuitData,
