@@ -6962,9 +6962,11 @@
     const clampedX = THREE.MathUtils.clamp(wx, WORLD_BOUNDS.minX + 40, WORLD_BOUNDS.maxX - 40);
     const clampedZ = THREE.MathUtils.clamp(wz, WORLD_BOUNDS.minZ + 40, WORLD_BOUNDS.maxZ - 40);
     const zoneLabel = customName || `${world.getZoneName(clampedX, clampedZ)} (${Math.round(clampedX)}, ${Math.round(clampedZ)})`;
+    const destSample = samplePinSurface(clampedX, clampedZ, 0);
+    const destY = destSample.onRoad ? destSample.height : Math.max(0, destSample.height);
 
-    gpsDest = { x: clampedX, z: clampedZ, name: zoneLabel };
-    gpsPath = world.computeGPSRoute(car.x, car.z, clampedX, clampedZ);
+    gpsDest = { x: clampedX, z: clampedZ, y: destY, name: zoneLabel };
+    gpsPath = world.computeGPSRoute(car.x, car.z, clampedX, clampedZ, car.y, destY);
     gpsRerouteTimer = 1.4;
 
     if (gpsDestNameEl) gpsDestNameEl.textContent = zoneLabel;
@@ -6993,6 +6995,16 @@
   let fullMapCssW = 840;
   let fullMapCssH = 520;
   let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
+  let mapZoom = 1.0;
+  let mapCenterX = (MAP_VIEW.minX + MAP_VIEW.maxX) * 0.5;
+  let mapCenterZ = (MAP_VIEW.minZ + MAP_VIEW.maxZ) * 0.5;
+
+  function clampMapCenter() {
+    const padX = (MAP_VIEW.maxX - MAP_VIEW.minX) * 0.45;
+    const padZ = (MAP_VIEW.maxZ - MAP_VIEW.minZ) * 0.45;
+    mapCenterX = THREE.MathUtils.clamp(mapCenterX, MAP_VIEW.minX - padX * 0.1, MAP_VIEW.maxX + padX * 0.1);
+    mapCenterZ = THREE.MathUtils.clamp(mapCenterZ, MAP_VIEW.minZ - padZ * 0.1, MAP_VIEW.maxZ + padZ * 0.1);
+  }
 
   function syncFullMapResolution() {
     const rect = fullMapCanvas.getBoundingClientRect();
@@ -7009,32 +7021,30 @@
     }
   }
 
-  function worldToFullMap(wx, wz) {
+  function getFullMapTransform() {
     const cw = fullMapCssW;
     const ch = fullMapCssH;
     const spanX = MAP_VIEW.maxX - MAP_VIEW.minX;
     const spanZ = MAP_VIEW.maxZ - MAP_VIEW.minZ;
-    const scale = Math.min((cw - 40) / spanX, (ch - 32) / spanZ);
-    const offX = (cw - spanX * scale) * 0.5;
-    const offY = (ch - spanZ * scale) * 0.5;
+    const baseScale = Math.min((cw - 40) / spanX, (ch - 32) / spanZ);
+    const scale = baseScale * mapZoom;
+    return { cw, ch, scale };
+  }
+
+  function worldToFullMap(wx, wz) {
+    const { cw, ch, scale } = getFullMapTransform();
     return {
-      cx: offX + (wx - MAP_VIEW.minX) * scale,
-      cy: offY + (wz - MAP_VIEW.minZ) * scale,
+      cx: cw * 0.5 + (wx - mapCenterX) * scale,
+      cy: ch * 0.5 + (wz - mapCenterZ) * scale,
       scale,
     };
   }
 
   function fullMapToWorld(cx, cy) {
-    const cw = fullMapCssW;
-    const ch = fullMapCssH;
-    const spanX = MAP_VIEW.maxX - MAP_VIEW.minX;
-    const spanZ = MAP_VIEW.maxZ - MAP_VIEW.minZ;
-    const scale = Math.min((cw - 40) / spanX, (ch - 32) / spanZ);
-    const offX = (cw - spanX * scale) * 0.5;
-    const offY = (ch - spanZ * scale) * 0.5;
+    const { cw, ch, scale } = getFullMapTransform();
     return {
-      wx: MAP_VIEW.minX + (cx - offX) / scale,
-      wz: MAP_VIEW.minZ + (cy - offY) / scale,
+      wx: mapCenterX + (cx - cw * 0.5) / scale,
+      wz: mapCenterZ + (cy - ch * 0.5) / scale,
     };
   }
 
@@ -7192,12 +7202,20 @@
       });
     }
 
+    // Update layer badge in map header
+    const mapLayerPill = document.getElementById("map-layer-pill");
+    if (mapLayerPill) {
+      const isElev = car.y > 4.5;
+      const isTun = car.y < -3.0;
+      mapLayerPill.textContent = isElev ? `ELEVATED +${Math.round(car.y)}m` : isTun ? `TUNNEL ${Math.round(car.y)}m` : "SURFACE";
+      mapLayerPill.className = `map-layer-pill${isElev ? " elevated" : isTun ? " tunnel" : ""}`;
+    }
+
     // 6) Active GPS Navigation Route Line + Destination Pin
     if (gpsDest && gpsPath.length > 0) {
       fullMapCtx.save();
-      fullMapCtx.strokeStyle = "#10b981";
-      fullMapCtx.lineWidth = 3.8;
       fullMapCtx.lineJoin = "round";
+      fullMapCtx.lineCap = "round";
       fullMapCtx.beginPath();
       const startP = worldToFullMap(car.x, car.z);
       fullMapCtx.moveTo(startP.cx, startP.cy);
@@ -7205,6 +7223,11 @@
         const pt = worldToFullMap(gpsPath[i].x, gpsPath[i].z);
         fullMapCtx.lineTo(pt.cx, pt.cy);
       }
+      fullMapCtx.strokeStyle = "rgba(2, 6, 23, 0.85)";
+      fullMapCtx.lineWidth = 6.2;
+      fullMapCtx.stroke();
+      fullMapCtx.strokeStyle = "#10b981";
+      fullMapCtx.lineWidth = 3.4;
       fullMapCtx.stroke();
       fullMapCtx.restore();
 
@@ -7249,14 +7272,104 @@
     if (mapOpen) requestAnimationFrame(() => drawFullMap());
   };
 
+  let mapDragState = null;
   fullMapCanvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     syncFullMapResolution();
-    const rect = fullMapCanvas.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const { wx, wz } = fullMapToWorld(cx, cy);
-    setGPSDestination(wx, wz);
+    mapDragState = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: 0,
+    };
+    if (fullMapCanvas.setPointerCapture) {
+      try { fullMapCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+  fullMapCanvas.addEventListener("pointermove", (e) => {
+    if (!mapDragState || mapDragState.pointerId !== e.pointerId) return;
+    const dx = e.clientX - mapDragState.lastX;
+    const dy = e.clientY - mapDragState.lastY;
+    mapDragState.lastX = e.clientX;
+    mapDragState.lastY = e.clientY;
+    mapDragState.moved += Math.hypot(dx, dy);
+    if (mapDragState.moved > 6) {
+      const { scale } = getFullMapTransform();
+      mapCenterX -= dx / scale;
+      mapCenterZ -= dy / scale;
+      clampMapCenter();
+      drawFullMap();
+    }
+  });
+  const endMapPointer = (e) => {
+    if (!mapDragState || mapDragState.pointerId !== e.pointerId) return;
+    const wasTap = mapDragState.moved <= 8;
+    mapDragState = null;
+    if (wasTap) {
+      const rect = fullMapCanvas.getBoundingClientRect();
+      const { wx, wz } = fullMapToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      setGPSDestination(wx, wz);
+    }
+  };
+  fullMapCanvas.addEventListener("pointerup", endMapPointer);
+  fullMapCanvas.addEventListener("pointercancel", () => { mapDragState = null; });
+  fullMapCanvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.25 : 0.8;
+    mapZoom = THREE.MathUtils.clamp(mapZoom * factor, 1.0, 5.5);
+    if (mapZoom <= 1.02) {
+      mapZoom = 1.0;
+      mapCenterX = (MAP_VIEW.minX + MAP_VIEW.maxX) * 0.5;
+      mapCenterZ = (MAP_VIEW.minZ + MAP_VIEW.maxZ) * 0.5;
+    }
+    drawFullMap();
+  }, { passive: false });
+
+  bindButton("btn-map-zoom-in", () => {
+    mapZoom = THREE.MathUtils.clamp(mapZoom * 1.4, 1.0, 5.5);
+    drawFullMap();
+  });
+  bindButton("btn-map-zoom-out", () => {
+    mapZoom = THREE.MathUtils.clamp(mapZoom / 1.4, 1.0, 5.5);
+    if (mapZoom <= 1.02) {
+      mapZoom = 1.0;
+      mapCenterX = (MAP_VIEW.minX + MAP_VIEW.maxX) * 0.5;
+      mapCenterZ = (MAP_VIEW.minZ + MAP_VIEW.maxZ) * 0.5;
+    }
+    drawFullMap();
+  });
+  bindButton("btn-map-center-me", () => {
+    mapZoom = Math.max(mapZoom, 2.4);
+    mapCenterX = car.x;
+    mapCenterZ = car.z;
+    clampMapCenter();
+    drawFullMap();
+  });
+  bindButton("btn-map-fit", () => {
+    mapZoom = 1.0;
+    mapCenterX = (MAP_VIEW.minX + MAP_VIEW.maxX) * 0.5;
+    mapCenterZ = (MAP_VIEW.minZ + MAP_VIEW.maxZ) * 0.5;
+    drawFullMap();
+  });
+
+  // Category filter for quick-travel chips
+  document.querySelectorAll(".map-cat-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      const cat = btn.dataset.cat || "all";
+      document.querySelectorAll(".map-cat-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".map-chip").forEach((chip) => {
+        const nm = (chip.dataset.name || "").toLowerCase();
+        const txt = chip.textContent.toLowerCase();
+        let chipCat = "city";
+        if (nm.includes("garage") || nm.includes("wash") || nm.includes("toll")) chipCat = "service";
+        else if (nm.includes("circuit") || nm.includes("stage") || nm.includes("touge") || nm.includes("runway") || nm.includes("rally") || nm.includes("stadium") || nm.includes("boardwalk") || nm.includes("launchpad") || nm.includes("autobahn")) chipCat = "track";
+        else if (nm.includes("skyway") || nm.includes("overpass") || nm.includes("underway") || nm.includes("tunnel") || nm.includes("roundabout") || txt.includes("skyway") || txt.includes("tunnel")) chipCat = "layer";
+        chip.classList.toggle("cat-hidden", cat !== "all" && chipCat !== cat);
+      });
+    });
   });
 
   document.querySelectorAll(".map-chip").forEach((chip) => {
@@ -7314,21 +7427,26 @@
     if (!gpsDest) return;
 
     const distToDest = Math.hypot(gpsDest.x - car.x, gpsDest.z - car.z);
-    if (distToDest < 18.0) {
+    const destYDiff = activeSpec.isAircraft ? 0 : Math.abs((gpsDest.y ?? car.y) - car.y);
+    if (distToDest < 18.0 && destYDiff < 6.5) {
       audio.playChime(987, 1318);
       showBanner(`ARRIVED: ${gpsDest.name}`);
       clearGPSDestination(true);
       return;
     }
 
-    while (gpsPath.length > 1 && Math.hypot(gpsPath[0].x - car.x, gpsPath[0].z - car.z) < 24.0) {
+    while (
+      gpsPath.length > 1 &&
+      Math.hypot(gpsPath[0].x - car.x, gpsPath[0].z - car.z) < 24.0 &&
+      Math.abs((gpsPath[0].y ?? car.y) - car.y) < 6.5
+    ) {
       gpsPath.shift();
     }
 
     gpsRerouteTimer -= dt;
     if (gpsRerouteTimer <= 0) {
       gpsRerouteTimer = 1.6;
-      gpsPath = world.computeGPSRoute(car.x, car.z, gpsDest.x, gpsDest.z);
+      gpsPath = world.computeGPSRoute(car.x, car.z, gpsDest.x, gpsDest.z, car.y, gpsDest.y);
     }
 
     let totalRouteDist = 0;
@@ -7395,12 +7513,13 @@
     let chevIdx = 0;
     let segStartX = car.x;
     let segStartZ = car.z;
+    let segStartY = car.y;
     let segAccum = 0;
-    let chevronProbeY = car.y + 1.5;
 
     for (let i = 0; i < gpsPath.length && chevIdx < MAX_GPS_CHEVRONS; i++) {
       const endX = gpsPath[i].x;
       const endZ = gpsPath[i].z;
+      const endY = typeof gpsPath[i].y === "number" ? gpsPath[i].y : segStartY;
       const segLen = Math.hypot(endX - segStartX, endZ - segStartZ);
       if (segLen > 1.0) {
         const yaw = Math.atan2(-(endX - segStartX), -(endZ - segStartZ));
@@ -7410,8 +7529,8 @@
           const t = d / segLen;
           const cx = segStartX + (endX - segStartX) * t;
           const cz = segStartZ + (endZ - segStartZ) * t;
-          const surf = world.sampleSurface(cx, cz, chevronProbeY, yaw);
-          if (surf.onRoad) chevronProbeY = surf.height + 1.5;
+          const interpY = segStartY + (endY - segStartY) * t;
+          const surf = world.sampleSurface(cx, cz, interpY + 1.6, yaw);
           const m = gpsChevrons[chevIdx++];
           m.visible = true;
           m.position.set(cx, surf.height + 0.34, cz);
@@ -7422,6 +7541,7 @@
       }
       segStartX = endX;
       segStartZ = endZ;
+      segStartY = endY;
     }
 
     for (let i = chevIdx; i < MAX_GPS_CHEVRONS; i++) {

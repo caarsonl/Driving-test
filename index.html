@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link rel="stylesheet" href="style.css?v=28" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -669,8 +669,19 @@
     <div id="map-backdrop" class="modal-backdrop"></div>
     <div class="modal-card map-card">
       <div class="modal-header">
-        <h2>12-CITY GPS NAVIGATION MAP</h2>
+        <div class="map-title-group">
+          <h2>12-CITY GPS NAVIGATION MAP</h2>
+          <span id="map-layer-pill" class="map-layer-pill">SURFACE</span>
+        </div>
         <button id="btn-map-close" class="modal-close">✕</button>
+      </div>
+
+      <div class="map-cat-bar">
+        <button class="map-cat-btn active" data-cat="all">ALL</button>
+        <button class="map-cat-btn" data-cat="city">CITIES</button>
+        <button class="map-cat-btn" data-cat="service">GARAGES & WASH</button>
+        <button class="map-cat-btn" data-cat="track">TRACKS & STAGES</button>
+        <button class="map-cat-btn" data-cat="layer">SKYWAYS & TUNNELS</button>
       </div>
 
       <div class="map-quick-row">
@@ -709,7 +720,24 @@
         <button class="map-chip" data-x="-3845" data-z="2180" data-name="OBSIDIAN VOLCANIC RALLY STAGE">🌋 Volcanic Dirt Rally</button>
       </div>
 
-      <canvas id="full-map-canvas" width="840" height="580"></canvas>
+      <div class="map-canvas-stage">
+        <canvas id="full-map-canvas" width="840" height="580"></canvas>
+        <div class="map-zoom-controls">
+          <button id="btn-map-zoom-in" class="map-tool-btn" title="Zoom In">+</button>
+          <button id="btn-map-zoom-out" class="map-tool-btn" title="Zoom Out">−</button>
+          <button id="btn-map-center-me" class="map-tool-btn" title="Center on Player">⌖</button>
+          <button id="btn-map-fit" class="map-tool-btn" title="Fit Full World">FIT</button>
+        </div>
+        <div class="map-legend-bar">
+          <span><i style="background:#94a3b8"></i>Highway</span>
+          <span><i style="background:#f97316"></i>Bridge</span>
+          <span><i style="background:#38bdf8"></i>Skyway</span>
+          <span><i style="background:#a855f7"></i>Tunnel</span>
+          <span><i style="background:#ef4444"></i>GP</span>
+          <span><i style="background:#f59e0b"></i>Garage</span>
+          <span><i style="background:#10b981"></i>GPS</span>
+        </div>
+      </div>
 
       <div class="map-footer">
         <span id="map-status-text">Tap or click anywhere on the map to set a GPS destination.</span>
@@ -749,9 +777,9 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="roads.js?v=32"></script>
-  <script src="world.js?v=32"></script>
+  <script src="world.js?v=33"></script>
   <script src="cars.js?v=32"></script>
   <script src="controls.js?v=33"></script>
-  <script src="game.js?v=34"></script>
+  <script src="game.js?v=35"></script>
 </body>
 </html>

@@ -4991,10 +4991,27 @@ window.HorizonWorld = (() => {
     const gpsAdj = new Map();
     const gpsNodeIndex = new Map();
 
+    let gpsLayersResolved = false;
+    function ensureGpsNodeLayers() {
+      if (gpsLayersResolved) return;
+      gpsLayersResolved = true;
+      for (let i = 0; i < gpsNodes.length; i++) {
+        const n = gpsNodes[i];
+        if (n.key.startsWith("sky_")) { n.y = 14; n.layer = "elevated"; continue; }
+        if (n.key === "tun_mid") { n.y = -7; n.layer = "tunnel"; continue; }
+        if (n.key.startsWith("br_")) { n.y = 6; n.layer = "bridge"; continue; }
+        const s = sampleSurface(n.x, n.z, 2.5);
+        n.y = s.onRoad ? s.height : 0;
+        n.layer = n.y > 4.5 ? "elevated" : n.y < -3 ? "tunnel" : "ground";
+      }
+    }
+
     function addGpsNode(key, x, z) {
       if (gpsNodeIndex.has(key)) return gpsNodeIndex.get(key);
       const id = gpsNodes.length;
-      gpsNodes.push({ id, key, x, z });
+      const layer = key.startsWith("sky_") ? "elevated" : key === "tun_mid" ? "tunnel" : key.startsWith("br_") ? "bridge" : "ground";
+      const y = layer === "elevated" ? 14 : layer === "tunnel" ? -7 : layer === "bridge" ? 6 : 0;
+      gpsNodes.push({ id, key, x, z, y, layer });
       gpsAdj.set(id, []);
       gpsNodeIndex.set(key, id);
       return id;
@@ -8886,22 +8903,28 @@ window.HorizonWorld = (() => {
       return nearbyColliderScratch;
     }
 
-    function findNearestGpsNode(x, z) {
+    function findNearestGpsNode(x, z, refY = null) {
       let bestId = 0;
-      let bestD = Infinity;
+      let bestScore = Infinity;
+      const hasY = typeof refY === "number" && isFinite(refY);
       for (let i = 0; i < gpsNodes.length; i++) {
-        const d = Math.hypot(gpsNodes[i].x - x, gpsNodes[i].z - z);
-        if (d < bestD) {
-          bestD = d;
+        const n = gpsNodes[i];
+        const d2d = Math.hypot(n.x - x, n.z - z);
+        const dy = hasY ? Math.abs((n.y || 0) - refY) : 0;
+        const layerPenalty = dy > 4.5 ? dy * 22 : 0;
+        const score = d2d + layerPenalty;
+        if (score < bestScore) {
+          bestScore = score;
           bestId = i;
         }
       }
       return bestId;
     }
 
-    function computeGPSRoute(startX, startZ, goalX, goalZ) {
-      const sId = findNearestGpsNode(startX, startZ);
-      const gId = findNearestGpsNode(goalX, goalZ);
+    function computeGPSRoute(startX, startZ, goalX, goalZ, startY = null, goalY = null) {
+      ensureGpsNodeLayers();
+      const sId = findNearestGpsNode(startX, startZ, startY);
+      const gId = findNearestGpsNode(goalX, goalZ, goalY);
 
       const gScore = new Float64Array(gpsNodes.length).fill(Infinity);
       const fScore = new Float64Array(gpsNodes.length).fill(Infinity);
@@ -8939,7 +8962,8 @@ window.HorizonWorld = (() => {
       const path = [];
       let trace = gId;
       while (trace !== -1) {
-        path.push({ x: gpsNodes[trace].x, z: gpsNodes[trace].z });
+        const gn = gpsNodes[trace];
+        path.push({ x: gn.x, z: gn.z, y: gn.y || 0, layer: gn.layer || "ground" });
         if (trace === sId) break;
         trace = cameFrom[trace];
       }
@@ -8948,13 +8972,15 @@ window.HorizonWorld = (() => {
       if (path.length >= 2) {
         const d01 = Math.hypot(path[1].x - path[0].x, path[1].z - path[0].z);
         const dP1 = Math.hypot(path[1].x - startX, path[1].z - startZ);
-        if (dP1 < d01 && Math.hypot(path[0].x - startX, path[0].z - startZ) < d01) {
+        const sameLayer = typeof startY !== "number" || Math.abs((path[0].y || 0) - startY) < 6.0;
+        if (sameLayer && dP1 < d01 && Math.hypot(path[0].x - startX, path[0].z - startZ) < d01) {
           path.shift();
         }
       }
 
       if (!path.length || Math.hypot(path[path.length - 1].x - goalX, path[path.length - 1].z - goalZ) > 8) {
-        path.push({ x: goalX, z: goalZ });
+        const gy = typeof goalY === "number" && isFinite(goalY) ? goalY : 0;
+        path.push({ x: goalX, z: goalZ, y: gy, layer: gy > 4.5 ? "elevated" : gy < -3 ? "tunnel" : "ground" });
       }
       return path;
     }

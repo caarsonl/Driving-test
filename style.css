@@ -1617,17 +1617,154 @@ body.hud-edit-mode .hud-dragging {
   border-color: #34d399;
 }
 
-#full-map-canvas {
+.map-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.map-layer-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+}
+
+.map-layer-pill.elevated {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.map-layer-pill.tunnel {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+.map-cat-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.map-cat-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.map-cat-btn {
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #94a3b8;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+}
+
+.map-cat-btn.active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+.map-chip.cat-hidden {
+  display: none;
+}
+
+.map-canvas-stage {
+  position: relative;
   width: 100%;
   flex: 1 1 auto;
-  height: auto;
-  min-height: 180px;
-  max-height: 60vh;
-  display: block;
+  min-height: 200px;
   border-radius: 12px;
+  overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.28);
   background: #06253b;
-  cursor: crosshair;
+}
+
+#full-map-canvas {
+  width: 100%;
+  height: min(56dvh, 520px);
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#full-map-canvas:active {
+  cursor: grabbing;
+}
+
+.map-zoom-controls {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 4;
+}
+
+.map-tool-btn {
+  width: 34px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  background: rgba(10, 15, 28, 0.86);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.map-tool-btn:hover {
+  border-color: #38bdf8;
+  background: rgba(30, 41, 59, 0.96);
+}
+
+.map-legend-bar {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(6, 12, 24, 0.82);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  pointer-events: none;
+}
+
+.map-legend-bar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-legend-bar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
 }
 
 .map-footer {
@@ -1989,7 +2126,7 @@ body.touch-mode #event-banner {
   .map-chip {
     flex-shrink: 0;
   }
-  #map-canvas {
+  #full-map-canvas {
     height: min(52dvh, 400px);
   }
   .pit-actions {
@@ -2084,7 +2221,7 @@ body.touch-mode #event-banner {
     width: 66px;
     height: 72px;
   }
-  #map-canvas {
+  #full-map-canvas {
     height: min(56dvh, 270px);
   }
 }
