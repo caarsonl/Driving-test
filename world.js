@@ -2302,7 +2302,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -2640.0 || p.x > 3460.0 || p.y < -3000.0 || p.y > 2960.0) return 80.0;
+          if (p.x < -4080.0 || p.x > 4660.0 || p.y < -3040.0 || p.y > 4280.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -2311,15 +2311,18 @@ window.HorizonWorld = (() => {
           float dApexia = boxDist2D(p, vec2(-420.0, 640.0), vec2(1620.0, 1480.0));
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
-          float dTunnelRidge = boxDist2D(p, vec2(-13.5, -885.0), vec2(13.5, -335.0));
+          float dTunnelRidge = boxDist2D(p, vec2(-15.0, -882.0), vec2(15.0, -338.0));
           float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
           float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
           float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
           float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
+          float dEmerald = boxDist2D(p, vec2(2260.0, 1580.0), vec2(4540.0, 3980.0));
+          float dObsidian = boxDist2D(p, vec2(-3960.0, 1620.0), vec2(-1960.0, 4160.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
           float dC = min(min(dAero, dRed), min(dWest, dGlac));
-          return min(min(dA, dB), dC);
+          float dD = min(dEmerald, dObsidian);
+          return min(min(dA, dB), min(dC, dD));
         }
 
         void addGerstner(vec2 p, vec2 dir, float freq, float amp, float speed, float steep,
@@ -2346,10 +2349,7 @@ window.HorizonWorld = (() => {
           float patchFade = 1.0 - smoothstep(150.0, 206.0, max(relPatch.x, relPatch.y));
 
           float landDist = signedWaterDist(wp.xz);
-          float openWaterMask = smoothstep(0.0, 5.0, landDist);
-          float shoreCalm = (0.14 + 0.86 * smoothstep(2.0, 32.0, max(0.0, landDist))) * openWaterMask;
-
-          wp.y -= 3.0 * (1.0 - openWaterMask) * patchFade;
+          float shoreCalm = smoothstep(8.0, 54.0, landDist);
 
           float ampScale = uWaveStrength * patchFade * shoreCalm;
           vec3 disp = vec3(0.0);
@@ -2383,6 +2383,7 @@ window.HorizonWorld = (() => {
             }
           }
 
+          disp.y = clamp(disp.y, -0.62, 0.56);
           wp.xyz += disp;
           vWorldPos = wp.xyz;
           vGeoNormal = normalize(cross(tZ, tX));
@@ -2509,7 +2510,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -2640.0 || p.x > 3460.0 || p.y < -3000.0 || p.y > 2960.0) return 80.0;
+          if (p.x < -4080.0 || p.x > 4660.0 || p.y < -3040.0 || p.y > 4280.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -2518,20 +2519,23 @@ window.HorizonWorld = (() => {
           float dApexia = boxDist2D(p, vec2(-420.0, 640.0), vec2(1620.0, 1480.0));
           float dKuro = boxDist2D(p, vec2(-1160.0, -140.0), vec2(-540.0, 780.0));
           float dSolara = boxDist2D(p, vec2(1220.0, -1460.0), vec2(1880.0, -780.0));
-          float dTunnelRidge = boxDist2D(p, vec2(-13.5, -885.0), vec2(13.5, -335.0));
+          float dTunnelRidge = boxDist2D(p, vec2(-15.0, -882.0), vec2(15.0, -338.0));
           float dAero = boxDist2D(p, vec2(-1200.0, 2040.0), vec2(1620.0, 2880.0));
           float dRed = boxDist2D(p, vec2(2260.0, -1460.0), vec2(3380.0, 960.0));
           float dWest = boxDist2D(p, vec2(-2560.0, -640.0), vec2(-1680.0, 960.0));
           float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
+          float dEmerald = boxDist2D(p, vec2(2260.0, 1580.0), vec2(4540.0, 3980.0));
+          float dObsidian = boxDist2D(p, vec2(-3960.0, 1620.0), vec2(-1960.0, 4160.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
           float dC = min(min(dAero, dRed), min(dWest, dGlac));
-          return min(min(dA, dB), dC);
+          float dD = min(dEmerald, dObsidian);
+          return min(min(dA, dB), min(dC, dD));
         }
 
         void main() {
           float rawLandDist = signedWaterDist(vWorldPos.xz);
-          if (rawLandDist < -0.15) discard;
+          if (rawLandDist < -0.95) discard;
 
           vec3 toCam = cameraPosition - vWorldPos;
           float camDist = length(toCam);
@@ -3021,7 +3025,7 @@ window.HorizonWorld = (() => {
     };
     const allGrassMats = Object.values(islandMaterials);
 
-    function addSeawallBox(x, z, w, d, h = 1.6) {
+    function addSeawallBox(x, z, w, d, h = 3.4) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), seawallMat);
       m.position.set(x, -h / 2 - 0.02, z);
       m.receiveShadow = true;
@@ -3108,7 +3112,7 @@ window.HorizonWorld = (() => {
     const waterNearGeo = new THREE.PlaneGeometry(WATER_NEAR_SIZE, WATER_NEAR_SIZE, WATER_NEAR_SEGS, WATER_NEAR_SEGS);
     waterNearGeo.rotateX(-Math.PI / 2);
     const waterNearMesh = new THREE.Mesh(waterNearGeo, waterMat);
-    waterNearMesh.position.set(0, -0.26, 0);
+    waterNearMesh.position.set(0, -0.82, 0);
     waterNearMesh.frustumCulled = false;
     waterGroup.add(waterNearMesh);
 
@@ -3132,7 +3136,7 @@ window.HorizonWorld = (() => {
     const waterFarGeo = new THREE.ShapeGeometry(farShape);
     waterFarGeo.rotateX(-Math.PI / 2);
     const waterFarMesh = new THREE.Mesh(waterFarGeo, waterMat);
-    waterFarMesh.position.set(0, -0.26, 0);
+    waterFarMesh.position.set(0, -0.82, 0);
     waterFarMesh.frustumCulled = false;
     waterGroup.add(waterFarMesh);
     scene.add(waterGroup);
@@ -3140,8 +3144,8 @@ window.HorizonWorld = (() => {
     function syncOceanPatch(camX, camZ) {
       const snapX = Math.round(camX / WATER_GRID_STEP) * WATER_GRID_STEP;
       const snapZ = Math.round(camZ / WATER_GRID_STEP) * WATER_GRID_STEP;
-      waterNearMesh.position.set(snapX, -0.26, snapZ);
-      waterFarMesh.position.set(snapX, -0.26, snapZ);
+      waterNearMesh.position.set(snapX, -0.82, snapZ);
+      waterFarMesh.position.set(snapX, -0.82, snapZ);
       waterMat.uniforms.uPatchCenter.value.set(snapX, snapZ);
     }
 
@@ -4381,56 +4385,82 @@ window.HorizonWorld = (() => {
       addAABB(cx - 60, cx + 60, TUNNEL.endZ + 3, TUNNEL.startZ - 3, -2, 46, false);
     });
 
+    // Solid sculpted rocky mountain embankment sealing both tunnel flanks & over-tunnel ridge saddle
+    (() => {
+      const rockRidgeMat = new THREE.MeshStandardMaterial({ color: 0x323b46, roughness: 0.94, metalness: 0.04, flatShading: true });
+      const ridgeLen = TUNNEL.startZ - TUNNEL.endZ - 5.2;
+      const ridgeMidZ = (TUNNEL.startZ + TUNNEL.endZ) * 0.5;
+      [-1, 1].forEach((side) => {
+        const flankGeo = new THREE.BoxGeometry(108, 34, ridgeLen, 10, 6, 28);
+        const fp = flankGeo.attributes.position;
+        for (let i = 0; i < fp.count; i++) {
+          let lx = fp.getX(i);
+          let ly = fp.getY(i);
+          let lz = fp.getZ(i);
+          const hT = THREE.MathUtils.clamp((ly + 17) / 34, 0, 1);
+          const outerT = THREE.MathUtils.clamp((lx * side + 54) / 108, 0, 1);
+          const endT = THREE.MathUtils.clamp(Math.abs(lz) / (ridgeLen * 0.5), 0, 1);
+          const n = noise2DJS((lx + side * 68) * 0.035, (lz + ridgeMidZ) * 0.028);
+          // Natural angled cliff slope tapering inward with height and sloping gently at portals & outer shoreline
+          if (hT > 0.08) {
+            const slopeBack = Math.pow(endT, 2.2) * (1.0 - (1.0 - outerT) * 0.55);
+            lz *= 1.0 - hT * 0.055 * (1.0 - (1.0 - outerT) * 0.6);
+            lx -= side * outerT * hT * 26.0;
+            const targetH = 34.0 * (1.0 - outerT * 0.74) * (1.0 - slopeBack * 0.58) + (n - 0.5) * 8.5 * (1.0 - endT * 0.5);
+            ly = -17.0 + hT * Math.max(4.0, targetH);
+          }
+          fp.setXYZ(i, lx, ly, lz);
+        }
+        flankGeo.computeVertexNormals();
+        const flank = new THREE.Mesh(flankGeo, rockRidgeMat);
+        flank.position.set(side * (13.4 + 54), 10.5, ridgeMidZ);
+        scene.add(flank);
+      });
+      // Solid rock saddle roof over the tunnel arch (y = 13.0..28.5, x = -24..+24)
+      const capGeo = new THREE.BoxGeometry(46, 15.5, ridgeLen, 6, 3, 24);
+      const cp = capGeo.attributes.position;
+      for (let i = 0; i < cp.count; i++) {
+        let lx = cp.getX(i);
+        let ly = cp.getY(i);
+        let lz = cp.getZ(i);
+        const endT = THREE.MathUtils.clamp(Math.abs(lz) / (ridgeLen * 0.5), 0, 1);
+        if (ly > 0) {
+          const archDrop = 1.0 - Math.pow(Math.abs(lx) / 23, 2) * 0.45;
+          const n = noise2DJS(lx * 0.04, (lz + ridgeMidZ) * 0.022);
+          ly = ly * archDrop * (1.0 - Math.pow(endT, 4) * 0.35) + (n - 0.5) * 5.0 * (1.0 - endT * 0.8);
+        }
+        cp.setXYZ(i, lx, ly, lz);
+      }
+      capGeo.computeVertexNormals();
+      const cap = new THREE.Mesh(capGeo, rockRidgeMat);
+      cap.position.set(0, 20.6, ridgeMidZ);
+      scene.add(cap);
+    })();
+
     const peakData = [
-      { x: -138, z: -455, r: 96, h: 132 },
-      { x: 142, z: -465, r: 96, h: 142 },
-      { x: -182, z: -580, r: 118, h: 176 },
-      { x: 186, z: -595, r: 118, h: 186 },
-      { x: -136, z: -745, r: 96, h: 134 },
-      { x: 140, z: -740, r: 96, h: 142 },
-      { x: 0, z: -475, r: 98, h: 138, isCenter: true },
-      { x: 0, z: -610, r: 114, h: 176, isCenter: true },
-      { x: 0, z: -745, r: 98, h: 140, isCenter: true },
-      { x: -265, z: -545, r: 116, h: 128 },
-      { x: 268, z: -565, r: 116, h: 134 },
-      { x: -252, z: -715, r: 110, h: 116 },
-      { x: 256, z: -710, r: 110, h: 122 },
-      // Foothills & portal buttresses sealing seamlessly against south & north tunnel portal walls
-      { x: -46, z: -378, r: 34, h: 48, noSnow: true },
-      { x: 46, z: -378, r: 34, h: 48, noSnow: true },
-      { x: -46, z: -842, r: 34, h: 46, noSnow: true },
-      { x: 46, z: -842, r: 34, h: 46, noSnow: true },
-      { x: -76, z: -412, r: 58, h: 60, noSnow: true },
-      { x: 78, z: -412, r: 58, h: 62, noSnow: true },
-      { x: -76, z: -808, r: 58, h: 58, noSnow: true },
-      { x: 78, z: -808, r: 58, h: 60, noSnow: true },
+      { x: -135, z: -470, r: 84, h: 128 },
+      { x: 138, z: -475, r: 84, h: 136 },
+      { x: -178, z: -585, r: 108, h: 174 },
+      { x: 182, z: -595, r: 108, h: 182 },
+      { x: -134, z: -745, r: 84, h: 130 },
+      { x: 138, z: -740, r: 84, h: 138 },
+      // Center peaks sit cleanly on top of the solid ridge saddle (no overhang past tunnel portals!)
+      { x: 0, z: -495, r: 78, h: 118, yBase: 14.5 },
+      { x: 0, z: -610, r: 92, h: 158, yBase: 14.5 },
+      { x: 0, z: -725, r: 78, h: 122, yBase: 14.5 },
+      { x: -260, z: -555, r: 104, h: 124 },
+      { x: 264, z: -565, r: 104, h: 130 },
+      { x: -248, z: -710, r: 98, h: 114 },
+      { x: 252, z: -705, r: 98, h: 118 },
+      { x: -82, z: -435, r: 46, h: 58, noSnow: true },
+      { x: 84, z: -435, r: 46, h: 60, noSnow: true },
+      { x: -82, z: -785, r: 46, h: 56, noSnow: true },
+      { x: 84, z: -785, r: 46, h: 58, noSnow: true },
     ];
 
     peakData.forEach((pk) => {
-      const yBase = -4;
+      const yBase = pk.yBase !== undefined ? pk.yBase : -5.5;
       const mtn = createSculptedMountainMesh(pk.r, pk.h, pk.x, pk.z, !pk.noSnow && pk.h > 105);
-      const pos = mtn.geometry.attributes.position;
-      for (let vi = 0; vi < pos.count; vi++) {
-        const lx = pos.getX(vi);
-        const ly = pos.getY(vi);
-        const lz = pos.getZ(vi);
-        let wx = pk.x + lx;
-        let wy = ly + yBase;
-        let wz = pk.z + lz;
-        if (wz > -343) wz = -343;
-        if (wz < -877) wz = -877;
-        // Keep interior of tunnel bore (|x| < 14.5, y < 14.2) completely clear; portal pillars cover |x| = 12.6..23.4
-        if (Math.abs(wx) < 14.5 && wy < 14.2) {
-          if (pk.isCenter) {
-            wy = 14.2;
-          } else {
-            wx = wx >= 0 ? 14.5 : -14.5;
-          }
-        }
-        pos.setXYZ(vi, wx - pk.x, wy - yBase, wz - pk.z);
-      }
-      pos.needsUpdate = true;
-      mtn.geometry.computeVertexNormals();
       mtn.position.set(pk.x, yBase, pk.z);
       scene.add(mtn);
 
@@ -7271,12 +7301,12 @@ window.HorizonWorld = (() => {
             const sx = 2.6 + hash21JS(rx, rz) * 3.4;
             const sy = 1.1 + hash21JS(rz, rx) * 1.6;
             const sz = 2.4 + hash21JS(rx + 5, rz - 3) * 3.2;
-            rockList.push({ x: rx, y: -0.75 + sy * 0.16, z: rz, sx: sx * 0.85, sy: sy * 0.58, sz: sz * 0.85, ry: hash21JS(rx * 2, rz) * Math.PI * 2 });
+            rockList.push({ x: rx, y: -1.12 + sy * 0.14, z: rz, sx: sx * 0.78, sy: sy * 0.45, sz: sz * 0.78, ry: hash21JS(rx * 2, rz) * Math.PI * 2 });
           }
         });
       });
       const shoreRockGeo = new THREE.DodecahedronGeometry(1, 0);
-      const shoreRockMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.98, metalness: 0.0, flatShading: true });
+      const shoreRockMat = new THREE.MeshStandardMaterial({ color: 0x28323f, roughness: 0.98, metalness: 0.0, flatShading: true });
       buildInstanced(shoreRockGeo, shoreRockMat, rockList, false, true);
     })();
 
@@ -7672,7 +7702,7 @@ window.HorizonWorld = (() => {
       const gantries = [
         { x: 0, z: 340, ry: 0, span: 28, h: 8.6, l1: "APEXIA GP  ↓", l2: "SKYWAY · AIRPORT 2KM", bg: "#065f46" },
         { x: 255, z: 0, ry: Math.PI / 2, span: 28, h: 8.8, l1: "GOLDEN BAY BRIDGE →", l2: "PALM MARINA · REDROCK", bg: "#065f46" },
-        { x: 0, z: -365, ry: 0, span: 26, h: 8.6, l1: "ALPINE TUNNEL  ↑", l2: "PINECREST · GLACIER PASS", bg: "#065f46" },
+        { x: 0, z: -288, ry: 0, span: 26, h: 8.6, l1: "ALPINE TUNNEL  ↑", l2: "PINECREST · GLACIER PASS", bg: "#065f46" },
         { x: -460, z: 720, ry: Math.PI / 2, span: 26, h: 8.6, l1: "KUROSHIO NEON ←", l2: "WESTPORT HARBOR", bg: "#1e3a8a" },
         { x: -1620, z: 2460, ry: Math.PI / 2, span: 30, h: 9.0, l1: "OBSIDIAN AUTOBAHN", l2: "NO SPEED LIMIT · SPACEPORT", bg: "#7f1d1d" },
         { x: 2050, z: 0, ry: Math.PI / 2, span: 26, h: 8.6, l1: "REDROCK DESERT →", l2: "DIRT STAGE · SOLAR FARM", bg: "#065f46" },
@@ -9132,7 +9162,7 @@ window.HorizonWorld = (() => {
       const onCircuit = circuitProg.onTarmac;
       const onRoad = hasGroundSupport && (onCircuit || onFlatOverpass || Boolean(groundCustomHit));
       const onSidewalk = hasGroundSupport && !onRoad && isOnSidewalk(x, z);
-      let bestH = onSidewalk ? 0.16 : hasGroundSupport ? 0.0 : -0.35;
+      let bestH = onSidewalk ? 0.16 : hasGroundSupport ? 0.0 : -0.82;
       let slopePitch = 0;
       let hitWall = false;
       let onRamp = false;
@@ -10275,7 +10305,7 @@ window.HorizonWorld = (() => {
         const hStbd = sampleGerstnerWaveHeight(b.x + brx * spanW, b.z + brz * spanW, elapsed, waveStrength);
 
         const dampScale = b.kind === "ship" ? 0.45 : 0.85;
-        b.mesh.position.set(b.x, -0.24 + hCenter * dampScale, b.z);
+        b.mesh.position.set(b.x, -0.80 + hCenter * dampScale, b.z);
         b.mesh.rotation.set(Math.atan2((hBow - hStern) * dampScale, spanL * 2), b.heading, Math.atan2((hPort - hStbd) * dampScale, spanW * 2), "YXZ");
         b.wake.scale.x = 0.92 + Math.sin(elapsed * 5 + b.phase) * 0.1;
         b.wake.material.opacity = 0.28 + Math.sin(elapsed * 4 + b.phase) * 0.08;
