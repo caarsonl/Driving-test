@@ -1506,6 +1506,14 @@
     };
   }
 
+  const TIRE_COMPOUNDS = {
+    soft:    { id: "soft",    name: "SOFT SLICKS",    short: "SOFT", dryGrip: 1.14, wetGrip: 0.78, offroadGrip: 0.80, wearMult: 1.75, color: "#ef4444", hex: 0xef4444 },
+    medium:  { id: "medium",  name: "MEDIUM SPORT",   short: "MED",  dryGrip: 1.05, wetGrip: 0.96, offroadGrip: 0.92, wearMult: 1.00, color: "#facc15", hex: 0xfacc15 },
+    hard:    { id: "hard",    name: "HARD ENDURANCE", short: "HARD", dryGrip: 0.96, wetGrip: 0.94, offroadGrip: 0.90, wearMult: 0.55, color: "#f8fafc", hex: 0xf8fafc },
+    inter:   { id: "inter",   name: "INTER WET",      short: "WET",  dryGrip: 0.98, wetGrip: 1.28, offroadGrip: 1.04, wearMult: 1.15, color: "#22c55e", hex: 0x22c55e },
+    offroad: { id: "offroad", name: "OFF-ROAD RALLY", short: "A/T",  dryGrip: 0.92, wetGrip: 1.08, offroadGrip: 1.34, wearMult: 0.65, color: "#f97316", hex: 0xf97316 },
+  };
+
   const VALID_SPEEDO_IDS = [
     "modern", "analog", "cyber", "f1", "retro", "minimal",
     "gtpro", "hyperdash", "fighter", "tracklab",
@@ -1582,6 +1590,9 @@
       carSpeedoStyle: "modern",
       airSpeedoStyle: "airpro",
       autoSwitchAirSpeedo: true,
+      tireDegEnabled: true,
+      tireDegRate: 1,
+      tireCompound: "medium",
       speedUnit: "KM/H",
       guiConfig: createDefaultGuiConfig(),
       cars: {},
@@ -1607,6 +1618,9 @@
         carSpeedoStyle: VALID_SPEEDO_IDS.includes(parsed.carSpeedoStyle) ? parsed.carSpeedoStyle : "modern",
         airSpeedoStyle: VALID_SPEEDO_IDS.includes(parsed.airSpeedoStyle) ? parsed.airSpeedoStyle : "airpro",
         autoSwitchAirSpeedo: parsed.autoSwitchAirSpeedo !== undefined ? Boolean(parsed.autoSwitchAirSpeedo) : true,
+        tireDegEnabled: parsed.tireDegEnabled !== undefined ? Boolean(parsed.tireDegEnabled) : true,
+        tireDegRate: [1, 2, 4].includes(parsed.tireDegRate) ? parsed.tireDegRate : 1,
+        tireCompound: TIRE_COMPOUNDS[parsed.tireCompound] ? parsed.tireCompound : "medium",
         speedUnit: parsed.speedUnit === "MPH" ? "MPH" : parsed.speedUnit === "KTS" ? "KTS" : "KM/H",
         guiConfig: sanitizeGuiConfig(parsed.guiConfig),
         cars: cleanCars,
@@ -1867,6 +1881,7 @@
 
   let wheelMeshes = [];
   let wheelDebrisGroups = [];
+  let compoundStripeMat = null;
   let wheelPivots = [];
   let wheelIsRear = [];
   let frontWheelPivots = [];
@@ -1951,6 +1966,12 @@
     wheelPivots = built.wheelPivots;
     wheelMeshes = built.wheelMeshes;
     wheelDebrisGroups = built.wheelDebrisGroups || [];
+    compoundStripeMat = built.compoundStripeMat || null;
+    if (compoundStripeMat) {
+      const tc = TIRE_COMPOUNDS[profileStore.tireCompound] || TIRE_COMPOUNDS.medium;
+      compoundStripeMat.color.setHex(tc.hex);
+      compoundStripeMat.emissive.setHex(tc.hex);
+    }
     wheelIsRear = built.wheelIsRear;
     frontWheelPivots = built.frontWheelPivots;
     volumetricBeams = built.volumetricBeams;
@@ -2794,6 +2815,26 @@
       } else {
         this.sirenGain.gain.setTargetAtTime(0, now, 0.04);
       }
+    },
+
+    playPitWheelGun() {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      [0.0, 0.24, 0.48, 0.72].forEach((off) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(1450, now + off);
+        osc.frequency.exponentialRampToValueAtTime(2400, now + off + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(920, now + off + 0.16);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(0.11, now + off + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.17);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now + off);
+        osc.stop(now + off + 0.18);
+      });
     },
 
     playStallBeep() {
@@ -3945,6 +3986,7 @@
       if (hudEditMode) { toggleHudEditMode(false); return; }
       if (guiOpen) { toggleGuiModal(false); return; }
       if (speedoOpen) { toggleSpeedoModal(false); return; }
+      if (pitOpen) { togglePitModal(false); return; }
       if (garageOpen) { toggleGarage(false); return; }
     }
     if (code === "KeyI" && !garageOpen && !mapOpen && !speedoOpen) {
@@ -4784,6 +4826,8 @@
     wetUnderCar: 0,
     tireWetness: 0,
     tireGrassDebris: 0,
+    tireHealth: [1, 1, 1, 1],
+    tireWarnStage: 0,
     dirtLevel: 0,
     washing: false,
     flightPitch: 0,
@@ -5396,7 +5440,7 @@
     const weather = liveWeather;
     const sp = activeSpec;
     const hp = HANDLING_PROFILES[sp.id] || HANDLING_PROFILES.gt;
-    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode;
+    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode || pitOpen;
 
     const ext = controls
       ? controls.getInput()
@@ -5600,7 +5644,37 @@
       car.surfaceLabel = "OFF-ROAD TERRAIN";
       car.surfaceClass = "offroad";
     }
-    car.currentGrip = surfaceMu;
+    // Tire Compound & Per-Corner Degradation Grip Modifiers
+    const activeCompound = TIRE_COMPOUNDS[profileStore.tireCompound] || TIRE_COMPOUNDS.medium;
+    const isOffroadSurf = car.surfaceClass === "offroad" || car.surfaceClass === "dirt" || car.surfaceClass === "snow";
+    const isWetSurf = car.wetUnderCar > 0.25 || car.surfaceClass === "wet" || car.surfaceClass === "water";
+    const compoundGripMult = sp.isAircraft
+      ? 1.0
+      : isOffroadSurf
+      ? activeCompound.offroadGrip
+      : isWetSurf
+      ? activeCompound.wetGrip
+      : activeCompound.dryGrip;
+
+    const wearToGrip = (h) => {
+      if (!profileStore.tireDegEnabled || sp.isAircraft) return 1.0;
+      if (h >= 0.45) return 0.88 + ((h - 0.45) / 0.55) * 0.12;
+      if (h >= 0.15) return 0.62 + ((h - 0.15) / 0.30) * 0.26;
+      return 0.38 + (Math.max(0, h) / 0.15) * 0.24;
+    };
+    const frontTireHealth = (car.tireHealth[0] + car.tireHealth[1]) * 0.5;
+    const rearTireHealth = (car.tireHealth[2] + car.tireHealth[3]) * 0.5;
+    const minTireHealth = Math.min(car.tireHealth[0], car.tireHealth[1], car.tireHealth[2], car.tireHealth[3]);
+    const frontWearGrip = wearToGrip(frontTireHealth);
+    const rearWearGrip = wearToGrip(rearTireHealth);
+    const avgWearGrip = (frontWearGrip + rearWearGrip) * 0.5;
+
+    surfaceMu *= compoundGripMult;
+    // Severely worn tires (<15%) add rolling resistance
+    if (profileStore.tireDegEnabled && !sp.isAircraft && minTireHealth < 0.15) {
+      rollingCoeff += (0.15 - minTireHealth) * 0.28;
+    }
+    car.currentGrip = surfaceMu * avgWearGrip;
 
     // Active Aerodynamics (DRS / Airbrake), Slipstream Drafting & Crosswinds
     const draftStrength = computeDraftStrength(initVLong);
@@ -5734,10 +5808,10 @@
         const loadFront = Math.max(staticWeight * 0.24, staticWeight * 0.5 - weightTransfer + dfFront);
         const loadRear = Math.max(staticWeight * 0.24, staticWeight * 0.5 + weightTransfer + dfRear);
 
-        const maxLatGripF = surfaceMu * loadFront;
-        const maxLatGripR = surfaceMu * hp.rearMuMult * loadRear;
-        const maxLongGripF = surfaceMu * brakeMuRatio * loadFront;
-        const maxLongGripR = surfaceMu * brakeMuRatio * hp.rearMuMult * loadRear;
+        const maxLatGripF = surfaceMu * frontWearGrip * loadFront;
+        const maxLatGripR = surfaceMu * rearWearGrip * hp.rearMuMult * loadRear;
+        const maxLongGripF = surfaceMu * frontWearGrip * brakeMuRatio * loadFront;
+        const maxLongGripR = surfaceMu * rearWearGrip * brakeMuRatio * hp.rearMuMult * loadRear;
 
         const normRpm = THREE.MathUtils.clamp((car.rpm - 850) / 7150, 0, 1);
         const activeGearNum = isManualActive ? manualGear : car.gearNum;
@@ -6582,6 +6656,81 @@
         washingNow = true;
       }
     }
+    // Per-Corner Tire Degradation Simulation & Worn-Tire Physical Feedback
+    if (profileStore.tireDegEnabled && !sp.isAircraft && car.grounded && !car.inWater) {
+      if (absSpeed > 1.2) {
+        const rateMult = (profileStore.tireDegRate || 1) * activeCompound.wearMult;
+        const latLoad = Math.abs(car.accelLat || 0) / 9.81;
+        const roughMult =
+          car.surfaceClass === "offroad" || car.surfaceClass === "dirt"
+            ? (activeCompound.id === "offroad" ? 0.85 : 1.75)
+            : car.surfaceClass === "cobble"
+            ? 1.25
+            : 1.0;
+        const baseWear = (0.00055 + absSpeed * 0.000085 + latLoad * 0.0024) * roughMult * rateMult;
+        const frontBrkWear = (car.brakePedal * 0.0042 + (car.absActive ? 0.0055 : 0)) * rateMult;
+        const rearSpinWear = ((car.drifting ? 0.014 : 0) + (handbrake ? 0.009 : 0) + (car.tcsActive ? 0.0038 : 0) + Math.min(0.010, car.slipAmount * 0.012)) * rateMult;
+        const leftTurnBias = (car.accelLat || 0) > 1.2 ? 1.18 : 0.92;
+        const rightTurnBias = (car.accelLat || 0) < -1.2 ? 1.18 : 0.92;
+
+        const cornerWear = [
+          (baseWear + frontBrkWear) * rightTurnBias,
+          (baseWear + frontBrkWear) * leftTurnBias,
+          (baseWear + rearSpinWear) * rightTurnBias,
+          (baseWear + rearSpinWear) * leftTurnBias,
+        ];
+        for (let ci = 0; ci < 4; ci++) {
+          const tempPenalty = thermalState && thermalState.tireTemp[ci] > 92 ? 1.0 + (thermalState.tireTemp[ci] - 92) * 0.025 : 1.0;
+          car.tireHealth[ci] = Math.max(0, car.tireHealth[ci] - cornerWear[ci] * tempPenalty * dt);
+        }
+
+        // Physical wobble, vibration, steering pull & shredded-rubber smoke when tires are critical (<18%)
+        const worstH = Math.min(car.tireHealth[0], car.tireHealth[1], car.tireHealth[2], car.tireHealth[3]);
+        if (worstH < 0.18 && absSpeed > 8.0) {
+          const sev = (0.18 - worstH) / 0.18;
+          cameraTrauma = Math.max(cameraTrauma, sev * 0.18);
+          car.yawRate += Math.sin(elapsed * 18.0) * sev * 0.42 * dt;
+          if (Math.random() < sev * 0.45) {
+            spawnParticle(rearX + (Math.random() - 0.5) * sp.wheelX * 2, car.y + 0.18, rearZ + (Math.random() - 0.5) * 0.6, "smoke");
+          }
+        }
+        // One-time audible & banner wear warnings
+        if (worstH <= 0.15 && car.tireWarnStage < 2) {
+          car.tireWarnStage = 2;
+          audio.playChime(320, 220);
+          showBanner("CRITICAL TIRE WEAR! DRIVE TO A TIRE GARAGE");
+        } else if (worstH <= 0.35 && car.tireWarnStage < 1) {
+          car.tireWarnStage = 1;
+          audio.playChime(520, 390);
+          showBanner("TIRES WORN · VISIT A WORLD TIRE GARAGE");
+        }
+      }
+    } else if (!profileStore.tireDegEnabled) {
+      car.tireHealth[0] = 1; car.tireHealth[1] = 1; car.tireHealth[2] = 1; car.tireHealth[3] = 1;
+      car.tireWarnStage = 0;
+    }
+
+    // Drive-In World Tire Garage Bay Detection
+    if (world.tireGarageZones && !sp.isAircraft && car.y < 3.5) {
+      let insideZone = null;
+      for (let i = 0; i < world.tireGarageZones.length; i++) {
+        const tg = world.tireGarageZones[i];
+        if (Math.abs(car.x - tg.x) < tg.halfW && Math.abs(car.z - tg.z) < tg.halfL) {
+          insideZone = tg;
+          break;
+        }
+      }
+      if (insideZone) {
+        activePitZone = insideZone;
+        if (!pitDismissedInside && !pitOpen && !modalPaused && absSpeed < 3.2) {
+          togglePitModal(true, insideZone.name);
+        }
+      } else {
+        activePitZone = null;
+        pitDismissedInside = false;
+      }
+    }
+
     // Drive-Through Car Wash Bay (rapid scrub + Nitro refill + soapy spray)
     if (world.carWashZones) {
       for (let i = 0; i < world.carWashZones.length; i++) {
@@ -7031,6 +7180,17 @@
     drawMapLabel(200, -2480, "❄️ GLACIER SUMMIT HIGHLANDS", "#e0f2fe");
     drawMapLabel(3420, 2900, "🏛️ EMERALD COAST & OLD TOWN", "#86efac");
     drawMapLabel(-2960, 2900, "🚀 OBSIDIAN AUTOBAHN & SPACEPORT", "#fca5a5");
+    if (world.tireGarageZones) {
+      world.tireGarageZones.forEach((tg) => {
+        const p = worldToFullMap(tg.x, tg.z);
+        fullMapCtx.fillStyle = "#f59e0b";
+        fullMapCtx.strokeStyle = "#020617";
+        fullMapCtx.lineWidth = 2;
+        fullMapCtx.fillRect(p.cx - 5, p.cy - 5, 10, 10);
+        fullMapCtx.strokeRect(p.cx - 5, p.cy - 5, 10, 10);
+        drawMapLabel(tg.x, tg.z - 85, "🔧 TIRE GARAGE", "#fde047");
+      });
+    }
 
     // 6) Active GPS Navigation Route Line + Destination Pin
     if (gpsDest && gpsPath.length > 0) {
@@ -7140,7 +7300,8 @@
     btnMapWarp.addEventListener("click", () => {
       if (!gpsDest) return;
       const matchedWp = WARP_POINTS.find((w) => Math.hypot(w.x - gpsDest.x, w.z - gpsDest.z) < 45);
-      const warpHeading = matchedWp ? matchedWp.heading : car.heading;
+      const matchedTg = world.tireGarageZones ? world.tireGarageZones.find((tg) => Math.hypot(tg.x - gpsDest.x, tg.z - gpsDest.z) < 40) : null;
+      const warpHeading = matchedTg ? (matchedTg.z < gpsDest.z ? 0 : Math.PI) : matchedWp ? matchedWp.heading : car.heading;
       const surf = samplePinSurface(gpsDest.x, gpsDest.z, warpHeading);
       const spawnY = surf.onRoad ? surf.height + 0.2 : Math.max(0.2, surf.height + 0.2);
       teleportCar(gpsDest.x, spawnY, gpsDest.z, warpHeading, `ARRIVED: ${gpsDest.name}`);
@@ -9916,8 +10077,12 @@
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(tNames[i], tx + 30, ty + 14);
         ctx.fillStyle = heatCol;
-        ctx.font = "900 16px ui-monospace, monospace";
-        ctx.fillText(`${Math.round(tc)}°`, tx + 30, ty + 38);
+        ctx.font = "900 14px ui-monospace, monospace";
+        ctx.fillText(`${Math.round(tc)}°`, tx + 30, ty + 32);
+        const hPct = Math.round((car.tireHealth[i] ?? 1) * 100);
+        ctx.fillStyle = hPct <= 20 ? "#ef4444" : hPct <= 45 ? "#f59e0b" : "#94a3b8";
+        ctx.font = "800 10px ui-monospace, monospace";
+        ctx.fillText(`${hPct}%`, tx + 30, ty + 48);
       }
       ctx.fillStyle = "#fca5a5";
       ctx.font = "800 11px ui-monospace, monospace";
@@ -10356,6 +10521,10 @@
   const aeroDfText = document.getElementById("aero-df-text");
   const odoValueEl = document.getElementById("odo-value");
   const dirtPillEl = document.getElementById("dirt-pill");
+  const tireHealthRowEl = document.getElementById("tire-health-row");
+  const tireHealthFillEl = document.getElementById("tire-health-fill");
+  const tireHealthTextEl = document.getElementById("tire-health-text");
+  const tireCompoundTagEl = document.getElementById("tire-compound-tag");
 
   const minimapCanvas = document.getElementById("minimap");
   const mapCtx = minimapCanvas.getContext("2d");
@@ -10579,6 +10748,21 @@
       }
     }
 
+    // 6B) World Tire Garages (amber pit icons on minimap)
+    if (world.tireGarageZones) {
+      for (let i = 0; i < world.tireGarageZones.length; i++) {
+        const tg = world.tireGarageZones[i];
+        const gx = (tg.x - car.x) * scale;
+        const gz = (tg.z - car.z) * scale;
+        if (Math.abs(gx) > w * 0.65 || Math.abs(gz) > h * 0.65) continue;
+        mapCtx.fillStyle = "#f59e0b";
+        mapCtx.strokeStyle = "#ffffff";
+        mapCtx.lineWidth = 1.2;
+        mapCtx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
+        mapCtx.strokeRect(gx - 3.5, gz - 3.5, 7, 7);
+      }
+    }
+
     // 7) Active GPS route line
     if (gpsDest && gpsPath.length > 0) {
       mapCtx.strokeStyle = "#10b981";
@@ -10739,6 +10923,32 @@
           odoValueEl.textContent = odoStr;
         }
       }
+      if (tireHealthRowEl) {
+        const showTires = !activeSpec.isAircraft;
+        tireHealthRowEl.classList.toggle("hidden", !showTires);
+        if (showTires) {
+          const avgH = Math.round(((car.tireHealth[0] + car.tireHealth[1] + car.tireHealth[2] + car.tireHealth[3]) * 25));
+          const minH = Math.round(Math.min(car.tireHealth[0], car.tireHealth[1], car.tireHealth[2], car.tireHealth[3]) * 100);
+          const tc = TIRE_COMPOUNDS[profileStore.tireCompound] || TIRE_COMPOUNDS.medium;
+          if (tireCompoundTagEl) {
+            tireCompoundTagEl.textContent = tc.short;
+            tireCompoundTagEl.style.color = tc.color;
+          }
+          if (tireHealthFillEl) {
+            tireHealthFillEl.style.width = `${profileStore.tireDegEnabled ? avgH : 100}%`;
+            tireHealthFillEl.style.background = !profileStore.tireDegEnabled
+              ? "#38bdf8"
+              : minH <= 20
+              ? "#ef4444"
+              : minH <= 45
+              ? "#f59e0b"
+              : "#22c55e";
+          }
+          if (tireHealthTextEl) {
+            tireHealthTextEl.textContent = profileStore.tireDegEnabled ? (minH <= 18 ? `${minH}% PIT!` : `${avgH}%`) : "DEG OFF";
+          }
+        }
+      }
       if (dirtPillEl) {
         const dPct = Math.round(car.dirtLevel * 100);
         const dCls = car.washing ? "washing" : dPct >= 55 ? "muddy" : dPct >= 12 ? "dusty" : "clean";
@@ -10870,6 +11080,101 @@
   // =========================================================================
   let guiOpen = false;
   let hudEditMode = false;
+  let pitOpen = false;
+  let activePitZone = null;
+  let pitDismissedInside = false;
+  let pendingPitCompound = profileStore.tireCompound || "medium";
+  const pitModal = document.getElementById("pit-modal");
+
+  function syncTireSettingsUI() {
+    const enabled = Boolean(profileStore.tireDegEnabled);
+    const rate = profileStore.tireDegRate || 1;
+    const comp = TIRE_COMPOUNDS[profileStore.tireCompound] ? profileStore.tireCompound : "medium";
+
+    ["chk-tire-deg-gui", "chk-tire-deg-pit"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = enabled;
+    });
+    document.querySelectorAll(".tire-rate-btn").forEach((b) => {
+      b.classList.toggle("selected", Number(b.dataset.tireRate) === rate && enabled);
+    });
+    document.querySelectorAll(".pit-compound-card").forEach((c) => {
+      c.classList.toggle("selected", c.dataset.compound === pendingPitCompound);
+    });
+    const activeTc = TIRE_COMPOUNDS[comp] || TIRE_COMPOUNDS.medium;
+    if (compoundStripeMat) {
+      compoundStripeMat.color.setHex(activeTc.hex);
+      compoundStripeMat.emissive.setHex(activeTc.hex);
+    }
+    if (tireCompoundTagEl) {
+      tireCompoundTagEl.textContent = activeTc.short;
+      tireCompoundTagEl.style.color = activeTc.color;
+    }
+    const cornerIds = ["pit-h-fl", "pit-h-fr", "pit-h-rl", "pit-h-rr"];
+    const barIds = ["pit-b-fl", "pit-b-fr", "pit-b-rl", "pit-b-rr"];
+    for (let i = 0; i < 4; i++) {
+      const pct = Math.round((car.tireHealth[i] ?? 1) * 100);
+      const col = pct <= 20 ? "#ef4444" : pct <= 45 ? "#f59e0b" : "#22c55e";
+      const tEl = document.getElementById(cornerIds[i]);
+      const bEl = document.getElementById(barIds[i]);
+      if (tEl) { tEl.textContent = `${pct}%`; tEl.style.color = col; }
+      if (bEl) { bEl.style.width = `${pct}%`; bEl.style.background = col; }
+    }
+  }
+
+  function setTireDegEnabled(on, announce = true) {
+    profileStore.tireDegEnabled = Boolean(on);
+    if (!profileStore.tireDegEnabled) {
+      car.tireHealth = [1, 1, 1, 1];
+      car.tireWarnStage = 0;
+    }
+    saveProfile();
+    syncTireSettingsUI();
+    if (announce) showBanner(profileStore.tireDegEnabled ? `TIRE DEGRADATION: ON (${profileStore.tireDegRate}x)` : "TIRE DEGRADATION: OFF");
+  }
+
+  function setTireDegRate(rate, announce = true) {
+    profileStore.tireDegRate = [1, 2, 4].includes(rate) ? rate : 1;
+    profileStore.tireDegEnabled = true;
+    saveProfile();
+    syncTireSettingsUI();
+    if (announce) showBanner(`TIRE WEAR RATE: ${profileStore.tireDegRate}x`);
+  }
+
+  function performPitTireChange() {
+    const tc = TIRE_COMPOUNDS[pendingPitCompound] || TIRE_COMPOUNDS.medium;
+    profileStore.tireCompound = tc.id;
+    car.vx = 0;
+    car.vz = 0;
+    car.tireHealth = [1, 1, 1, 1];
+    car.tireWarnStage = 0;
+    car.tireGrassDebris = 0;
+    for (let i = 0; i < wheelDebrisGroups.length; i++) wheelDebrisGroups[i].visible = false;
+    car.nitro = 100;
+    saveProfile();
+    syncTireSettingsUI();
+    audio.playPitWheelGun();
+    showBanner(`FRESH ${tc.name} FITTED · 100% GRIP!`);
+    pitDismissedInside = true;
+    togglePitModal(false);
+  }
+
+  function togglePitModal(forceState = null, garageTitle = null) {
+    pitOpen = forceState !== null ? forceState : !pitOpen;
+    if (pitOpen) {
+      if (garageOpen) toggleGarage(false);
+      if (mapOpen) toggleMap(false);
+      if (speedoOpen) toggleSpeedoModal(false);
+      if (guiOpen) toggleGuiModal(false);
+      pendingPitCompound = profileStore.tireCompound || "medium";
+      const ttl = document.getElementById("pit-garage-title");
+      if (ttl && garageTitle) ttl.textContent = garageTitle;
+      syncTireSettingsUI();
+    } else if (activePitZone) {
+      pitDismissedInside = true;
+    }
+    if (pitModal) pitModal.classList.toggle("hidden", !pitOpen);
+  }
   const guiModal = document.getElementById("gui-modal");
   const hudEditBar = document.getElementById("hud-edit-bar");
   const controlsBarEl = document.getElementById("controls-bar");
@@ -11061,6 +11366,29 @@
   bindButton("btn-gui", () => toggleGuiModal());
   bindButton("btn-gui-close", () => toggleGuiModal(false));
   bindButton("btn-gui-done", () => toggleGuiModal(false));
+  bindButton("btn-pit-close", () => togglePitModal(false));
+  bindButton("btn-pit-drive", () => togglePitModal(false));
+  bindButton("btn-pit-change-tires", performPitTireChange);
+  const pitBackdropEl = document.getElementById("pit-backdrop");
+  if (pitBackdropEl) pitBackdropEl.addEventListener("click", () => togglePitModal(false));
+  document.querySelectorAll(".pit-compound-card").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      pendingPitCompound = card.dataset.compound || "medium";
+      syncTireSettingsUI();
+    });
+  });
+  ["chk-tire-deg-gui", "chk-tire-deg-pit"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => setTireDegEnabled(el.checked, true));
+  });
+  document.querySelectorAll(".tire-rate-btn").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      setTireDegRate(Number(b.dataset.tireRate) || 1, true);
+    });
+  });
+  syncTireSettingsUI();
   bindButton("btn-gui-drag-mode", () => toggleHudEditMode(true));
   bindButton("btn-hud-edit-done", () => toggleHudEditMode(false));
   bindButton("btn-hud-edit-reset", () => {
@@ -11255,6 +11583,11 @@
       fpsMode: FPS_MODES[fpsModeIdx],
       tireGrassDebris: Number((car.tireGrassDebris || 0).toFixed(3)),
       surfaceClass: car.surfaceClass,
+      tireDegEnabled: Boolean(profileStore.tireDegEnabled),
+      tireCompound: profileStore.tireCompound,
+      tireHealth: car.tireHealth.map((h) => Number(h.toFixed(3))),
+      currentGrip: Number((car.currentGrip || 0).toFixed(3)),
+      pitOpen: Boolean(pitOpen),
     };
 
     if (FPS_MODES[fpsModeIdx] === "AUTO") {
@@ -11298,7 +11631,7 @@
 
     if (controls) controls.poll(dt);
 
-    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode;
+    const modalPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode || pitOpen;
 
     if (!modalPaused) {
       updateDynamicCycle(dt);

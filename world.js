@@ -7280,6 +7280,7 @@ window.HorizonWorld = (() => {
     const carWashZones = [];
     const carWashRollers = [];
     const carWashMistGroups = [];
+    const tireGarageZones = [];
 
     // 1) Golden Bay Bridge Toll Plaza (x = 308, z = 0) with 4 Animated Barrier Arms
     (function buildGoldenBayTollPlaza() {
@@ -7457,6 +7458,118 @@ window.HorizonWorld = (() => {
 
     buildDriveThruCarWash(85, -286, "METRO BAY CAR WASH", -246);
     buildDriveThruCarWash(1180, -326, "PALM MARINA CAR WASH", -286);
+
+    // 2B) Drive-In World Tire & Pit Service Garages (4 Locations across Archipelago)
+    const tgWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.42 });
+    const tgTrimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.55, roughness: 0.3 });
+    const tgRedCabinetMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.35 });
+    const tgRubberMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.88, metalness: 0.05 });
+
+    function buildDriveInTireGarage(cx, cz, name, connectZ) {
+      const apronMinZ = Math.min(cz - 14, connectZ);
+      const apronMaxZ = Math.max(cz + 14, connectZ);
+      const apronLen = apronMaxZ - apronMinZ;
+      const apronMidZ = (apronMinZ + apronMaxZ) * 0.5;
+      const apron = new THREE.Mesh(
+        new THREE.PlaneGeometry(16.0, apronLen),
+        new THREE.MeshStandardMaterial({ color: 0x333c4a, roughness: 0.68 })
+      );
+      apron.rotation.x = -Math.PI / 2;
+      apron.position.set(cx, 0.034, apronMidZ);
+      apron.receiveShadow = true;
+      groundGroup.add(apron);
+
+      const grp = new THREE.Group();
+      grp.position.set(cx, 0, cz);
+
+      // Steel pit-bay canopy + amber racing fascia stripe
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.9, 20.6), tgWallMat);
+      roof.position.set(0, 5.4, 0);
+      roof.castShadow = true;
+      grp.add(roof);
+
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.38, 20.9), tgTrimMat);
+      fascia.position.set(0, 5.95, 0);
+      grp.add(fascia);
+
+      // Double-sided glowing APEX TIRE GARAGE overhead gantry signs
+      const signTex = createGantrySignTexture("APEX TIRE GARAGE", "DRIVE IN · CHANGE TIRES", "🔧");
+      const signMat = new THREE.MeshStandardMaterial({
+        map: signTex,
+        emissiveMap: signTex,
+        emissive: new THREE.Color(0xfde68a),
+        emissiveIntensity: 0.95,
+      });
+      gantrySignMaterials.push(signMat);
+      [-10.38, 10.38].forEach((oz) => {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.7), signMat);
+        sign.position.set(0, 7.35, oz);
+        sign.rotation.y = oz < 0 ? Math.PI : 0;
+        grp.add(sign);
+      });
+
+      // Open-front & open-rear bay side walls with glass windows, tire stacks & red tool chests
+      [-6.1, 6.1].forEach((wx) => {
+        const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.2, 20.0), tgWallMat);
+        lowerWall.position.set(wx, 1.1, 0);
+        grp.add(lowerWall);
+        const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.8, 19.6), cwGlassMat);
+        upperGlass.position.set(wx, 3.6, 0);
+        grp.add(upperGlass);
+        addAABB(cx + wx - 0.65, cx + wx + 0.65, cz - 10.1, cz + 10.1, -1, 5.8, false);
+
+        // Interior stacked 3D spare tires & red mechanic tool chests
+        const innerX = wx > 0 ? wx - 1.15 : wx + 1.15;
+        [-6.2, -3.4, 3.4, 6.2].forEach((tz) => {
+          for (let st = 0; st < 3; st++) {
+            const tr = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.16, 8, 14), tgRubberMat);
+            tr.rotation.x = Math.PI / 2;
+            tr.position.set(innerX, 0.20 + st * 0.34, tz);
+            grp.add(tr);
+          }
+        });
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 2.6), tgRedCabinetMat);
+        chest.position.set(innerX, 0.68, 0);
+        grp.add(chest);
+      });
+
+      // Glowing floor pit-box target frame (pulses brightly when approaching / parked!)
+      const padMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const padGrp = new THREE.Group();
+      const padEdgeL = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 9.6), padMat);
+      padEdgeL.rotation.x = -Math.PI / 2; padEdgeL.position.set(-2.6, 0.055, 0);
+      const padEdgeR = padEdgeL.clone(); padEdgeR.position.x = 2.6;
+      const padEdgeF = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 0.32), padMat);
+      padEdgeF.rotation.x = -Math.PI / 2; padEdgeF.position.set(0, 0.055, -4.8);
+      const padEdgeB = padEdgeF.clone(); padEdgeB.position.z = 4.8;
+      padGrp.add(padEdgeL, padEdgeR, padEdgeF, padEdgeB);
+      grp.add(padGrp);
+
+      scene.add(grp);
+      tireGarageZones.push({
+        name,
+        x: cx,
+        z: cz,
+        halfW: 5.0,
+        halfL: 9.8,
+        apronMinX: cx - 8.0,
+        apronMaxX: cx + 8.0,
+        apronMinZ,
+        apronMaxZ,
+        padMat,
+      });
+    }
+
+    buildDriveInTireGarage(-85, -286, "METRO BAY TIRE GARAGE", -246);
+    buildDriveInTireGarage(240, 995, "APEXIA GP PIT GARAGE", 950);
+    buildDriveInTireGarage(-740, 325, "KUROSHIO NEON TIRE GARAGE", 280);
+    buildDriveInTireGarage(1380, -326, "PALM MARINA TIRE GARAGE", -280);
 
     // 3) Metro Waterfront Multi-Story Spiral Parking Garage + Skyline Rooftop Lookout
     const SPIRAL_GARAGE = {
@@ -8656,11 +8769,17 @@ window.HorizonWorld = (() => {
         }
       }
 
-      // 5D) Drive-Through Car Wash Concrete Aprons
+      // 5D) Drive-Through Car Wash & Drive-In Tire Garage Concrete Aprons
       for (let i = 0; i < carWashZones.length; i++) {
         const cw = carWashZones[i];
         if (x >= cw.apronMinX && x <= cw.apronMaxX && z >= cw.apronMinZ && z <= cw.apronMaxZ && currentY < 4.0) {
           return { height: 0.0, slopePitch: 0, surfaceType: "ROAD", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: cw.name };
+        }
+      }
+      for (let i = 0; i < tireGarageZones.length; i++) {
+        const tg = tireGarageZones[i];
+        if (x >= tg.apronMinX && x <= tg.apronMaxX && z >= tg.apronMinZ && z <= tg.apronMaxZ && currentY < 4.5) {
+          return { height: 0.0, slopePitch: 0, surfaceType: "ROAD", onRoad: true, overWater: false, inTunnel: false, hitWall: false, zone: tg.name };
         }
       }
 
@@ -10274,6 +10393,15 @@ window.HorizonWorld = (() => {
           cw.mistGrp.rotation.y = Math.sin(elapsed * 12) * 0.08;
         }
       }
+      for (let i = 0; i < tireGarageZones.length; i++) {
+        const tg = tireGarageZones[i];
+        const inside =
+          Math.abs(playerCar.x - tg.x) < tg.halfW + 0.8 &&
+          Math.abs(playerCar.z - tg.z) < tg.halfL + 1.0 &&
+          playerCar.y < 3.5;
+        tg.padMat.color.setHex(inside ? 0x22c55e : 0xf59e0b);
+        tg.padMat.opacity = inside ? 0.65 + 0.25 * Math.sin(elapsed * 8) : 0.36 + 0.14 * Math.sin(elapsed * 3.5);
+      }
 
       // 3) Knockable Street Props Physics & Hydrant Water Geysers
       const carSpd = Math.hypot(playerCar.vx || 0, playerCar.vz || 0);
@@ -10896,6 +11024,12 @@ window.HorizonWorld = (() => {
       for (let i = 0; i < carWashZones.length; i++) {
         const cw = carWashZones[i];
         if (wx >= cw.apronMinX - 1.5 && wx <= cw.apronMaxX + 1.5 && wz >= cw.apronMinZ - 1.5 && wz <= cw.apronMaxZ + 1.5) {
+          return null;
+        }
+      }
+      for (let i = 0; i < tireGarageZones.length; i++) {
+        const tg = tireGarageZones[i];
+        if (wx >= tg.apronMinX - 2.0 && wx <= tg.apronMaxX + 2.0 && wz >= tg.apronMinZ - 2.0 && wz <= tg.apronMaxZ + 2.0) {
           return null;
         }
       }
@@ -11813,6 +11947,12 @@ window.HorizonWorld = (() => {
           return cw.name;
         }
       }
+      for (let i = 0; i < tireGarageZones.length; i++) {
+        const tg = tireGarageZones[i];
+        if (x >= tg.apronMinX && x <= tg.apronMaxX && z >= tg.apronMinZ && z <= tg.apronMaxZ && y < 5.0) {
+          return tg.name;
+        }
+      }
       if (customRoads) {
         const cr = customRoads.sampleSurface(x, z, y, 0);
         if (cr && cr.zone && Math.abs(cr.height - y) < 3.5) return cr.zone;
@@ -11952,6 +12092,7 @@ window.HorizonWorld = (() => {
       pedGroup,
       streetPropsGroup,
       carWashZones,
+      tireGarageZones,
       stepWaterSim,
       resetWaterSim,
       updateTrafficAndBoats,

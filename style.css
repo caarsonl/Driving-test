@@ -2103,6 +2103,140 @@ body.touch-mode .odo-row {
   border-color: #d8b4fe;
 }
 
+.tire-comp-tag {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  margin-left: 4px;
+}
+
+.bar-fill.tire-health {
+  background: #22c55e;
+}
+
+.tire-deg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pit-modal-card {
+  width: min(600px, 94vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.pit-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 14px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pit-corner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pit-c-hdr {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.pit-sec-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fbbf24;
+}
+
+.pit-compound-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pit-compound-card {
+  text-align: left;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.pit-compound-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(245, 158, 11, 0.72);
+}
+
+.pit-compound-card.selected {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+}
+
+.pit-comp-hdr {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.comp-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.pit-compound-card small {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.pit-deg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.pit-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.pit-actions .primary-action-btn {
+  flex: 1;
+}
+
 .wash-btn {
   background: rgba(14, 165, 233, 0.22);
   border: 1px solid rgba(56, 189, 248, 0.65);

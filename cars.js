@@ -81,7 +81,7 @@ window.HorizonCars = (() => {
     });
   }
 
-  function addSculptedWheel(pivot, radius, width, side, tireMat, chromeMat, trimMat, caliperMat, wheelStyle, spokeMat) {
+  function addSculptedWheel(pivot, radius, width, side, tireMat, chromeMat, trimMat, caliperMat, wheelStyle, spokeMat, compoundStripeMat) {
     const wheelSpinGroup = new THREE.Group();
     const rimFaceMat = spokeMat || chromeMat;
 
@@ -123,6 +123,15 @@ window.HorizonCars = (() => {
     wheelSpinGroup.add(rimDrum);
 
     const outerFaceX = side * (width * 0.44);
+    // Color-coded motorsport tire compound sidewall ring (Soft=Red, Med=Yellow, Hard=White, Inter=Green, Offroad=Orange)
+    if (compoundStripeMat) {
+      const stripeR = rimR + (radius - rimR) * 0.46;
+      const stripeGeo = new THREE.TorusGeometry(stripeR, 0.015, 6, 28);
+      stripeGeo.rotateY(Math.PI / 2);
+      const stripe = new THREE.Mesh(stripeGeo, compoundStripeMat);
+      stripe.position.x = side * (width * 0.475);
+      wheelSpinGroup.add(stripe);
+    }
     const lipGeo = new THREE.TorusGeometry(rimR * 0.96, wheelStyle === "deep_dish" ? 0.036 : 0.025, 8, 24);
     lipGeo.rotateY(Math.PI / 2);
     const lip = new THREE.Mesh(lipGeo, wheelStyle === "beadlock" ? rimFaceMat : chromeMat);
@@ -359,6 +368,7 @@ window.HorizonCars = (() => {
     const gunmetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.82, roughness: 0.26 });
     const amberGlowMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
     const redAccentMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.25 });
+    const compoundStripeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.25, roughness: 0.42 });
     const magentaGlowMat = new THREE.MeshBasicMaterial({ color: 0xec4899 });
 
     if (carId === "formula") {
@@ -2651,7 +2661,8 @@ window.HorizonCars = (() => {
         trimMat,
         caliperMat,
         wheelStyle,
-        wheelSpokeMat
+        wheelSpokeMat,
+        sp.isAircraft ? null : compoundStripeMat
       );
       carGroup.add(pivot);
 
@@ -2805,6 +2816,7 @@ window.HorizonCars = (() => {
       wheelPivots,
       wheelMeshes,
       wheelDebrisGroups,
+      compoundStripeMat,
       wheelIsRear,
       frontWheelPivots,
       volumetricBeams,

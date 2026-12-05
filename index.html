@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -148,6 +148,14 @@
           <span id="wetness-text">0%</span>
         </div>
         <div class="bar-track"><div id="wetness-fill" class="bar-fill wetness"></div></div>
+      </div>
+
+      <div id="tire-health-row" class="bar-row">
+        <div class="bar-meta">
+          <span>TIRES <em id="tire-compound-tag" class="tire-comp-tag">MED</em></span>
+          <span id="tire-health-text">100%</span>
+        </div>
+        <div class="bar-track"><div id="tire-health-fill" class="bar-fill tire-health" style="width: 100%"></div></div>
       </div>
 
       <div class="aero-row">
@@ -544,6 +552,21 @@
         </div>
 
         <div class="gui-section">
+          <div class="gui-sec-title">TIRE DEGRADATION SIMULATION</div>
+          <div class="tire-deg-controls">
+            <label class="gui-toggle">
+              <input id="chk-tire-deg-gui" type="checkbox" checked />
+              <span>Enable Tire Degradation (Wear, Grip Drop &amp; Wobble)</span>
+            </label>
+            <div class="gui-chip-row compact">
+              <button class="style-chip tire-rate-btn selected" data-tire-rate="1">1x Realistic</button>
+              <button class="style-chip tire-rate-btn" data-tire-rate="2">2x Fast</button>
+              <button class="style-chip tire-rate-btn" data-tire-rate="4">4x Extreme</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="gui-section">
           <div class="gui-sec-title">DRAG-TO-REPOSITION LAYOUT</div>
           <div class="gui-action-row">
             <button id="btn-gui-drag-mode" class="hud-btn accent-purple">✋ DRAG &amp; MOVE HUD WIDGETS</button>
@@ -554,6 +577,77 @@
       </div>
 
       <button id="btn-gui-done" class="primary-action-btn compact">SAVE &amp; DRIVE</button>
+    </div>
+  </div>
+
+  <!-- Drive-In World Tire Garage Pit Service Modal -->
+  <div id="pit-modal" class="modal hidden">
+    <div id="pit-backdrop" class="modal-backdrop"></div>
+    <div class="modal-card pit-modal-card">
+      <div class="modal-header">
+        <h2 id="pit-garage-title">METRO BAY TIRE GARAGE</h2>
+        <button id="btn-pit-close" class="modal-close">✕</button>
+      </div>
+
+      <div class="pit-health-grid">
+        <div class="pit-corner">
+          <div class="pit-c-hdr"><span>FL FRONT LEFT</span><strong id="pit-h-fl">100%</strong></div>
+          <div class="bar-track"><div id="pit-b-fl" class="bar-fill" style="width:100%"></div></div>
+        </div>
+        <div class="pit-corner">
+          <div class="pit-c-hdr"><span>FR FRONT RIGHT</span><strong id="pit-h-fr">100%</strong></div>
+          <div class="bar-track"><div id="pit-b-fr" class="bar-fill" style="width:100%"></div></div>
+        </div>
+        <div class="pit-corner">
+          <div class="pit-c-hdr"><span>RL REAR LEFT</span><strong id="pit-h-rl">100%</strong></div>
+          <div class="bar-track"><div id="pit-b-rl" class="bar-fill" style="width:100%"></div></div>
+        </div>
+        <div class="pit-corner">
+          <div class="pit-c-hdr"><span>RR REAR RIGHT</span><strong id="pit-h-rr">100%</strong></div>
+          <div class="bar-track"><div id="pit-b-rr" class="bar-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="pit-sec-title">SELECT TIRE COMPOUND</div>
+      <div class="pit-compound-grid">
+        <button class="pit-compound-card" data-compound="soft">
+          <div class="pit-comp-hdr"><span class="comp-dot" style="background:#ef4444"></span><strong>SOFT SLICKS</strong></div>
+          <small>Max Dry Grip 1.14x · Fast Wear</small>
+        </button>
+        <button class="pit-compound-card selected" data-compound="medium">
+          <div class="pit-comp-hdr"><span class="comp-dot" style="background:#facc15"></span><strong>MEDIUM SPORT</strong></div>
+          <small>Balanced Grip 1.05x · Normal Wear</small>
+        </button>
+        <button class="pit-compound-card" data-compound="hard">
+          <div class="pit-comp-hdr"><span class="comp-dot" style="background:#f8fafc"></span><strong>HARD ENDURANCE</strong></div>
+          <small>Long Life (0.55x Wear) · Touring</small>
+        </button>
+        <button class="pit-compound-card" data-compound="inter">
+          <div class="pit-comp-hdr"><span class="comp-dot" style="background:#22c55e"></span><strong>INTER WET</strong></div>
+          <small>Rain &amp; Puddle Grip 1.28x</small>
+        </button>
+        <button class="pit-compound-card" data-compound="offroad">
+          <div class="pit-comp-hdr"><span class="comp-dot" style="background:#f97316"></span><strong>OFF-ROAD RALLY</strong></div>
+          <small>Grass &amp; Dirt Grip 1.34x · Tough</small>
+        </button>
+      </div>
+
+      <div class="pit-deg-bar">
+        <label class="gui-toggle">
+          <input id="chk-tire-deg-pit" type="checkbox" checked />
+          <span>Tire Degradation</span>
+        </label>
+        <div class="gui-chip-row compact">
+          <button class="style-chip tire-rate-btn selected" data-tire-rate="1">1x</button>
+          <button class="style-chip tire-rate-btn" data-tire-rate="2">2x</button>
+          <button class="style-chip tire-rate-btn" data-tire-rate="4">4x</button>
+        </div>
+      </div>
+
+      <div class="pit-actions">
+        <button id="btn-pit-change-tires" class="primary-action-btn compact">🔧 CHANGE TIRES (FIT FRESH SET)</button>
+        <button id="btn-pit-drive" class="hud-btn">DRIVE OUT</button>
+      </div>
     </div>
   </div>
 
@@ -582,6 +676,10 @@
         <button class="map-chip" data-x="1080" data-z="-108" data-name="PALM ISLAND ROUNDABOUT">🔄 Palm Roundabout</button>
         <button class="map-chip" data-x="-189" data-z="-256" data-name="METRO SPIRAL GARAGE">🅿️ Spiral Garage</button>
         <button class="map-chip" data-x="85" data-z="-265" data-name="METRO DRIVE-THRU CAR WASH">🚿 Metro Car Wash</button>
+        <button class="map-chip" data-x="-85" data-z="-264" data-name="METRO BAY TIRE GARAGE">🔧 Metro Tire Garage</button>
+        <button class="map-chip" data-x="240" data-z="972" data-name="APEXIA GP PIT GARAGE">🔧 Apexia Pit Garage</button>
+        <button class="map-chip" data-x="-740" data-z="302" data-name="KUROSHIO NEON TIRE GARAGE">🔧 Kuroshio Tire Garage</button>
+        <button class="map-chip" data-x="1380" data-z="-304" data-name="PALM MARINA TIRE GARAGE">🔧 Palm Tire Garage</button>
         <button class="map-chip" data-x="1180" data-z="-305" data-name="PALM MARINA CAR WASH">🚿 Palm Car Wash</button>
         <button class="map-chip" data-x="285" data-z="0" data-name="GOLDEN BAY TOLL PLAZA">🚧 Golden Bay Toll</button>
         <button class="map-chip" data-x="-1020" data-z="2460" data-name="HORIZON AIRPORT RUNWAY">✈️ Airport Runway</button>
@@ -637,10 +735,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=31"></script>
-  <script src="world.js?v=31"></script>
-  <script src="cars.js?v=31"></script>
-  <script src="controls.js?v=31"></script>
-  <script src="game.js?v=31"></script>
+  <script src="roads.js?v=32"></script>
+  <script src="world.js?v=32"></script>
+  <script src="cars.js?v=32"></script>
+  <script src="controls.js?v=32"></script>
+  <script src="game.js?v=32"></script>
 </body>
 </html>
