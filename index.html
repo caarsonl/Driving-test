@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=22" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -310,79 +310,138 @@
         <div class="speedo-unit-pills">
           <button id="btn-unit-kmh" class="style-chip selected" data-unit="KM/H">KM/H</button>
           <button id="btn-unit-mph" class="style-chip" data-unit="MPH">MPH</button>
+          <button id="btn-unit-kts" class="style-chip" data-unit="KTS">KTS</button>
+        </div>
+        <label class="speedo-auto-toggle" title="Automatically swap between your preferred Car and Airplane HUD">
+          <input id="chk-auto-air-speedo" type="checkbox" checked />
+          <span>Auto Car/Air HUD</span>
+        </label>
+      </div>
+
+      <div class="speedo-filter-bar">
+        <div class="speedo-filter-group">
+          <button class="style-chip speedo-cat-btn selected" data-speedo-cat="all">ALL</button>
+          <button class="style-chip speedo-cat-btn" data-speedo-cat="car">🚗 CAR</button>
+          <button class="style-chip speedo-cat-btn" data-speedo-cat="air">✈️ AIRPLANE</button>
+        </div>
+        <div class="speedo-filter-group">
+          <button class="style-chip speedo-tier-btn selected" data-speedo-tier="all">ALL TIERS</button>
+          <button class="style-chip speedo-tier-btn" data-speedo-tier="basic">BASIC</button>
+          <button class="style-chip speedo-tier-btn" data-speedo-tier="intermediate">INTERMEDIATE</button>
+          <button class="style-chip speedo-tier-btn" data-speedo-tier="pro">PRO</button>
+          <button class="style-chip speedo-tier-btn" data-speedo-tier="expert">EXPERT</button>
         </div>
       </div>
 
       <div class="speedo-grid">
-        <button class="speedo-card selected" data-speedo="modern">
-          <div class="speedo-preview prev-modern"><span>248</span><small>KM/H · TELEMETRY</small></div>
-          <div class="speedo-card-title">Modern HUD</div>
-          <div class="speedo-card-desc">Full telemetry card with RPM, nitro, wetness & aero</div>
+        <!-- CAR: BASIC -->
+        <button class="speedo-card selected" data-speedo="modern" data-cat="car" data-tier="basic">
+          <div class="speedo-preview prev-modern"><span>248</span><small>CAR · TELEMETRY</small></div>
+          <div class="speedo-card-title">Modern HUD <em class="tier-tag tier-basic">BASIC</em></div>
+          <div class="speedo-card-desc">Clean telemetry card with RPM, nitro, wetness &amp; aero</div>
         </button>
-        <button class="speedo-card" data-speedo="analog">
-          <div class="speedo-preview prev-analog"><span>◎</span><small>ANALOG NEEDLE</small></div>
-          <div class="speedo-card-title">Analog GT</div>
+        <button class="speedo-card" data-speedo="analog" data-cat="car" data-tier="basic">
+          <div class="speedo-preview prev-analog"><span>◎</span><small>CAR · ANALOG</small></div>
+          <div class="speedo-card-title">Analog GT <em class="tier-tag tier-basic">BASIC</em></div>
           <div class="speedo-card-desc">Classic circular motorsport dial with sweeping red needle</div>
         </button>
-        <button class="speedo-card" data-speedo="cyber">
-          <div class="speedo-preview prev-cyber"><span>⚡</span><small>NEON VECTOR</small></div>
-          <div class="speedo-card-title">Cyber Neon</div>
-          <div class="speedo-card-desc">Glowing cyan/magenta segmented arc & hex gear core</div>
-        </button>
-        <button class="speedo-card" data-speedo="f1">
-          <div class="speedo-preview prev-f1"><span>G7</span><small>15-LED SHIFT BAR</small></div>
-          <div class="speedo-card-title">F1 / GP Race</div>
-          <div class="speedo-card-desc">Carbon steering-wheel telemetry with sequential shift LEDs</div>
-        </button>
-        <button class="speedo-card" data-speedo="retro">
-          <div class="speedo-preview prev-retro"><span>888</span><small>80s VFD JDM</small></div>
-          <div class="speedo-card-title">80s Retro JDM</div>
-          <div class="speedo-card-desc">Vintage glowing green/amber bar-graph digital dash</div>
-        </button>
-        <button class="speedo-card" data-speedo="minimal">
-          <div class="speedo-preview prev-minimal"><span>◠</span><small>CLEAN FLOATING</small></div>
-          <div class="speedo-card-title">Minimal Pro</div>
+        <button class="speedo-card" data-speedo="minimal" data-cat="car" data-tier="basic">
+          <div class="speedo-preview prev-minimal"><span>◠</span><small>CAR · MINIMAL</small></div>
+          <div class="speedo-card-title">Minimal Clean <em class="tier-tag tier-basic">BASIC</em></div>
           <div class="speedo-card-desc">Ultra-clean floating arc for maximum road visibility</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="gtpro">
-          <div class="speedo-preview prev-gtpro"><span>G·4W</span><small>GT3 DDU TELEMETRY</small></div>
-          <div class="speedo-card-title">GT3 Telemetry <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">Live 2D G-force meter, 4-tire load/slip view, pedals & boost</div>
+
+        <!-- CAR: INTERMEDIATE -->
+        <button class="speedo-card" data-speedo="sportint" data-cat="car" data-tier="intermediate">
+          <div class="speedo-preview prev-sportint"><span>◎◎</span><small>CAR · TWIN DIAL</small></div>
+          <div class="speedo-card-title">Sport Twin-Gauge <em class="tier-tag tier-intermediate">INT</em></div>
+          <div class="speedo-card-desc">Dual interlocking speed &amp; tach rings, center gear &amp; assist lamps</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="hyperdash">
-          <div class="speedo-preview prev-hyperdash"><span>0-100</span><small>DUAL ARC + TRACE</small></div>
-          <div class="speedo-card-title">Hypercar Cockpit <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">Dual RPM/power arcs, 0-100 launch timer & scrolling graph</div>
+        <button class="speedo-card" data-speedo="cyber" data-cat="car" data-tier="intermediate">
+          <div class="speedo-preview prev-cyber"><span>⚡</span><small>CAR · NEON</small></div>
+          <div class="speedo-card-title">Cyber Neon <em class="tier-tag tier-intermediate">INT</em></div>
+          <div class="speedo-card-desc">Glowing cyan/magenta segmented arc &amp; hex gear core</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="fighter">
-          <div class="speedo-preview prev-fighter"><span>+ HUD +</span><small>AVIONICS MACH</small></div>
-          <div class="speedo-card-title">Fighter Jet HUD <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">Artificial horizon, compass heading tape, Mach & G-load</div>
+        <button class="speedo-card" data-speedo="f1" data-cat="car" data-tier="intermediate">
+          <div class="speedo-preview prev-f1"><span>G7</span><small>CAR · SHIFT LED</small></div>
+          <div class="speedo-card-title">F1 / GP Race <em class="tier-tag tier-intermediate">INT</em></div>
+          <div class="speedo-card-desc">Carbon steering-wheel telemetry with 15 sequential shift LEDs</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="tracklab">
-          <div class="speedo-preview prev-tracklab"><span>LAB</span><small>FULL DATA LOGGER</small></div>
-          <div class="speedo-card-title">Telemetry Lab <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">G-trail, 4-wheel slip, pedal bars, HP/PSI, timer & live graph</div>
+        <button class="speedo-card" data-speedo="retro" data-cat="car" data-tier="intermediate">
+          <div class="speedo-preview prev-retro"><span>888</span><small>CAR · 80s JDM</small></div>
+          <div class="speedo-card-title">80s Retro JDM <em class="tier-tag tier-intermediate">INT</em></div>
+          <div class="speedo-card-desc">Vintage glowing green/amber bar-graph digital dash</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="megacar">
-          <div class="speedo-preview prev-megacar"><span>640</span><small>DUAL-SCALE VMAX</small></div>
-          <div class="speedo-card-title">Megacar 640 Dial <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">640 km/h dual-scale needle, VMAX key & 0-100/200/300 splits</div>
+
+        <!-- CAR: PRO -->
+        <button class="speedo-card pro-card" data-speedo="rallypro" data-cat="car" data-tier="pro">
+          <div class="speedo-preview prev-rallypro"><span>WRC</span><small>CAR · RALLY DDU</small></div>
+          <div class="speedo-card-title">WRC Rally Pace <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">16-LED shift bar, live steering lock, surface grip &amp; wetness bars</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="dynopro">
-          <div class="speedo-preview prev-dynopro"><span>DYNO</span><small>TORQUE / HP CURVE</small></div>
-          <div class="speedo-card-title">Dyno &amp; Torque Lab <em class="pro-tag">PRO</em></div>
-          <div class="speedo-card-desc">Live engine power curve, gear ladder & F/R wheel-slip bars</div>
+        <button class="speedo-card pro-card" data-speedo="gtpro" data-cat="car" data-tier="pro">
+          <div class="speedo-preview prev-gtpro"><span>G·4W</span><small>CAR · GT3 DDU</small></div>
+          <div class="speedo-card-title">GT3 Telemetry <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">Live 2D G-force meter, 4-tire load/slip view, pedals &amp; boost</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="endurance">
-          <div class="speedo-preview prev-endurance"><span>°C</span><small>THERMAL WEC DASH</small></div>
-          <div class="speedo-card-title">Endurance Thermal <em class="pro-tag">PRO</em></div>
+        <button class="speedo-card pro-card" data-speedo="hyperdash" data-cat="car" data-tier="pro">
+          <div class="speedo-preview prev-hyperdash"><span>0-100</span><small>CAR · DUAL ARC</small></div>
+          <div class="speedo-card-title">Hypercar Cockpit <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">Dual RPM/power arcs, 0-100 launch timer &amp; scrolling graph</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="megacar" data-cat="car" data-tier="pro">
+          <div class="speedo-preview prev-megacar"><span>640</span><small>CAR · VMAX DIAL</small></div>
+          <div class="speedo-card-title">Megacar 640 Dial <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">640 km/h dual-scale needle, VMAX key &amp; 0-100/200/300 splits</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="dynopro" data-cat="car" data-tier="pro">
+          <div class="speedo-preview prev-dynopro"><span>DYNO</span><small>CAR · HP CURVE</small></div>
+          <div class="speedo-card-title">Dyno &amp; Torque Lab <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">Live engine power curve, gear ladder &amp; F/R wheel-slip bars</div>
+        </button>
+
+        <!-- CAR: EXPERT -->
+        <button class="speedo-card expert-card" data-speedo="f1expert" data-cat="car" data-tier="expert">
+          <div class="speedo-preview prev-f1expert"><span>F1·X</span><small>CAR · ENGINEER</small></div>
+          <div class="speedo-card-title">F1 Race Engineer <em class="tier-tag tier-expert">EXPERT</em></div>
+          <div class="speedo-card-desc">4-tire °C, brake °C, G-G friction circle, ERS/DRS, trace &amp; splits</div>
+        </button>
+        <button class="speedo-card expert-card" data-speedo="tracklab" data-cat="car" data-tier="expert">
+          <div class="speedo-preview prev-tracklab"><span>LAB</span><small>CAR · DATA LOG</small></div>
+          <div class="speedo-card-title">Telemetry Lab <em class="tier-tag tier-expert">EXPERT</em></div>
+          <div class="speedo-card-desc">G-trail, 4-wheel slip, pedal bars, HP/PSI, timer &amp; live graph</div>
+        </button>
+        <button class="speedo-card expert-card" data-speedo="endurance" data-cat="car" data-tier="expert">
+          <div class="speedo-preview prev-endurance"><span>°C</span><small>CAR · WEC DASH</small></div>
+          <div class="speedo-card-title">Endurance Thermal <em class="tier-tag tier-expert">EXPERT</em></div>
           <div class="speedo-card-desc">Live 4-tire &amp; brake disc temperatures, nitro sec &amp; G-circle</div>
         </button>
-        <button class="speedo-card pro-card" data-speedo="holo3d">
-          <div class="speedo-preview prev-holo3d"><span>3D</span><small>MACH SHOCK HOLO</small></div>
-          <div class="speedo-card-title">Holographic 3D <em class="pro-tag">PRO</em></div>
+        <button class="speedo-card expert-card" data-speedo="holo3d" data-cat="car" data-tier="expert">
+          <div class="speedo-preview prev-holo3d"><span>3D</span><small>CAR · HOLO 3D</small></div>
+          <div class="speedo-card-title">Holographic 3D <em class="tier-tag tier-expert">EXPERT</em></div>
           <div class="speedo-card-desc">Tilted 3D arc, warp speed ticks, Mach ring &amp; attitude vectors</div>
+        </button>
+
+        <!-- AIRPLANE: INTERMEDIATE / PRO / EXPERT -->
+        <button class="speedo-card" data-speedo="airint" data-cat="air" data-tier="intermediate">
+          <div class="speedo-preview prev-airint"><span>✈ 6PK</span><small>AIR · SIX-PACK</small></div>
+          <div class="speedo-card-title">SkyCub Six-Pack <em class="tier-tag tier-intermediate">INT</em></div>
+          <div class="speedo-card-desc">V-speed IAS dial, artificial horizon ball, altimeter, Flaps &amp; Gear</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="airpro" data-cat="air" data-tier="pro">
+          <div class="speedo-preview prev-airpro"><span>✈ PFD</span><small>AIR · GLASS PFD</small></div>
+          <div class="speedo-card-title">Glass Cockpit PFD <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">Scrolling IAS &amp; Alt/VSI tapes, sky/ground attitude, AoA &amp; Mach</div>
+        </button>
+        <button class="speedo-card pro-card" data-speedo="fighter" data-cat="air" data-tier="pro">
+          <div class="speedo-preview prev-fighter"><span>+ HUD +</span><small>AIR · JET HUD</small></div>
+          <div class="speedo-card-title">Fighter Jet HUD <em class="tier-tag tier-pro">PRO</em></div>
+          <div class="speedo-card-desc">Phosphor green pitch ladder, compass tape, AoA, Flaps &amp; Gear</div>
+        </button>
+        <button class="speedo-card expert-card" data-speedo="airexpert" data-cat="air" data-tier="expert">
+          <div class="speedo-preview prev-airexpert"><span>✈ MFD</span><small>AIR · RAPTOR 5G</small></div>
+          <div class="speedo-card-title">Raptor Tactical MFD <em class="tier-tag tier-expert">EXPERT</em></div>
+          <div class="speedo-card-desc">Velocity vector, AoA bracket, G-load peak, AGL/FPM, N1/AB &amp; alerts</div>
         </button>
       </div>
 
@@ -562,6 +621,8 @@
         <button id="touch-shift-up" class="touch-btn small shift-btn hidden">G+</button>
         <button id="touch-horn" class="touch-btn small">HORN</button>
         <button id="touch-siren" class="touch-btn small hidden">SIREN</button>
+        <button id="touch-flaps" class="touch-btn small hidden">FLAPS</button>
+        <button id="touch-gear" class="touch-btn small hidden">GEAR</button>
         <button id="touch-nitro" class="touch-btn small nitro">NOS</button>
         <button id="touch-handbrake" class="touch-btn small">DRIFT</button>
       </div>
@@ -573,10 +634,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="roads.js?v=28"></script>
-  <script src="world.js?v=28"></script>
-  <script src="cars.js?v=28"></script>
-  <script src="controls.js?v=28"></script>
-  <script src="game.js?v=28"></script>
+  <script src="roads.js?v=29"></script>
+  <script src="world.js?v=29"></script>
+  <script src="cars.js?v=29"></script>
+  <script src="controls.js?v=29"></script>
+  <script src="game.js?v=29"></script>
 </body>
 </html>

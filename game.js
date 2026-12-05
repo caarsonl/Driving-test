@@ -1480,6 +1480,8 @@
     "modern", "analog", "cyber", "f1", "retro", "minimal",
     "gtpro", "hyperdash", "fighter", "tracklab",
     "megacar", "dynopro", "endurance", "holo3d",
+    "sportint", "rallypro", "f1expert",
+    "airint", "airpro", "airexpert",
   ];
 
   function createDefaultGuiConfig() {
@@ -1547,6 +1549,9 @@
       fpsModeIdx: 1,
       dynamicCycle: false,
       speedoStyle: "modern",
+      carSpeedoStyle: "modern",
+      airSpeedoStyle: "airpro",
+      autoSwitchAirSpeedo: true,
       speedUnit: "KM/H",
       guiConfig: createDefaultGuiConfig(),
       cars: {},
@@ -1569,7 +1574,10 @@
         fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
         dynamicCycle: Boolean(parsed.dynamicCycle),
         speedoStyle: VALID_SPEEDO_IDS.includes(parsed.speedoStyle) ? parsed.speedoStyle : "modern",
-        speedUnit: parsed.speedUnit === "MPH" ? "MPH" : "KM/H",
+        carSpeedoStyle: VALID_SPEEDO_IDS.includes(parsed.carSpeedoStyle) ? parsed.carSpeedoStyle : "modern",
+        airSpeedoStyle: VALID_SPEEDO_IDS.includes(parsed.airSpeedoStyle) ? parsed.airSpeedoStyle : "airpro",
+        autoSwitchAirSpeedo: parsed.autoSwitchAirSpeedo !== undefined ? Boolean(parsed.autoSwitchAirSpeedo) : true,
+        speedUnit: parsed.speedUnit === "MPH" ? "MPH" : parsed.speedUnit === "KTS" ? "KTS" : "KM/H",
         guiConfig: sanitizeGuiConfig(parsed.guiConfig),
         cars: cleanCars,
       };
@@ -1838,6 +1846,7 @@
   let policeLightbar = null;
   let activeWingPivot = null;
   let propellerPivot = null;
+  let aircraftParts = null;
   let cockpitGroup = null;
   let steeringWheelPivot = null;
   let cockpitRpmFill = null;
@@ -1919,6 +1928,7 @@
     policeLightbar = built.policeLightbar;
     activeWingPivot = built.activeWingPivot;
     propellerPivot = built.propellerPivot || null;
+    aircraftParts = built.aircraftParts || null;
     cockpitGroup = built.cockpitGroup || null;
     steeringWheelPivot = built.steeringWheelPivot || null;
     cockpitRpmFill = built.cockpitRpmFill || null;
@@ -1943,6 +1953,10 @@
     if (touchHb) {
       touchHb.textContent = sp.isAircraft ? "CLIMB" : "DRIFT";
     }
+    const touchFlaps = document.getElementById("touch-flaps");
+    if (touchFlaps) touchFlaps.classList.toggle("hidden", !sp.isAircraft);
+    const touchGear = document.getElementById("touch-gear");
+    if (touchGear) touchGear.classList.toggle("hidden", !sp.isAircraft);
   }
 
   // Persistent Tire Skidmarks Ring Buffer
@@ -2110,6 +2124,18 @@
       p.vz = (Math.random() - 0.5) * 5.2;
       p.gravity = 15.0;
       p.grow = 1.1;
+    } else if (mode === "vortex") {
+      p.mesh.material.color.setHex(getMistTint(0xf1f5f9));
+      p.baseAlpha = 0.26;
+      p.baseScale = 0.65;
+      p.mesh.scale.setScalar(p.baseScale);
+      p.maxLife = 0.72;
+      p.life = p.maxLife;
+      p.vx = (Math.random() - 0.5) * 0.6;
+      p.vy = (Math.random() - 0.5) * 0.4;
+      p.vz = (Math.random() - 0.5) * 0.6;
+      p.gravity = 0.0;
+      p.grow = 2.1;
     } else if (mode === "spray") {
       p.mesh.material.color.setHex(getMistTint(0xcbd5e1));
       p.baseAlpha = 0.22;
@@ -2723,6 +2749,22 @@
       } else {
         this.sirenGain.gain.setTargetAtTime(0, now, 0.04);
       }
+    },
+
+    playStallBeep() {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(920, now);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.075, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.16);
     },
 
     playChime(freq1 = 880, freq2 = 1320) {
@@ -3853,8 +3895,10 @@
 
     if (code === "KeyL") toggleSiren();
     if (code === "KeyU") toggleTransmission();
-    if (code === "KeyE") shiftGear(1);
-    if (code === "KeyQ") shiftGear(-1);
+    if (code === "KeyE" && !activeSpec.isAircraft) shiftGear(1);
+    if (code === "KeyQ" && !activeSpec.isAircraft) shiftGear(-1);
+    if (code === "KeyJ" && activeSpec.isAircraft) cycleAircraftFlaps();
+    if (code === "KeyZ" && activeSpec.isAircraft) toggleAircraftGear();
     if (code === "KeyB") cycleFpsMode();
     if (code === "KeyT") toggleRayTracing();
     if (code === "KeyP") toggleTraffic();
@@ -4677,7 +4721,62 @@
     tireWetness: 0,
     dirtLevel: 0,
     washing: false,
+    flightPitch: 0,
+    flightRoll: 0,
+    flight: {
+      iasKmh: 0,
+      iasKt: 0,
+      mach: 0,
+      altM: 0,
+      altAglM: 0,
+      altFt: 0,
+      vsiMs: 0,
+      vsiFpm: 0,
+      aoaDeg: 0,
+      gLoad: 1.0,
+      peakG: 1.0,
+      pitchDeg: 0,
+      rollDeg: 0,
+      headingDeg: 0,
+      throttleCmd: 0,
+      flapsStage: 0,
+      flapsDeg: 0,
+      gearDown: true,
+      gearDeploy: 1.0,
+      stallWarning: false,
+      overspeedWarning: false,
+      pullUpWarning: false,
+      groundEffect: 0,
+    },
   };
+
+  let stallBeepTimer = 0;
+  let machBoomTriggered = false;
+  let gearWarnCooldown = 0;
+  const _wingtipTmp = new THREE.Vector3();
+
+  function cycleAircraftFlaps() {
+    if (!activeSpec.isAircraft) return;
+    const f = car.flight;
+    f.flapsStage = (f.flapsStage + 1) % 3;
+    const degs = [0, 15, 30];
+    const labels = ["UP (0°)", "TAKEOFF (15°)", "LANDING (30°)"];
+    f.flapsDeg = degs[f.flapsStage];
+    audio.playChime(520 + f.flapsStage * 110, 680 + f.flapsStage * 110);
+    showBanner(`FLAPS: ${labels[f.flapsStage]}`);
+  }
+
+  function toggleAircraftGear() {
+    if (!activeSpec.isAircraft) return;
+    const f = car.flight;
+    if (car.grounded && f.gearDown) {
+      showBanner("GEAR LOCKED ON GROUND");
+      return;
+    }
+    f.gearDown = !f.gearDown;
+    audio.playChime(f.gearDown ? 420 : 620, f.gearDown ? 320 : 840);
+    showBanner(f.gearDown ? "LANDING GEAR: DOWN" : "LANDING GEAR: RETRACTING UP");
+  }
 
   let impactCooldown = 0;
   let splashCooldown = 0;
@@ -4702,6 +4801,19 @@
     car.suspVel = 0;
     car.pitch = 0;
     car.roll = 0;
+    car.flightPitch = 0;
+    car.flightRoll = 0;
+    car.flight.vsiMs = 0;
+    car.flight.vsiFpm = 0;
+    car.flight.aoaDeg = 0;
+    car.flight.gLoad = 1.0;
+    car.flight.peakG = 1.0;
+    car.flight.gearDown = true;
+    car.flight.gearDeploy = 1.0;
+    car.flight.stallWarning = false;
+    car.flight.overspeedWarning = false;
+    car.flight.pullUpWarning = false;
+    machBoomTriggered = false;
     car.hitPitch = 0;
     car.hitPitchVel = 0;
     car.hitRoll = 0;
@@ -5704,23 +5816,44 @@
         const yawDamp = -car.yawRate * hp.Iz * (handbrake ? 0.15 : 0.32);
         yawTorque = -halfA * fLatFrontCar + halfB * fLatRearCar + yawDamp + puddleYawTug;
       } else if (sp.isAircraft) {
-        const airTopCap = usingNitro ? sp.nitroTopSpeed : sp.topSpeed;
+        const fl = car.flight;
+        const flapDragMult = [1.0, 1.20, 1.52][fl.flapsStage] || 1.0;
+        const gearDragMult = 1.0 + fl.gearDeploy * 0.16;
+        const rhoRatio = Math.exp(-Math.max(0, car.y) / 8500);
+        const airTopCap = (usingNitro ? sp.nitroTopSpeed : sp.topSpeed) / (1.0 + fl.flapsStage * 0.11 + fl.gearDeploy * 0.05);
+
+        // Airborne cruise throttle hold (when neither W nor S is pressed, hold ~58% relaxed cruise thrust)
+        const effAirThr =
+          car.throttlePedal > 0.04
+            ? car.throttlePedal
+            : car.brakePedal > 0.04
+            ? 0.0
+            : Math.max(0.0, Math.min(0.58, (Math.max(0, vLong) / Math.max(12, sp.takeoffSpeedMs || 25)) * 0.55));
+        fl.throttleCmd = usingNitro ? 1.15 : effAirThr;
+
         let airThrust = 0;
-        if (car.throttlePedal > 0.01 && vLong < airTopCap) {
-          const airLimiter = smoothstepLimit(vLong, airTopCap - 14.0, airTopCap);
-          airThrust = (hp.maxDriveForce * car.throttlePedal + (usingNitro ? hp.nitroForce : 0)) * airLimiter;
-        } else if (vLong > 10) {
-          airThrust = -hp.mass * 1.45;
+        if (effAirThr > 0.01 && vLong < airTopCap) {
+          const airLimiter = smoothstepLimit(vLong, airTopCap - 18.0, airTopCap);
+          airThrust = (hp.maxDriveForce * effAirThr + (usingNitro ? hp.nitroForce : 0)) * airLimiter;
         }
         if (car.brakePedal > 0.02 && vLong > 10) {
-          airThrust -= hp.maxBrakeForce * 0.38 * car.brakePedal;
+          airThrust -= hp.maxBrakeForce * 0.42 * car.brakePedal;
         }
-        totalFLong = airThrust + fAeroDrag * 0.85;
-        totalFLat = -vLat * hp.mass * 3.8 + fCrosswindLat * 0.45;
-        const airSpdFactor = THREE.MathUtils.clamp(Math.max(0, vLong) / (sp.takeoffSpeedMs || 25), 0.35, 1.35);
-        const turnRateBase = sp.id === "fighterjet" ? 1.45 : 1.15;
-        const targetAirYaw = rawSteerInput * turnRateBase * airSpdFactor;
-        yawTorque = (targetAirYaw - car.yawRate) * hp.Iz * 4.4;
+
+        // Energy conservation (gravity slows climbs, accelerates dives) + induced drag from bank G-load
+        const fClimbGravity = -hp.mass * 10.5 * Math.sin(car.flightPitch);
+        const bankSin = Math.sin(car.flightRoll);
+        const fInducedDrag = -hp.mass * (bankSin * bankSin) * (sp.id === "fighterjet" ? 4.2 : 2.8) * Math.min(1.5, Math.abs(vLong) / 35);
+        const fAirDragScaled = fAeroDrag * 0.82 * flapDragMult * gearDragMult * rhoRatio;
+
+        totalFLong = airThrust + fAirDragScaled + fClimbGravity + fInducedDrag;
+        totalFLat = -vLat * hp.mass * 4.4 + fCrosswindLat * 0.42;
+
+        // Bank-to-turn coordinated yaw rate (driven by actual bank roll angle!)
+        const airSpdFactor = THREE.MathUtils.clamp(Math.max(0, vLong) / (sp.takeoffSpeedMs || 25), 0.35, 1.45);
+        const turnRateBase = sp.id === "fighterjet" ? 1.62 : 1.24;
+        const targetAirYaw = Math.sin(car.flightRoll) * turnRateBase * airSpdFactor;
+        yawTorque = (targetAirYaw - car.yawRate) * hp.Iz * 4.8;
       } else {
         totalFLong = fAeroDrag * 0.7;
         totalFLat = fCrosswindLat * 0.7;
@@ -5786,47 +5919,110 @@
       const vertGravity = 26;
       let aircraftLiftingOff = false;
       if (sp.isAircraft) {
+        const fl = car.flight;
         const airSpd = Math.max(0, vLong);
-        const takeoffSpd = sp.takeoffSpeedMs || 25;
-        const stallSpd = sp.stallSpeedMs || 19;
+        const flapLiftMult = [1.0, 1.24, 1.42][fl.flapsStage] || 1.0;
+        const flapSpdScale = [1.0, 0.86, 0.74][fl.flapsStage] || 1.0;
+        const takeoffSpd = (sp.takeoffSpeedMs || 25) * flapSpdScale;
+        const stallSpd = (sp.stallSpeedMs || 19) * flapSpdScale;
         const maxAlt = sp.maxAlt || 650;
         const climbMax = sp.climbRateMax || 28;
-        const liftRatio = THREE.MathUtils.clamp(airSpd / takeoffSpd, 0, 1.35);
-        const wingLiftFactor = Math.min(1.0, liftRatio * liftRatio);
+        const altAgl = Math.max(0, car.y - latestSurf.height);
+        const groundEffect = THREE.MathUtils.clamp(1.0 - altAgl / 12.0, 0, 1) * 0.18;
+        fl.groundEffect = groundEffect;
+
+        const rhoRatio = Math.exp(-Math.max(0, car.y) / 8500);
+        const liftRatio = THREE.MathUtils.clamp(airSpd / Math.max(8, takeoffSpd), 0, 1.45);
+        const wingLiftFactor = Math.min(1.15, liftRatio * liftRatio * flapLiftMult * (1.0 + groundEffect) * rhoRatio);
+
+        // Pilot pitch & roll commands (Space/E = Pitch Up, Q/Ctrl = Pitch Down, S = Gentle Descent + Airbrake)
+        const pitchUpBtn = !modalPaused && (handbrake || Boolean(keys.KeyE));
+        const pitchDnBtn = !modalPaused && (Boolean(keys.KeyQ) || Boolean(keys.ControlLeft));
+        let pitchCmd = (pitchUpBtn ? 1 : 0) - (pitchDnBtn ? 1 : 0);
+        if (pitchCmd === 0 && car.brakePedal > 0.08 && !car.grounded) {
+          pitchCmd = -0.72 * car.brakePedal;
+        }
 
         if (car.grounded) {
+          fl.stallWarning = false;
+          fl.pullUpWarning = false;
+          fl.throttleCmd = usingNitro ? 1.15 : car.throttlePedal;
+          car.flightRoll = THREE.MathUtils.lerp(car.flightRoll, 0, 1 - Math.exp(-10 * subDt));
           const wantTakeoff =
-            (handbrake && airSpd >= takeoffSpd * 0.90) ||
-            (car.throttlePedal > 0.75 && airSpd >= takeoffSpd * 1.16);
+            (pitchUpBtn && airSpd >= takeoffSpd * 0.86) ||
+            (car.throttlePedal > 0.75 && airSpd >= takeoffSpd * 1.14);
           if (wantTakeoff && !car.inWater) {
-            const climbCmd = handbrake ? climbMax * 0.78 : Math.min(10.0, climbMax * 0.34);
+            const targetRot = pitchUpBtn ? 0.34 : 0.18;
+            car.flightPitch = THREE.MathUtils.lerp(car.flightPitch, targetRot, 1 - Math.exp(-8 * subDt));
+            const climbCmd = pitchUpBtn ? climbMax * 0.72 : Math.min(10.0, climbMax * 0.32);
             car.vy = Math.max(car.vy, climbCmd * Math.min(1.0, liftRatio));
             aircraftLiftingOff = true;
           } else {
+            car.flightPitch = THREE.MathUtils.lerp(car.flightPitch, 0, 1 - Math.exp(-10 * subDt));
             car.vy -= vertGravity * subDt;
           }
         } else {
-          let targetVy = 0;
-          if (handbrake && airSpd >= stallSpd * 0.85) {
-            targetVy = climbMax * (usingNitro ? 1.25 : 1.0) * Math.min(1.0, liftRatio);
-          } else if (car.brakePedal > 0.06) {
-            targetVy = -climbMax * 0.85 * car.brakePedal;
-          } else if (airSpd < stallSpd) {
-            targetVy = -Math.min(20, (1.0 - airSpd / stallSpd) * 24);
+          // True Angle-of-Attack & Stall Evaluation
+          const flightPathRad = Math.atan2(car.vy, Math.max(8, airSpd));
+          const aoaRad = THREE.MathUtils.clamp(car.flightPitch - flightPathRad, -0.45, 0.58);
+          const aoaDeg = aoaRad * 57.2958;
+          const critAoa = sp.id === "fighterjet" ? 24 : 17;
+          const isStalling = airSpd < stallSpd || aoaDeg > critAoa;
+          fl.stallWarning = isStalling;
+          fl.overspeedWarning = airSpd > sp.topSpeed * 1.18;
+          fl.pullUpWarning = altAgl < 42 && car.vy < -10 && !fl.gearDown;
+
+          // Roll attitude (smooth response + gentle dihedral self-leveling when neutral)
+          const maxBank = sp.id === "fighterjet" ? 1.24 : 0.96;
+          if (Math.abs(rawSteerInput) > 0.02) {
+            const rollRate = sp.id === "fighterjet" ? 2.45 : 1.75;
+            car.flightRoll = THREE.MathUtils.clamp(car.flightRoll + rawSteerInput * rollRate * subDt, -maxBank, maxBank);
           } else {
-            targetVy = 0;
+            car.flightRoll = THREE.MathUtils.lerp(car.flightRoll, 0, 1 - Math.exp(-1.35 * subDt));
           }
-          if (car.y > maxAlt - 30 && targetVy > 0) {
-            targetVy *= THREE.MathUtils.clamp((maxAlt - car.y) / 30, 0, 1);
-          }
-          if (wingLiftFactor >= 0.82) {
-            car.vy = THREE.MathUtils.lerp(car.vy, targetVy, 1 - Math.exp(-4.6 * subDt));
+
+          // Pitch attitude (responsive stick + natural stall nose-drop recovery)
+          const maxPitch = sp.id === "fighterjet" ? 0.92 : 0.68;
+          if (isStalling && airSpd < stallSpd * 0.92) {
+            car.flightPitch = THREE.MathUtils.lerp(car.flightPitch, -0.24, 1 - Math.exp(-2.8 * subDt));
+          } else if (Math.abs(pitchCmd) > 0.02) {
+            const pRate = sp.id === "fighterjet" ? 1.65 : 1.22;
+            car.flightPitch = THREE.MathUtils.clamp(car.flightPitch + pitchCmd * pRate * subDt, -maxPitch, maxPitch);
           } else {
-            const netGrav = (1.0 - wingLiftFactor) * vertGravity * 0.68;
-            car.vy = THREE.MathUtils.lerp(car.vy - netGrav * subDt, targetVy, 1 - Math.exp(-2.2 * subDt));
+            // Subtle aerodynamic pitch stability toward level cruise
+            car.flightPitch = THREE.MathUtils.lerp(car.flightPitch, 0, 1 - Math.exp(-1.15 * subDt));
           }
-          car.vy = THREE.MathUtils.clamp(car.vy, -climbMax * 1.1, climbMax * 1.25);
+
+          // Vertical lift vector driven by pitch attitude, airspeed, flaps & ground effect
+          let targetVy = Math.sin(car.flightPitch) * Math.max(airSpd, takeoffSpd * 0.85) * (usingNitro ? 1.15 : 1.0);
+          targetVy = THREE.MathUtils.clamp(targetVy, -climbMax * 1.15, climbMax * 1.32);
+          // Slight sink penalty in very steep bank turns if not pulling back on stick
+          const bankLiftLoss = (1.0 - Math.cos(car.flightRoll)) * (pitchUpBtn ? 2.0 : 5.5);
+          targetVy -= bankLiftLoss;
+
+          if (car.y > maxAlt - 35 && targetVy > 0) {
+            targetVy *= THREE.MathUtils.clamp((maxAlt - car.y) / 35, 0, 1);
+          }
+
+          const prevVy = car.vy;
+          if (!isStalling && wingLiftFactor >= 0.78) {
+            const resp = sp.id === "fighterjet" ? 4.8 : 4.2;
+            car.vy = THREE.MathUtils.lerp(car.vy, targetVy, 1 - Math.exp(-resp * subDt));
+          } else {
+            const netGrav = Math.max(0.18, 1.0 - Math.min(0.85, wingLiftFactor)) * vertGravity * 0.74;
+            car.vy = THREE.MathUtils.lerp(car.vy - netGrav * subDt, Math.min(0, targetVy), 1 - Math.exp(-1.8 * subDt));
+          }
+          car.vy = THREE.MathUtils.clamp(car.vy, -climbMax * 1.2, climbMax * 1.35);
+
+          // Aerodynamic normal G-load (1/cos(bank) + pitch-pull G)
+          const bankG = 1.0 / Math.max(0.28, Math.cos(Math.min(1.22, Math.abs(car.flightRoll))));
+          const pullG = (car.vy - prevVy) / Math.max(0.001, subDt * 9.81);
+          const rawG = THREE.MathUtils.clamp(bankG + pullG * 0.32, -2.5, sp.id === "fighterjet" ? 9.0 : 4.5);
+          fl.gLoad = THREE.MathUtils.lerp(fl.gLoad, rawG, 1 - Math.exp(-8 * subDt));
+          if (Math.abs(fl.gLoad) > fl.peakG) fl.peakG = Math.abs(fl.gLoad);
+          fl.aoaDeg = THREE.MathUtils.lerp(fl.aoaDeg, aoaDeg, 1 - Math.exp(-10 * subDt));
         }
+
         car.y = Math.min(maxAlt, car.y + car.vy * subDt);
         if (car.y >= maxAlt && car.vy > 0) car.vy = 0;
       } else {
@@ -5870,8 +6066,15 @@
               audio.playPuddleWhoosh(impactVy * 3.0);
             }
             if (impactVy > (sp.isAircraft ? 14.0 : 7.5)) audio.playImpact(impactVy * 1.1);
-            if (sp.isAircraft && car.airTime > 1.8) showBanner(`TOUCHDOWN · FLIGHT ${car.airTime.toFixed(1)}S`);
-            else if (!sp.isAircraft && car.airTime > 0.55) showBanner(`AIR TIME ${car.airTime.toFixed(1)}S!`);
+            if (sp.isAircraft && !car.flight.gearDown) {
+              car.flight.gearDown = true;
+              spawnCollisionSparks(car.x, car.y, car.z, 0, 0, car.vx, car.vz, 12, 10);
+              showBanner("EMERGENCY GEAR DEPLOYED · TOUCHDOWN!");
+            } else if (sp.isAircraft && car.airTime > 1.8) {
+              showBanner(`TOUCHDOWN · ${Math.round(Math.abs(car.vy) * 197)} FPM · FLIGHT ${car.airTime.toFixed(1)}S`);
+            } else if (!sp.isAircraft && car.airTime > 0.55) {
+              showBanner(`AIR TIME ${car.airTime.toFixed(1)}S!`);
+            }
           }
         }
 
@@ -5905,10 +6108,65 @@
       resolveCollisions();
     }
 
-    if (sp.isAircraft && !car.grounded) {
-      car.surfaceLabel = "AIRBORNE";
-      car.surfaceClass = "airborne";
-      car.wetUnderCar = 0;
+    if (sp.isAircraft) {
+      const fl = car.flight;
+      const spdMsNow = Math.hypot(car.vx, car.vz, car.vy);
+      fl.iasKmh = spdMsNow * 3.6;
+      fl.iasKt = spdMsNow * 1.94384;
+      const prevMach = fl.mach;
+      fl.mach = spdMsNow / 343.0;
+      fl.altM = Math.max(0, car.y);
+      fl.altAglM = Math.max(0, car.y - latestSurf.height);
+      fl.altFt = fl.altM * 3.28084;
+      fl.vsiMs = car.vy;
+      fl.vsiFpm = car.vy * 196.85;
+      fl.pitchDeg = car.flightPitch * 57.2958;
+      fl.rollDeg = car.flightRoll * 57.2958;
+      let hDeg = ((-car.heading * 180) / Math.PI) % 360;
+      if (hDeg < 0) hDeg += 360;
+      fl.headingDeg = hDeg;
+      fl.gearDeploy = THREE.MathUtils.lerp(fl.gearDeploy, fl.gearDown ? 1.0 : 0.0, 1 - Math.exp(-4.5 * dt));
+
+      if (car.grounded) {
+        fl.gLoad = THREE.MathUtils.lerp(fl.gLoad, 1.0, 1 - Math.exp(-8 * dt));
+        fl.aoaDeg = THREE.MathUtils.lerp(fl.aoaDeg, 0.0, 1 - Math.exp(-8 * dt));
+      } else {
+        car.surfaceLabel = fl.stallWarning ? "STALL WARN" : "AIRBORNE";
+        car.surfaceClass = fl.stallWarning ? "wet" : "airborne";
+        car.wetUnderCar = 0;
+
+        // Stall buffet & audible stall warning beep
+        if (fl.stallWarning) {
+          cameraTrauma = Math.max(cameraTrauma, 0.14);
+          stallBeepTimer -= dt;
+          if (stallBeepTimer <= 0) {
+            audio.playStallBeep();
+            stallBeepTimer = 0.34;
+          }
+        } else {
+          stallBeepTimer = 0;
+        }
+
+        // Low-altitude gear reminder
+        if (gearWarnCooldown > 0) gearWarnCooldown -= dt;
+        if (fl.pullUpWarning && gearWarnCooldown <= 0) {
+          showBanner("LOW ALTITUDE · PULL UP / PRESS Z FOR GEAR");
+          gearWarnCooldown = 4.5;
+        }
+
+        // Mach 1.0 Sonic Boom chime & vapor burst!
+        if (fl.mach >= 1.0 && prevMach < 1.0 && !machBoomTriggered) {
+          machBoomTriggered = true;
+          audio.playChime(240, 110);
+          cameraTrauma = Math.min(1.0, cameraTrauma + 0.28);
+          showBanner("MACH 1.0 · SUPERSONIC BREAK!");
+          for (let m = 0; m < 10; m++) {
+            spawnParticle(car.x + (Math.random() - 0.5) * 4.5, car.y + (Math.random() - 0.5) * 2.0, car.z + (Math.random() - 0.5) * 4.5, "vortex");
+          }
+        } else if (fl.mach < 0.92) {
+          machBoomTriggered = false;
+        }
+      }
     }
 
     car.accelLong = THREE.MathUtils.lerp(car.accelLong, accumLongAcc / SUBSTEPS, 1 - Math.exp(-12 * dt));
@@ -6114,7 +6372,35 @@
       wheelMeshes[i].rotation.x -= wheelSpin;
     }
     if (propellerPivot) {
-      propellerPivot.rotation.z += (14 + car.throttlePedal * 34 + Math.min(32, absSpeed * 0.65)) * dt;
+      const propThr = sp.isAircraft ? car.flight.throttleCmd : car.throttlePedal;
+      propellerPivot.rotation.z += (14 + propThr * 36 + Math.min(34, absSpeed * 0.65)) * dt;
+    }
+
+    // Animate 3D aircraft control surfaces (ailerons, flaps, elevator, rudders & retractable landing gear)
+    if (sp.isAircraft && aircraftParts) {
+      const fl = car.flight;
+      const pitchDefl = ((handbrake || Boolean(keys.KeyE) ? 1 : 0) - (Boolean(keys.KeyQ) || Boolean(keys.ControlLeft) ? 1 : 0)) * 0.38;
+      const aileronDefl = rawSteerInput * 0.42;
+      const flapTargetRad = [0.0, -0.32, -0.62][fl.flapsStage] || 0.0;
+      if (aircraftParts.aileronL) aircraftParts.aileronL.rotation.x = THREE.MathUtils.lerp(aircraftParts.aileronL.rotation.x, aileronDefl, 12 * dt);
+      if (aircraftParts.aileronR) aircraftParts.aileronR.rotation.x = THREE.MathUtils.lerp(aircraftParts.aileronR.rotation.x, -aileronDefl, 12 * dt);
+      if (aircraftParts.flapPivot) aircraftParts.flapPivot.rotation.x = THREE.MathUtils.lerp(aircraftParts.flapPivot.rotation.x, flapTargetRad, 6 * dt);
+      if (aircraftParts.elevatorPivot) aircraftParts.elevatorPivot.rotation.x = THREE.MathUtils.lerp(aircraftParts.elevatorPivot.rotation.x, -pitchDefl, 12 * dt);
+      if (aircraftParts.rudderPivots) {
+        aircraftParts.rudderPivots.forEach((rp) => {
+          rp.rotation.y = THREE.MathUtils.lerp(rp.rotation.y, -rawSteerInput * 0.36, 10 * dt);
+        });
+      }
+      const gDep = fl.gearDeploy;
+      if (aircraftParts.gearStruts) {
+        aircraftParts.gearStruts.scale.y = Math.max(0.01, gDep);
+        aircraftParts.gearStruts.visible = gDep > 0.06;
+      }
+      for (let i = 0; i < wheelPivots.length; i++) {
+        wheelPivots[i].position.y = sp.wheelRadius + (1.0 - gDep) * 0.72;
+        wheelPivots[i].scale.setScalar(Math.max(0.01, gDep));
+        wheelPivots[i].visible = gDep > 0.08;
+      }
     }
 
     const pitchRate = car.grounded ? 22 : 6;
@@ -6126,15 +6412,15 @@
     const dynamicPitch = car.grounded
       ? THREE.MathUtils.clamp(car.accelLong * 0.0046 * sp.rollMult, -0.095, 0.075)
       : sp.isAircraft
-      ? THREE.MathUtils.clamp(Math.atan2(car.vy, Math.max(18, absSpeed)) * 1.15, -0.58, 0.58)
+      ? THREE.MathUtils.clamp(car.flightPitch, -0.92, 0.92)
       : THREE.MathUtils.clamp(car.vy * 0.018, -0.35, 0.35);
     const targetRoll =
       sp.isAircraft && !car.grounded
-        ? THREE.MathUtils.clamp(rawSteerInput * (sp.bankMaxRad || 0.88), -0.98, 0.98)
+        ? THREE.MathUtils.clamp(car.flightRoll, -1.25, 1.25)
         : THREE.MathUtils.clamp(car.accelLat * 0.0048 * sp.rollMult, -0.16, 0.16);
 
-    car.pitch = THREE.MathUtils.lerp(car.pitch, dynamicPitch, (sp.isAircraft && !car.grounded ? 5.8 : 10) * dt);
-    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, (sp.isAircraft && !car.grounded ? 5.5 : 10) * dt);
+    car.pitch = THREE.MathUtils.lerp(car.pitch, dynamicPitch, (sp.isAircraft && !car.grounded ? 9.5 : 10) * dt);
+    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, (sp.isAircraft && !car.grounded ? 9.5 : 10) * dt);
 
     carGroup.position.set(car.x, car.y, car.z);
     carGroup.rotation.set(car.slopePitch, car.heading, 0, "YXZ");
@@ -6144,6 +6430,18 @@
 
     // Sync inverted carBodyGroup matrix for object-space liveries & mud shader
     carGroup.updateMatrixWorld(true);
+
+    // Wingtip vapor / vortex contrails during high-G turns or high-altitude cruise
+    if (sp.isAircraft && !car.grounded && aircraftParts && aircraftParts.wingtipPoints) {
+      const fl = car.flight;
+      if ((fl.gLoad > 2.0 || (fl.altM > 75 && absSpeed > 55)) && frameCounter % 2 === 0) {
+        for (let wi = 0; wi < aircraftParts.wingtipPoints.length; wi++) {
+          const wp = aircraftParts.wingtipPoints[wi];
+          _wingtipTmp.set(wp.x, wp.y, wp.z).applyMatrix4(carBodyGroup.matrixWorld);
+          spawnParticle(_wingtipTmp.x, _wingtipTmp.y, _wingtipTmp.z, "vortex");
+        }
+      }
+    }
     bodyShaderUniforms.uBodyInvMatrix.value.copy(carBodyGroup.matrixWorld).invert();
 
     // Interactive Car Dirt & Rain / Puddle / Water Wash
@@ -6918,6 +7216,16 @@
     circuitState.prevRelDist = null;
     if (lapNumEl) lapNumEl.textContent = "OUT LAP";
     resetSectorPills();
+    if (profileStore.autoSwitchAirSpeedo && typeof setSpeedoStyle === "function") {
+      const targetSp = VEHICLE_SPECS[carId];
+      if (targetSp && targetSp.isAircraft) {
+        const airChoice = VALID_SPEEDO_IDS.includes(profileStore.airSpeedoStyle) ? profileStore.airSpeedoStyle : "airpro";
+        if (activeSpeedoStyle !== airChoice) setSpeedoStyle(airChoice, false);
+      } else if (targetSp && !targetSp.isAircraft) {
+        const carChoice = VALID_SPEEDO_IDS.includes(profileStore.carSpeedoStyle) ? profileStore.carSpeedoStyle : "modern";
+        if (activeSpeedoStyle !== carChoice) setSpeedoStyle(carChoice, false);
+      }
+    }
   };
 
   function updateCircuitTiming(dt) {
@@ -7530,24 +7838,54 @@
   // 9. HUD TELEMETRY & 6-CITY MINIMAP (WITH GP CIRCUIT, TUNNELS & GPS ROUTE)
   // =========================================================================
   const SPEEDO_STYLES = [
-    { id: "modern",    label: "MODERN",    title: "Modern HUD" },
-    { id: "analog",    label: "ANALOG",    title: "Analog GT" },
-    { id: "cyber",     label: "CYBER",     title: "Cyber Neon" },
-    { id: "f1",        label: "F1 RACE",   title: "F1 / GP Race" },
-    { id: "retro",     label: "RETRO",     title: "80s Retro JDM" },
-    { id: "minimal",   label: "MINIMAL",   title: "Minimal Pro" },
-    { id: "gtpro",     label: "GT3 PRO",   title: "GT3 Telemetry Pro" },
-    { id: "hyperdash", label: "HYPER PRO", title: "Hypercar Cockpit" },
-    { id: "fighter",   label: "JET HUD",   title: "Fighter Jet HUD" },
-    { id: "tracklab",  label: "TRACK LAB", title: "Telemetry Lab Pro" },
-    { id: "megacar",   label: "MEGA 640",  title: "Megacar 640 Dial" },
-    { id: "dynopro",   label: "DYNO LAB",  title: "Dyno & Torque Lab" },
-    { id: "endurance", label: "THERMAL",   title: "Endurance Thermal" },
-    { id: "holo3d",    label: "HOLO 3D",   title: "Holographic 3D" },
+    { id: "modern",    label: "MODERN",    title: "Modern HUD",           cat: "car", tier: "basic" },
+    { id: "analog",    label: "ANALOG",    title: "Analog GT",            cat: "car", tier: "basic" },
+    { id: "minimal",   label: "MINIMAL",   title: "Minimal Clean",        cat: "car", tier: "basic" },
+    { id: "cyber",     label: "CYBER",     title: "Cyber Neon",           cat: "car", tier: "intermediate" },
+    { id: "f1",        label: "F1 RACE",   title: "F1 / GP Race",         cat: "car", tier: "intermediate" },
+    { id: "retro",     label: "RETRO",     title: "80s Retro JDM",        cat: "car", tier: "intermediate" },
+    { id: "sportint",  label: "TWIN GT",   title: "Sport Twin-Gauge",     cat: "car", tier: "intermediate" },
+    { id: "gtpro",     label: "GT3 PRO",   title: "GT3 Telemetry Pro",    cat: "car", tier: "pro" },
+    { id: "hyperdash", label: "HYPER PRO", title: "Hypercar Cockpit",     cat: "car", tier: "pro" },
+    { id: "megacar",   label: "MEGA 640",  title: "Megacar 640 Dial",     cat: "car", tier: "pro" },
+    { id: "dynopro",   label: "DYNO LAB",  title: "Dyno & Torque Lab",    cat: "car", tier: "pro" },
+    { id: "rallypro",  label: "WRC RALLY", title: "WRC Rally Pace",       cat: "car", tier: "pro" },
+    { id: "tracklab",  label: "TRACK LAB", title: "Telemetry Lab",        cat: "car", tier: "expert" },
+    { id: "endurance", label: "THERMAL",   title: "Endurance Thermal",    cat: "car", tier: "expert" },
+    { id: "holo3d",    label: "HOLO 3D",   title: "Holographic 3D",       cat: "car", tier: "expert" },
+    { id: "f1expert",  label: "F1 ENG",    title: "F1 Race Engineer",     cat: "car", tier: "expert" },
+    { id: "airint",    label: "SIX-PACK",  title: "SkyCub Six-Pack",      cat: "air", tier: "intermediate" },
+    { id: "airpro",    label: "GLASS PFD", title: "Glass Cockpit PFD",    cat: "air", tier: "pro" },
+    { id: "fighter",   label: "JET HUD",   title: "Fighter Jet HUD",      cat: "air", tier: "pro" },
+    { id: "airexpert", label: "RAPTOR",    title: "Raptor Tactical MFD",  cat: "air", tier: "expert" },
   ];
   const ADVANCED_SPEEDO_SET = new Set([
     "gtpro", "hyperdash", "fighter", "tracklab", "megacar", "dynopro", "endurance", "holo3d",
+    "sportint", "rallypro", "f1expert", "airint", "airpro", "airexpert",
   ]);
+  let speedoCatFilter = "all";
+  let speedoTierFilter = "all";
+
+  function getSpeedUnitMult(unit) {
+    return unit === "MPH" ? 2.23694 : unit === "KTS" ? 1.94384 : 3.6;
+  }
+
+  function applySpeedoModalFilters() {
+    document.querySelectorAll(".speedo-card").forEach((el) => {
+      const cat = el.dataset.cat || "car";
+      const tier = el.dataset.tier || "basic";
+      const show =
+        (speedoCatFilter === "all" || cat === speedoCatFilter) &&
+        (speedoTierFilter === "all" || tier === speedoTierFilter);
+      el.classList.toggle("hidden", !show);
+    });
+    document.querySelectorAll(".speedo-cat-btn").forEach((b) => {
+      b.classList.toggle("selected", b.dataset.speedoCat === speedoCatFilter);
+    });
+    document.querySelectorAll(".speedo-tier-btn").forEach((b) => {
+      b.classList.toggle("selected", b.dataset.speedoTier === speedoTierFilter);
+    });
+  }
   let activeSpeedoStyle = profileStore.speedoStyle || "modern";
   let activeSpeedUnit = profileStore.speedUnit || "KM/H";
   let speedoOpen = false;
@@ -7659,7 +7997,7 @@
     if (frameCounter % 2 === 0) {
       telemThr[telemHead] = THREE.MathUtils.clamp(car.throttlePedal || 0, 0, 1);
       telemBrk[telemHead] = THREE.MathUtils.clamp(car.brakePedal || 0, 0, 1);
-      const maxDisp = Math.max(activeSpeedUnit === "MPH" ? 260 : 420, Math.ceil((activeSpec.nitroTopSpeed * (activeSpeedUnit === "MPH" ? 2.23694 : 3.6)) / 40) * 40);
+      const maxDisp = Math.max(activeSpeedUnit === "MPH" ? 260 : activeSpeedUnit === "KTS" ? 240 : 420, Math.ceil((activeSpec.nitroTopSpeed * getSpeedUnitMult(activeSpeedUnit)) / 40) * 40);
       telemSpd[telemHead] = THREE.MathUtils.clamp(spdDisplay / maxDisp, 0, 1);
       telemHead = (telemHead + 1) % TELEM_LEN;
 
@@ -7694,12 +8032,17 @@
     });
     const btnKmh = document.getElementById("btn-unit-kmh");
     const btnMph = document.getElementById("btn-unit-mph");
+    const btnKts = document.getElementById("btn-unit-kts");
     if (btnKmh) btnKmh.classList.toggle("selected", activeSpeedUnit === "KM/H");
     if (btnMph) btnMph.classList.toggle("selected", activeSpeedUnit === "MPH");
+    if (btnKts) btnKts.classList.toggle("selected", activeSpeedUnit === "KTS");
+    const autoAirCb = document.getElementById("chk-auto-air-speedo");
+    if (autoAirCb) autoAirCb.checked = Boolean(profileStore.autoSwitchAirSpeedo);
+    applySpeedoModalFilters();
     speedoNeedsRedraw = true;
     hudCache.speed = -1;
     if (activeSpeedoStyle !== "modern" && typeof car !== "undefined" && typeof activeSpec !== "undefined") {
-      const unitMult = activeSpeedUnit === "MPH" ? 2.23694 : 3.6;
+      const unitMult = getSpeedUnitMult(activeSpeedUnit);
       const spd = Math.round(Math.hypot(car.vx || 0, car.vz || 0) * unitMult);
       const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
       const rpm = Math.round((car.rpm || 850) / 25) * 25;
@@ -7712,19 +8055,27 @@
     if (!def) return;
     activeSpeedoStyle = def.id;
     profileStore.speedoStyle = def.id;
+    if (typeof activeSpec !== "undefined" && activeSpec) {
+      if (activeSpec.isAircraft) profileStore.airSpeedoStyle = def.id;
+      else profileStore.carSpeedoStyle = def.id;
+    }
     saveProfile();
     syncSpeedoUI();
     if (announce) showBanner(`SPEEDOMETER: ${def.title.toUpperCase()}`);
   }
 
   function cycleSpeedoStyle() {
-    const idx = SPEEDO_STYLES.findIndex((s) => s.id === activeSpeedoStyle);
-    const next = SPEEDO_STYLES[(idx + 1) % SPEEDO_STYLES.length];
+    const pool =
+      typeof activeSpec !== "undefined" && activeSpec && activeSpec.isAircraft
+        ? SPEEDO_STYLES.filter((s) => s.cat === "air")
+        : SPEEDO_STYLES;
+    const idx = pool.findIndex((s) => s.id === activeSpeedoStyle);
+    const next = pool[(idx + 1) % pool.length];
     setSpeedoStyle(next.id, true);
   }
 
   function setSpeedUnit(unit) {
-    activeSpeedUnit = unit === "MPH" ? "MPH" : "KM/H";
+    activeSpeedUnit = unit === "MPH" ? "MPH" : unit === "KTS" ? "KTS" : "KM/H";
     profileStore.speedUnit = activeSpeedUnit;
     saveProfile();
     syncSpeedoUI();
@@ -7749,8 +8100,8 @@
     ctx.clearRect(0, 0, W, H);
 
     const rpmFrac = THREE.MathUtils.clamp(rpm / Math.max(1000, rpmMax), 0, 1);
-    const carTopDisp = activeSpec.nitroTopSpeed * (unitLabel === "MPH" ? 2.23694 : 3.6);
-    const maxDispSpd = Math.max(unitLabel === "MPH" ? 260 : 420, Math.ceil(carTopDisp / 40) * 40);
+    const carTopDisp = activeSpec.nitroTopSpeed * getSpeedUnitMult(unitLabel);
+    const maxDispSpd = Math.max(unitLabel === "MPH" ? 260 : unitLabel === "KTS" ? 240 : 420, Math.ceil(carTopDisp / 40) * 40);
     const spdFrac = THREE.MathUtils.clamp(spd / maxDispSpd, 0, 1);
     const nitroFrac = THREE.MathUtils.clamp(nitroPct / 100, 0, 1);
     const isRedline = rpmFrac >= 0.85;
@@ -8638,8 +8989,10 @@
       ctx.rect(126, 80, W - 252, 200);
       ctx.clip();
       ctx.translate(hcx, hcy);
-      ctx.rotate(-(car.roll || 0) * 1.4 - steerNorm * 0.14);
-      const pitchShift = THREE.MathUtils.clamp((car.slopePitch || 0) * 160, -60, 60);
+      const fRollRad = activeSpec.isAircraft ? car.flightRoll : (car.roll || 0) * 1.4 + steerNorm * 0.14;
+      const fPitchRad = activeSpec.isAircraft ? car.flightPitch : (car.slopePitch || 0);
+      ctx.rotate(-fRollRad);
+      const pitchShift = THREE.MathUtils.clamp(fPitchRad * 140, -72, 72);
       ctx.strokeStyle = hudCol;
       ctx.lineWidth = 2.2;
       // Main horizon bar
@@ -8666,15 +9019,25 @@
       ctx.lineTo(hcx + 10, hcy); ctx.lineTo(hcx + 26, hcy);
       ctx.stroke();
 
-      // Bottom Avionics Telemetry Strip: Mach, G-Load, Gear, Afterburner (Nitro), Mode
-      const mach = (speedMs / 343).toFixed(2);
-      ctx.fillStyle = hudCol;
-      ctx.font = "800 14px ui-monospace, monospace";
+      // Bottom Avionics Telemetry Strip: Mach, G-Load, AoA, Flaps, Gear, Afterburner
+      const flObj = car.flight;
+      const mach = (activeSpec.isAircraft ? flObj.mach : speedMs / 343).toFixed(2);
+      const dispG = activeSpec.isAircraft ? flObj.gLoad : totalG;
+      const flapStr = ["F0", "F15", "F30"][flObj.flapsStage] || "F0";
+      ctx.fillStyle = activeSpec.isAircraft && flObj.stallWarning ? "#ef4444" : hudCol;
+      ctx.font = "800 13px ui-monospace, monospace";
       ctx.textAlign = "left";
-      ctx.fillText(`M ${mach}   ${totalG.toFixed(1)}G   GEAR ${gear}`, 20, 332);
+      if (activeSpec.isAircraft) {
+        ctx.fillText(`M ${mach}  ${dispG.toFixed(1)}G  α ${flObj.aoaDeg.toFixed(0)}°  ${flapStr}  ${flObj.gearDown ? "GR:DN" : "GR:UP"}`, 20, 332);
+      } else {
+        ctx.fillText(`M ${mach}   ${dispG.toFixed(1)}G   GEAR ${gear}`, 20, 332);
+      }
       ctx.textAlign = "right";
-      ctx.fillStyle = nitroPct < 20 ? warnCol : hudCol;
-      ctx.fillText(`AB ${nitroPct}%  ${car.aeroMode === "DRS" ? "DRS" : car.drifting ? "DRIFT" : "NAV"}`, W - 20, 332);
+      ctx.fillStyle = activeSpec.isAircraft && flObj.stallWarning ? "#ef4444" : nitroPct < 20 ? warnCol : hudCol;
+      const modeTag = activeSpec.isAircraft
+        ? (flObj.stallWarning ? "STALL!" : flObj.vsiMs >= 0 ? `+${Math.round(flObj.vsiMs)}M/S` : `${Math.round(flObj.vsiMs)}M/S`)
+        : (car.aeroMode === "DRS" ? "DRS" : car.drifting ? "DRIFT" : "NAV");
+      ctx.fillText(`AB ${nitroPct}%  ${modeTag}`, W - 20, 332);
 
       // Bottom Thrust/Afterburner bar
       ctx.strokeStyle = hudDim;
@@ -9212,6 +9575,646 @@
         cx,
         339
       );
+    } else if (activeSpeedoStyle === "sportint") {
+      // 15) SPORT TWIN-GAUGE (CAR · INTERMEDIATE) — Dual Interlocking Speed + Tachometer Dials
+      ctx.fillStyle = "#080d18";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, W - 12, H - 12, 18) : ctx.rect(6, 6, W - 12, H - 12);
+      ctx.fill(); ctx.stroke();
+
+      const drawRingDial = (cx, cy, r, frac, colA, colB, valStr, subStr, ticks, maxTickVal) => {
+        const g = ctx.createRadialGradient(cx, cy - 18, 8, cx, cy, r);
+        g.addColorStop(0, "#172033");
+        g.addColorStop(1, "#060912");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#334155";
+        ctx.stroke();
+
+        const sA = Math.PI * 0.78;
+        const eA = Math.PI * 2.22;
+        const span = eA - sA;
+        ctx.lineCap = "round";
+        ctx.lineWidth = 11;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.beginPath(); ctx.arc(cx, cy, r - 14, sA, eA); ctx.stroke();
+
+        const arcG = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+        arcG.addColorStop(0, colA);
+        arcG.addColorStop(1, colB);
+        ctx.strokeStyle = arcG;
+        ctx.beginPath(); ctx.arc(cx, cy, r - 14, sA, sA + span * frac); ctx.stroke();
+
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (let i = 0; i <= ticks; i++) {
+          const f = i / ticks;
+          const a = sA + span * f;
+          ctx.strokeStyle = f > 0.85 ? "#ef4444" : "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * (r - 24), cy + Math.sin(a) * (r - 24));
+          ctx.lineTo(cx + Math.cos(a) * (r - 32), cy + Math.sin(a) * (r - 32));
+          ctx.stroke();
+          ctx.fillStyle = f > 0.85 ? "#fca5a5" : "#cbd5e1";
+          ctx.font = "800 10px Segoe UI, sans-serif";
+          ctx.fillText(String(Math.round(maxTickVal * f)), cx + Math.cos(a) * (r - 44), cy + Math.sin(a) * (r - 44));
+        }
+
+        // Crisp needle
+        const na = sA + span * frac;
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(na) * 14, cy - Math.sin(na) * 14);
+        ctx.lineTo(cx + Math.cos(na) * (r - 24), cy + Math.sin(na) * (r - 24));
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "900 34px ui-monospace, monospace";
+        ctx.fillText(valStr, cx, cy + 18);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 11px Segoe UI, sans-serif";
+        ctx.fillText(subStr, cx, cy + 44);
+      };
+
+      drawRingDial(148, 178, 118, spdFrac, "#38bdf8", "#818cf8", String(spd), unitLabel, 8, maxDispSpd);
+      drawRingDial(392, 178, 118, rpmFrac, "#22c55e", isRedline ? "#ef4444" : "#f59e0b", (rpm / 1000).toFixed(1), "x1000 RPM", 8, Math.round(rpmMax / 1000));
+
+      // Center Gear Shield & Nitro Bar
+      ctx.fillStyle = isRedline ? "#7f1d1d" : "#0f172a";
+      ctx.strokeStyle = isRedline ? "#ef4444" : "#38bdf8";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(W * 0.5 - 30, 146, 60, 62, 12) : ctx.rect(W * 0.5 - 30, 146, 60, 62);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 32px ui-monospace, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(gear), W * 0.5, 178);
+
+      // Bottom Status Lamps + Nitro bar
+      const lamps = [
+        { lbl: "ABS", on: car.absActive, col: "#f59e0b" },
+        { lbl: "TCS", on: car.tcsActive, col: "#38bdf8" },
+        { lbl: "DRIFT", on: car.drifting, col: "#ec4899" },
+        { lbl: "DRS", on: car.aeroMode === "DRS", col: "#22c55e" },
+      ];
+      lamps.forEach((l, idx) => {
+        const lx = 30 + idx * 72;
+        ctx.fillStyle = l.on ? l.col : "rgba(148,163,184,0.14)";
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(lx, 326, 62, 24, 6) : ctx.rect(lx, 326, 62, 24);
+        ctx.fill();
+        ctx.fillStyle = l.on ? "#020617" : "#64748b";
+        ctx.font = "900 11px Segoe UI, sans-serif";
+        ctx.fillText(l.lbl, lx + 31, 338);
+      });
+      ctx.fillStyle = "rgba(148,163,184,0.18)";
+      ctx.fillRect(334, 332, 178, 12);
+      ctx.fillStyle = "#22d3ee";
+      ctx.fillRect(334, 332, 178 * nitroFrac, 12);
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`NOS ${nitroPct}%`, 512, 322);
+    } else if (activeSpeedoStyle === "rallypro") {
+      // 16) WRC RALLY PACE (CAR · PRO) — Stage DDU with Shift Strip, Steering Angle, Grip & Surface Telemetry
+      ctx.fillStyle = "#0b0d12";
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, W - 12, H - 12, 14) : ctx.rect(6, 6, W - 12, H - 12);
+      ctx.fill(); ctx.stroke();
+
+      // 16-LED Rally Shift Bar
+      for (let i = 0; i < 16; i++) {
+        const f = i / 15;
+        const lit = f <= rpmFrac;
+        ctx.fillStyle = lit ? (f > 0.82 ? "#ef4444" : f > 0.56 ? "#f59e0b" : "#22c55e") : "#1f2937";
+        ctx.beginPath();
+        ctx.arc(32 + i * 31.6, 28, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Giant Center Gear + Speed & Surface Banner
+      ctx.fillStyle = "#181c24";
+      ctx.fillRect(20, 52, 146, 152);
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 52, 146, 152);
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 108px ui-monospace, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(gear), 93, 134);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 76px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(String(spd), 400, 120);
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "800 16px Segoe UI, sans-serif";
+      ctx.fillText(unitLabel, 400, 166);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 13px ui-monospace, monospace";
+      ctx.fillText(`${rpm} RPM`, 400, 190);
+
+      // Right G-Force mini meter
+      drawGForceMeter(468, 128, 52, true);
+
+      // Live Steering Lock Bar
+      ctx.fillStyle = "#141820";
+      ctx.fillRect(20, 218, W - 40, 32);
+      ctx.strokeStyle = "rgba(148,163,184,0.28)";
+      ctx.strokeRect(20, 218, W - 40, 32);
+      const stMid = W * 0.5;
+      const stPx = -steerNorm * 220;
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(Math.min(stMid, stMid + stPx), 224, Math.abs(stPx), 20);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(stMid - 1.5, 218, 3, 32);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`STEER ${Math.round(-steerNorm * 100)}%`, 28, 235);
+      ctx.textAlign = "right";
+      ctx.fillText(`SURFACE: ${car.surfaceLabel || "ASPHALT"}`, W - 28, 235);
+
+      // Grip, Wetness, Throttle & Brake horizontal telemetry bars
+      const rBars = [
+        { lbl: "GRIP", val: THREE.MathUtils.clamp((car.currentGrip || 1.6) / 2.6, 0, 1), col: "#22c55e", txt: `${(car.currentGrip || 1.6).toFixed(2)}μ` },
+        { lbl: "WET",  val: THREE.MathUtils.clamp(car.wetUnderCar || 0, 0, 1), col: "#38bdf8", txt: `${Math.round((car.wetUnderCar || 0) * 100)}%` },
+        { lbl: "THR",  val: thr, col: "#4ade80", txt: `${Math.round(thr * 100)}%` },
+        { lbl: "BRK",  val: brk, col: "#ef4444", txt: `${Math.round(brk * 100)}%` },
+      ];
+      rBars.forEach((b, idx) => {
+        const y = 266 + idx * 25;
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 11px ui-monospace, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(b.lbl, 24, y + 7);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(72, y, 360, 14);
+        ctx.fillStyle = b.col;
+        ctx.fillRect(72, y, 360 * b.val, 14);
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "right";
+        ctx.fillText(b.txt, W - 24, y + 7);
+      });
+    } else if (activeSpeedoStyle === "f1expert") {
+      // 17) F1 RACE ENGINEER (CAR · EXPERT) — Full Motorsport Telemetry Matrix
+      ctx.fillStyle = "#05070e";
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(5, 5, W - 10, H - 10, 14) : ctx.rect(5, 5, W - 10, H - 10);
+      ctx.fill(); ctx.stroke();
+
+      // Top 18-LED F1 Shift Strip
+      for (let i = 0; i < 18; i++) {
+        const f = i / 17;
+        const lit = f <= rpmFrac;
+        ctx.fillStyle = lit ? (i < 6 ? "#22c55e" : i < 12 ? "#ef4444" : "#3b82f6") : "#1e293b";
+        ctx.fillRect(18 + i * 28.2, 16, 22, 11);
+      }
+
+      // Left: 4-Corner Tire Thermal + Load Matrix
+      const tNames = ["FL", "FR", "RL", "RR"];
+      for (let i = 0; i < 4; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const tx = 18 + col * 68;
+        const ty = 44 + row * 68;
+        const tc = thermalState.tireTemp[i] || 60;
+        const heatCol = tc > 102 ? "#ef4444" : tc > 78 ? "#22c55e" : "#38bdf8";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = heatCol;
+        ctx.lineWidth = 2;
+        ctx.fillRect(tx, ty, 60, 58);
+        ctx.strokeRect(tx, ty, 60, 58);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "800 10px ui-monospace, monospace";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(tNames[i], tx + 30, ty + 14);
+        ctx.fillStyle = heatCol;
+        ctx.font = "900 16px ui-monospace, monospace";
+        ctx.fillText(`${Math.round(tc)}°`, tx + 30, ty + 38);
+      }
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`BRK ${Math.round(thermalState.brakeTemp)}°C`, 18, 194);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText(`DF ${car.downforceKg || 0} KG`, 18, 212);
+
+      // Center: Giant Gear, Speed, Power, DRS/Airbrake
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(164, 42, 206, 174);
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.48)";
+      ctx.strokeRect(164, 42, 206, 174);
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 66px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(gear), 214, 102);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 50px ui-monospace, monospace";
+      ctx.fillText(String(spd), 306, 98);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.fillText(unitLabel, 306, 132);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 13px ui-monospace, monospace";
+      ctx.fillText(`${powerVal} ${powerUnit}  ·  ${boostBar} BAR`, 267, 162);
+
+      const drsOn = car.aeroMode === "DRS";
+      const abOn = car.aeroMode === "AIRBRK";
+      ctx.fillStyle = drsOn ? "#22c55e" : abOn ? "#ef4444" : "#1e293b";
+      ctx.fillRect(176, 180, 86, 26);
+      ctx.fillStyle = drsOn || abOn ? "#020617" : "#64748b";
+      ctx.font = "900 12px Segoe UI, sans-serif";
+      ctx.fillText(abOn ? "AIRBRK" : "DRS", 219, 193);
+
+      ctx.fillStyle = "#0891b2";
+      ctx.fillRect(272, 180, 86 * nitroFrac, 26);
+      ctx.strokeStyle = "#22d3ee";
+      ctx.strokeRect(272, 180, 86, 26);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(`ERS ${nitroPct}%`, 315, 193);
+
+      // Right: G-G Friction Circle + Peak G
+      drawGForceMeter(452, 114, 68, true);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${totalG.toFixed(2)}G (PK ${launchState.peakG.toFixed(1)})`, 452, 202);
+
+      // Bottom: Live Scrolling Pedal/Speed Trace + 0-100 / 200 / 300 Splits
+      drawTelemetryGraph(18, 228, W - 36, 98);
+      const fmtE = (v) => (v !== null ? `${v.toFixed(2)}s` : "--.--");
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`0-100: ${fmtE(launchState.lastSec)}   0-200: ${fmtE(launchState.split200)}   0-300: ${fmtE(launchState.split300)}   SLIP: ${Math.round(thermalState.rearSlip * 100)}%`, W * 0.5, 350);
+    } else if (activeSpeedoStyle === "airint") {
+      // 18) SKYCUB SIX-PACK (AIRPLANE · INTERMEDIATE) — Classic Aviation Airspeed, Horizon & Altimeter Cluster
+      const fl = car.flight;
+      ctx.fillStyle = "#0b111c";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, W - 12, H - 12, 16) : ctx.rect(6, 6, W - 12, H - 12);
+      ctx.fill(); ctx.stroke();
+
+      // 1) Left Dial: Airspeed Indicator with V-speed color arcs (White Flaps / Green Cruise / Yellow Caution / Red Vne)
+      const acx = 98, acy = 148, ar = 78;
+      ctx.fillStyle = "#060912";
+      ctx.beginPath(); ctx.arc(acx, acy, ar, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 3; ctx.stroke();
+      const sA = Math.PI * 0.75, span = Math.PI * 1.5;
+      const drawArcSeg = (f0, f1, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(acx, acy, ar - 10, sA + span * f0, sA + span * f1); ctx.stroke();
+      };
+      drawArcSeg(0.08, 0.28, "#f8fafc");
+      drawArcSeg(0.20, 0.72, "#22c55e");
+      drawArcSeg(0.72, 0.90, "#facc15");
+      drawArcSeg(0.90, 1.00, "#ef4444");
+      const airMax = activeSpec.isAircraft ? Math.ceil((activeSpec.nitroTopSpeed * getSpeedUnitMult(unitLabel)) / 40) * 40 : maxDispSpd;
+      const aFrac = THREE.MathUtils.clamp(spd / Math.max(80, airMax), 0, 1);
+      const ana = sA + span * aFrac;
+      ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(acx, acy); ctx.lineTo(acx + Math.cos(ana) * (ar - 18), acy + Math.sin(ana) * (ar - 18)); ctx.stroke();
+      ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "900 22px ui-monospace, monospace";
+      ctx.fillText(String(spd), acx, acy + 28);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "800 10px Segoe UI, sans-serif";
+      ctx.fillText(`IAS ${unitLabel}`, acx, acy - 26);
+
+      // 2) Center Dial: Classic Blue-Sky / Brown-Earth Artificial Horizon
+      const hcx = 270, hcy = 148, hr = 82;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(hcx, hcy, hr, 0, Math.PI * 2); ctx.clip();
+      ctx.translate(hcx, hcy);
+      ctx.rotate(-(activeSpec.isAircraft ? car.flightRoll : car.roll));
+      const pOff = THREE.MathUtils.clamp((activeSpec.isAircraft ? car.flightPitch : car.slopePitch) * 115, -62, 62);
+      ctx.fillStyle = "#0284c7"; ctx.fillRect(-130, -130 + pOff, 260, 130);
+      ctx.fillStyle = "#78350f"; ctx.fillRect(-130, pOff, 260, 130);
+      ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-110, pOff); ctx.lineTo(110, pOff); ctx.stroke();
+      [-28, 28].forEach((py) => {
+        ctx.beginPath(); ctx.moveTo(-26, pOff + py); ctx.lineTo(26, pOff + py); ctx.stroke();
+      });
+      ctx.restore();
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(hcx, hcy, hr, 0, Math.PI * 2); ctx.stroke();
+      // Fixed orange aircraft symbol
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(hcx - 32, hcy); ctx.lineTo(hcx - 10, hcy); ctx.lineTo(hcx, hcy + 8); ctx.lineTo(hcx + 10, hcy); ctx.lineTo(hcx + 32, hcy);
+      ctx.stroke();
+
+      // 3) Right Dial: Altimeter + Vertical Speed Readout
+      const lcx = 442, lcy = 148, lr = 78;
+      ctx.fillStyle = "#060912";
+      ctx.beginPath(); ctx.arc(lcx, lcy, lr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 3; ctx.stroke();
+      const altHand = -Math.PI * 0.5 + ((car.y % 100) / 100) * Math.PI * 2;
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(lcx, lcy); ctx.lineTo(lcx + Math.cos(altHand) * (lr - 16), lcy + Math.sin(altHand) * (lr - 16)); ctx.stroke();
+      ctx.fillStyle = "#f8fafc"; ctx.font = "900 22px ui-monospace, monospace";
+      ctx.fillText(`${Math.round(car.y)}m`, lcx, lcy + 24);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "800 10px Segoe UI, sans-serif";
+      ctx.fillText("ALTITUDE", lcx, lcy - 28);
+      ctx.fillStyle = fl.vsiMs >= 0 ? "#4ade80" : "#fb923c";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.fillText(`VSI ${fl.vsiMs >= 0 ? "+" : ""}${Math.round(fl.vsiMs)}m/s`, lcx, lcy + 48);
+
+      // Bottom Aviation Annunciator Strip: Throttle, Flaps (J), Gear (Z), Heading & Stall Lamp
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(18, 250, W - 36, 108);
+      ctx.strokeStyle = "rgba(148,163,184,0.28)";
+      ctx.strokeRect(18, 250, W - 36, 108);
+
+      const thrPct = Math.round((activeSpec.isAircraft ? fl.throttleCmd : thr) * 100);
+      ctx.fillStyle = "#94a3b8"; ctx.textAlign = "left"; ctx.font = "800 12px ui-monospace, monospace";
+      ctx.fillText(`THROTTLE ${thrPct}%`, 32, 274);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(156, 266, 220, 14);
+      ctx.fillStyle = thrPct > 100 ? "#f59e0b" : "#38bdf8";
+      ctx.fillRect(156, 266, Math.min(220, 220 * (thrPct / 100)), 14);
+      ctx.fillStyle = "#e2e8f0"; ctx.textAlign = "right";
+      ctx.fillText(`HDG ${String(Math.round(fl.headingDeg) % 360).padStart(3, "0")}°`, W - 32, 274);
+
+      const flLbls = ["UP 0°", "T/O 15°", "LDG 30°"];
+      const pills = [
+        { lbl: `FLAPS [J]: ${flLbls[fl.flapsStage] || "UP"}`, bg: fl.flapsStage > 0 ? "#0ea5e9" : "#1e293b", fg: fl.flapsStage > 0 ? "#020617" : "#cbd5e1" },
+        { lbl: `GEAR [Z]: ${fl.gearDown ? "DOWN" : "UP"}`, bg: fl.gearDown ? "#22c55e" : "#475569", fg: fl.gearDown ? "#020617" : "#f8fafc" },
+        { lbl: fl.stallWarning ? "STALL WARN!" : "LIFT OK", bg: fl.stallWarning ? "#ef4444" : "#14532d", fg: "#f8fafc" },
+      ];
+      pills.forEach((p, idx) => {
+        const px = 30 + idx * 164;
+        ctx.fillStyle = p.bg;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(px, 304, 152, 34, 8) : ctx.rect(px, 304, 152, 34);
+        ctx.fill();
+        ctx.fillStyle = p.fg; ctx.textAlign = "center"; ctx.font = "900 12px ui-monospace, monospace";
+        ctx.fillText(p.lbl, px + 76, 321);
+      });
+    } else if (activeSpeedoStyle === "airpro") {
+      // 19) GLASS COCKPIT PFD (AIRPLANE · PRO) — Modern Garmin/Airbus Primary Flight Display
+      const fl = car.flight;
+      ctx.fillStyle = "#040812";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(5, 5, W - 10, H - 10, 14) : ctx.rect(5, 5, W - 10, H - 10);
+      ctx.fill(); ctx.stroke();
+
+      // Center Full-Width Attitude Indicator (clipped box)
+      const ax = 114, ay = 46, aw = 312, ah = 248;
+      const acx = ax + aw * 0.5, acy = ay + ah * 0.5;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+      ctx.translate(acx, acy);
+      ctx.rotate(-(activeSpec.isAircraft ? car.flightRoll : car.roll));
+      const pShift = THREE.MathUtils.clamp((activeSpec.isAircraft ? car.flightPitch : car.slopePitch) * 185, -105, 105);
+      const skyG = ctx.createLinearGradient(0, -240 + pShift, 0, pShift);
+      skyG.addColorStop(0, "#0369a1"); skyG.addColorStop(1, "#38bdf8");
+      ctx.fillStyle = skyG; ctx.fillRect(-260, -260 + pShift, 520, 260);
+      const gndG = ctx.createLinearGradient(0, pShift, 0, 240 + pShift);
+      gndG.addColorStop(0, "#92400e"); gndG.addColorStop(1, "#451a03");
+      ctx.fillStyle = gndG; ctx.fillRect(-260, pShift, 520, 260);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-240, pShift); ctx.lineTo(240, pShift); ctx.stroke();
+
+      // Pitch ladder every 10°
+      ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      [-30, -20, -10, 10, 20, 30].forEach((degL) => {
+        const y = pShift - degL * 3.2;
+        const wL = degL % 20 === 0 ? 44 : 26;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-wL, y); ctx.lineTo(wL, y); ctx.stroke();
+        ctx.textAlign = "right"; ctx.fillText(String(Math.abs(degL)), -wL - 6, y);
+        ctx.textAlign = "left"; ctx.fillText(String(Math.abs(degL)), wL + 6, y);
+      });
+      ctx.restore();
+
+      // Bank arc + pointer & fixed yellow Flight Director chevron
+      ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(acx, acy, 106, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke();
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(acx - 42, acy); ctx.lineTo(acx - 14, acy); ctx.lineTo(acx, acy + 10);
+      ctx.lineTo(acx + 14, acy); ctx.lineTo(acx + 42, acy);
+      ctx.stroke();
+
+      // Left Scrolling Airspeed Tape
+      ctx.fillStyle = "rgba(6, 12, 24, 0.9)";
+      ctx.fillRect(14, 46, 94, 248);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.5)"; ctx.lineWidth = 1.6;
+      ctx.strokeRect(14, 46, 94, 248);
+      const baseS = Math.floor(spd / 20) * 20;
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "700 12px ui-monospace, monospace"; ctx.textAlign = "right";
+      for (let t = -4; t <= 4; t++) {
+        const v = baseS + t * 20;
+        if (v < 0) continue;
+        const ty = 170 - (v - spd) * 1.4;
+        if (ty < 54 || ty > 286) continue;
+        ctx.fillText(String(v), 94, ty);
+      }
+      ctx.fillStyle = "#020617"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2;
+      ctx.fillRect(12, 148, 96, 44); ctx.strokeRect(12, 148, 96, 44);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "900 28px ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.fillText(String(spd), 60, 171);
+      ctx.fillStyle = "#38bdf8"; ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`IAS ${unitLabel}`, 60, 32);
+
+      // Right Scrolling Altitude Tape + VSI Bar
+      ctx.fillStyle = "rgba(6, 12, 24, 0.9)";
+      ctx.fillRect(432, 46, 94, 248);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.5)"; ctx.lineWidth = 1.6;
+      ctx.strokeRect(432, 46, 94, 248);
+      const altVal = Math.round(car.y);
+      const baseA = Math.floor(altVal / 20) * 20;
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "700 12px ui-monospace, monospace"; ctx.textAlign = "left";
+      for (let t = -4; t <= 4; t++) {
+        const v = baseA + t * 20;
+        if (v < 0) continue;
+        const ty = 170 - (v - altVal) * 1.6;
+        if (ty < 54 || ty > 286) continue;
+        ctx.fillText(`${v}m`, 444, ty);
+      }
+      // VSI green/amber trend ribbon on far right edge
+      const vsiH = THREE.MathUtils.clamp(fl.vsiMs * 2.6, -108, 108);
+      ctx.fillStyle = fl.vsiMs >= 0 ? "#22c55e" : "#f97316";
+      ctx.fillRect(518, vsiH >= 0 ? 170 - vsiH : 170, 6, Math.abs(vsiH));
+
+      ctx.fillStyle = "#020617"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2;
+      ctx.fillRect(432, 148, 92, 44); ctx.strokeRect(432, 148, 92, 44);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "900 24px ui-monospace, monospace"; ctx.textAlign = "center";
+      ctx.fillText(`${altVal}m`, 478, 171);
+      ctx.fillStyle = "#38bdf8"; ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`VSI ${fl.vsiMs >= 0 ? "+" : ""}${Math.round(fl.vsiMs)}`, 478, 32);
+
+      // Top Heading Strip
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(184, 14, 172, 26);
+      ctx.strokeStyle = "#38bdf8"; ctx.strokeRect(184, 14, 172, 26);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "900 13px ui-monospace, monospace";
+      ctx.fillText(`HDG ${String(Math.round(fl.headingDeg) % 360).padStart(3, "0")}°   M ${fl.mach.toFixed(2)}`, acx, 27);
+
+      // Bottom PFD Status Bar: Flaps, Gear, AoA, G-Load, Stall Alert
+      ctx.fillStyle = "#0b1222"; ctx.fillRect(14, 304, W - 28, 62);
+      ctx.strokeStyle = fl.stallWarning ? "#ef4444" : "rgba(56,189,248,0.4)"; ctx.strokeRect(14, 304, W - 28, 62);
+      ctx.font = "900 12px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillText(`FLAPS: ${["UP", "15° T/O", "30° LDG"][fl.flapsStage]}   GEAR: ${fl.gearDown ? "DOWN" : "UP"}`, 26, 325);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(`AOA: ${fl.aoaDeg.toFixed(1)}°   LOAD: ${fl.gLoad.toFixed(1)}G   THR: ${Math.round(fl.throttleCmd * 100)}%`, 26, 349);
+      ctx.textAlign = "right";
+      ctx.fillStyle = fl.stallWarning ? "#ef4444" : fl.pullUpWarning ? "#f59e0b" : "#22c55e";
+      ctx.font = "900 15px ui-monospace, monospace";
+      ctx.fillText(fl.stallWarning ? "⚠ STALL!" : fl.pullUpWarning ? "⚠ PULL UP" : fl.mach >= 1.0 ? "MACH 1+" : "FLIGHT OK", W - 26, 336);
+    } else if (activeSpeedoStyle === "airexpert") {
+      // 20) RAPTOR TACTICAL MFD (AIRPLANE · EXPERT) — 5th-Gen Supersonic Avionics & Velocity Vector HUD
+      const fl = car.flight;
+      const hudG = fl.stallWarning ? "#ef4444" : fl.mach >= 1.0 ? "#22d3ee" : "#4ade80";
+      const hudDim = fl.mach >= 1.0 ? "rgba(34, 211, 238, 0.34)" : "rgba(74, 222, 128, 0.34)";
+
+      ctx.fillStyle = "rgba(2, 12, 14, 0.90)";
+      ctx.strokeStyle = hudG;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(5, 5, W - 10, H - 10, 12) : ctx.rect(5, 5, W - 10, H - 10);
+      ctx.fill(); ctx.stroke();
+
+      // Top Compass Tape + Heading Box
+      const deg = fl.headingDeg || 0;
+      ctx.strokeStyle = hudG; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(118, 36); ctx.lineTo(W - 118, 36); ctx.stroke();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "800 11px ui-monospace, monospace";
+      ctx.fillStyle = hudG;
+      const card = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+      for (let off = -60; off <= 60; off += 15) {
+        const td = (Math.floor(deg / 15) * 15 + off + 360) % 360;
+        const dDiff = td - deg + (td - deg > 180 ? -360 : td - deg < -180 ? 360 : 0);
+        const px = W * 0.5 + dDiff * 2.4;
+        if (px < 124 || px > W - 124) continue;
+        ctx.beginPath(); ctx.moveTo(px, 36); ctx.lineTo(px, 28); ctx.stroke();
+        ctx.fillText(card[td] || String(td).padStart(3, "0"), px, 18);
+      }
+      ctx.fillStyle = "#031b1a"; ctx.fillRect(W * 0.5 - 30, 40, 60, 20);
+      ctx.strokeRect(W * 0.5 - 30, 40, 60, 20);
+      ctx.fillStyle = hudG; ctx.font = "900 13px ui-monospace, monospace";
+      ctx.fillText(`${String(Math.round(deg) % 360).padStart(3, "0")}°`, W * 0.5, 50);
+
+      // Center Pitch Ladder + True Velocity Vector (Flight Path Marker shifted by AoA!)
+      const hcx = W * 0.5, hcy = 178;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(116, 66, W - 232, 220); ctx.clip();
+      ctx.translate(hcx, hcy);
+      ctx.rotate(-(activeSpec.isAircraft ? car.flightRoll : car.roll));
+      const pShift = THREE.MathUtils.clamp((activeSpec.isAircraft ? car.flightPitch : car.slopePitch) * 155, -85, 85);
+      ctx.strokeStyle = hudG; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-98, pShift); ctx.lineTo(-24, pShift); ctx.moveTo(24, pShift); ctx.lineTo(98, pShift); ctx.stroke();
+      ctx.strokeStyle = hudDim; ctx.lineWidth = 1.5;
+      [-45, -22, 22, 45].forEach((py) => {
+        ctx.setLineDash(py > 0 ? [5, 4] : []);
+        ctx.beginPath();
+        ctx.moveTo(-54, pShift + py); ctx.lineTo(-18, pShift + py);
+        ctx.moveTo(18, pShift + py); ctx.lineTo(54, pShift + py);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Fixed Boresight Cross + Velocity Vector (Flight Path Marker displaced vertically by true AoA!)
+      ctx.strokeStyle = hudDim; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(hcx - 10, hcy); ctx.lineTo(hcx + 10, hcy); ctx.moveTo(hcx, hcy - 10); ctx.lineTo(hcx, hcy + 10); ctx.stroke();
+      const vvY = THREE.MathUtils.clamp(hcy + fl.aoaDeg * 2.8, 86, 266);
+      ctx.strokeStyle = hudG; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(hcx, vvY, 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hcx - 24, vvY); ctx.lineTo(hcx - 9, vvY);
+      ctx.moveTo(hcx + 9, vvY); ctx.lineTo(hcx + 24, vvY);
+      ctx.moveTo(hcx, vvY - 9); ctx.lineTo(hcx, vvY - 19);
+      ctx.stroke();
+
+      // Left Column: Speed Box + Mach + Live AoA Bracket & G-Load Bar
+      ctx.fillStyle = "#031b1a"; ctx.strokeStyle = hudG; ctx.lineWidth = 2;
+      ctx.fillRect(14, 70, 92, 46); ctx.strokeRect(14, 70, 92, 46);
+      ctx.fillStyle = hudG; ctx.font = "900 28px ui-monospace, monospace";
+      ctx.fillText(String(spd), 60, 91);
+      ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`${unitLabel} · ${Math.round(fl.iasKt)}KT`, 60, 108);
+
+      ctx.fillStyle = hudG; ctx.font = "900 14px ui-monospace, monospace"; ctx.textAlign = "left";
+      ctx.fillText(`M ${fl.mach.toFixed(2)}`, 16, 136);
+      ctx.fillStyle = fl.gLoad > 5.5 ? "#f59e0b" : hudG;
+      ctx.fillText(`${fl.gLoad.toFixed(1)}G`, 16, 158);
+      ctx.fillStyle = hudDim; ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`PK ${fl.peakG.toFixed(1)}G`, 16, 174);
+
+      // Vertical AoA Gauge Bracket (0°..25°)
+      ctx.strokeStyle = hudDim; ctx.strokeRect(16, 190, 22, 92);
+      const aoaFrac = THREE.MathUtils.clamp((fl.aoaDeg + 5) / 30, 0, 1);
+      ctx.fillStyle = fl.stallWarning ? "#ef4444" : fl.aoaDeg > 13 ? "#f59e0b" : hudG;
+      ctx.fillRect(19, 280 - aoaFrac * 86, 16, aoaFrac * 86);
+      ctx.fillStyle = hudG; ctx.font = "900 12px ui-monospace, monospace";
+      ctx.fillText(`α ${fl.aoaDeg.toFixed(1)}°`, 44, 212);
+      ctx.fillStyle = hudDim; ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`GE ${Math.round(fl.groundEffect * 100)}%`, 44, 232);
+      ctx.fillText(`P ${Math.round(fl.pitchDeg)}°`, 44, 250);
+      ctx.fillText(`R ${Math.round(fl.rollDeg)}°`, 44, 268);
+
+      // Right Column: Radar Altimeter (MSL/AGL), VSI & Engine N1/AB Bar
+      ctx.fillStyle = "#031b1a"; ctx.strokeStyle = hudG; ctx.lineWidth = 2;
+      ctx.fillRect(W - 106, 70, 92, 46); ctx.strokeRect(W - 106, 70, 92, 46);
+      ctx.fillStyle = hudG; ctx.textAlign = "center"; ctx.font = "900 24px ui-monospace, monospace";
+      ctx.fillText(`${Math.round(fl.altM)}m`, W - 60, 90);
+      ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`AGL ${Math.round(fl.altAglM)}m`, W - 60, 108);
+
+      ctx.textAlign = "right"; ctx.font = "800 12px ui-monospace, monospace";
+      ctx.fillStyle = fl.vsiMs >= 0 ? hudG : "#fb923c";
+      ctx.fillText(`${fl.vsiMs >= 0 ? "+" : ""}${Math.round(fl.vsiMs)} M/S`, W - 16, 136);
+      ctx.fillStyle = hudDim; ctx.font = "800 10px ui-monospace, monospace";
+      ctx.fillText(`${Math.round(fl.vsiFpm)} FPM`, W - 16, 152);
+      ctx.fillText(`${Math.round(fl.altFt)} FT`, W - 16, 168);
+
+      // Engine N1 / Afterburner Vertical Column
+      ctx.strokeStyle = hudDim; ctx.strokeRect(W - 42, 186, 24, 96);
+      const abFrac = THREE.MathUtils.clamp(fl.throttleCmd / 1.15, 0, 1);
+      ctx.fillStyle = fl.throttleCmd > 1.0 ? "#f59e0b" : hudG;
+      ctx.fillRect(W - 39, 280 - abFrac * 90, 18, abFrac * 90);
+      ctx.fillStyle = hudG; ctx.font = "900 11px ui-monospace, monospace";
+      ctx.fillText(fl.throttleCmd > 1.0 ? "AB" : `N1`, W - 48, 210);
+      ctx.fillText(`${Math.round(fl.throttleCmd * 100)}%`, W - 48, 228);
+      ctx.fillText(`NOS`, W - 48, 250);
+      ctx.fillText(`${nitroPct}%`, W - 48, 268);
+
+      // Bottom Tactical Master Annunciator Matrix
+      const tags = [
+        { txt: `FLP ${["0°", "15°", "30°"][fl.flapsStage]}`, on: fl.flapsStage > 0, col: "#38bdf8" },
+        { txt: fl.gearDown ? "GEAR DN" : "GEAR UP", on: fl.gearDown, col: "#22c55e" },
+        { txt: car.aeroMode === "AIRBRK" ? "SPD BRK" : "BRK IN", on: car.aeroMode === "AIRBRK", col: "#f59e0b" },
+        { txt: fl.stallWarning ? "STALL!" : fl.pullUpWarning ? "PULL UP!" : fl.mach >= 1.0 ? "SUPERSONIC" : "SYSTEMS OK", on: fl.stallWarning || fl.pullUpWarning || fl.mach >= 1.0, col: fl.stallWarning || fl.pullUpWarning ? "#ef4444" : "#22d3ee" },
+      ];
+      tags.forEach((t, i) => {
+        const bx = 14 + i * 129;
+        ctx.fillStyle = t.on ? t.col : "rgba(15, 23, 42, 0.8)";
+        ctx.strokeStyle = t.on ? t.col : hudDim;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(bx, 316, 122, 40);
+        ctx.strokeRect(bx, 316, 122, 40);
+        ctx.fillStyle = t.on ? "#020617" : hudG;
+        ctx.textAlign = "center"; ctx.font = "900 12px ui-monospace, monospace";
+        ctx.fillText(t.txt, bx + 61, 336);
+      });
     }
   }
 
@@ -9535,7 +10538,7 @@
   };
 
   function updateHUD(vLong) {
-    const unitMult = activeSpeedUnit === "MPH" ? 2.23694 : 3.6;
+    const unitMult = getSpeedUnitMult(activeSpeedUnit);
     const spd = Math.round(Math.abs(vLong) * unitMult);
     if (spd !== hudCache.speed) {
       hudCache.speed = spd;
@@ -9703,6 +10706,8 @@
   bindButton("btn-time", cycleTimeOfDay);
   bindButton("btn-cycle", toggleDynamicCycle);
   bindButton("btn-trans", toggleTransmission);
+  bindButton("touch-flaps", cycleAircraftFlaps);
+  bindButton("touch-gear", toggleAircraftGear);
   bindButton("btn-camera", cycleCamera);
   bindButton("btn-speedo", () => toggleSpeedoModal());
   bindButton("btn-speedo-quick", () => toggleSpeedoModal());
@@ -9718,6 +10723,29 @@
   });
   bindButton("btn-unit-kmh", () => setSpeedUnit("KM/H"));
   bindButton("btn-unit-mph", () => setSpeedUnit("MPH"));
+  bindButton("btn-unit-kts", () => setSpeedUnit("KTS"));
+  document.querySelectorAll(".speedo-cat-btn").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      speedoCatFilter = b.dataset.speedoCat || "all";
+      applySpeedoModalFilters();
+    });
+  });
+  document.querySelectorAll(".speedo-tier-btn").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      speedoTierFilter = b.dataset.speedoTier || "all";
+      applySpeedoModalFilters();
+    });
+  });
+  const chkAutoAirEl = document.getElementById("chk-auto-air-speedo");
+  if (chkAutoAirEl) {
+    chkAutoAirEl.addEventListener("change", () => {
+      profileStore.autoSwitchAirSpeedo = chkAutoAirEl.checked;
+      saveProfile();
+      showBanner(chkAutoAirEl.checked ? "AUTO CAR/AIR HUD: ON" : "AUTO CAR/AIR HUD: OFF");
+    });
+  }
   syncSpeedoUI();
 
   // =========================================================================
@@ -10096,6 +11124,7 @@
     }
 
     const rStats = postProcess.getRenderStats();
+    window.__vc3dFlight = activeSpec.isAircraft ? { ...car.flight, grounded: car.grounded, speedKmh: Math.hypot(car.vx, car.vz) * 3.6 } : null;
     window.__vc3dPerf = {
       fps: liveFps,
       calls: rStats.calls,

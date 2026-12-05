@@ -141,6 +141,7 @@ window.HorizonCars = (() => {
     let policeLightbar = null;
     let activeWingPivot = null;
     let propellerPivot = null;
+    let aircraftParts = null;
     const cockpitHideMeshes = [];
 
     if (carId === "formula") {
@@ -1366,10 +1367,31 @@ window.HorizonCars = (() => {
       wingStripe.position.set(0, baseY + 1.96, -0.92);
       carBodyGroup.add(wingStripe);
 
-      const flapBar = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.08, 0.28), trimMat);
-      flapBar.position.set(0, baseY + 1.90, 0.56);
-      flapBar.rotation.x = -0.14;
-      carBodyGroup.add(flapBar);
+      // Hinged inboard flaps (animated via J key)
+      const bushFlapPivot = new THREE.Group();
+      bushFlapPivot.position.set(0, baseY + 1.92, 0.44);
+      const flapBar = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.08, 0.34), trimMat);
+      flapBar.position.set(0, 0, 0.16);
+      bushFlapPivot.add(flapBar);
+      carBodyGroup.add(bushFlapPivot);
+
+      // Hinged outboard ailerons (animated with roll input)
+      const bushAileronL = new THREE.Group();
+      bushAileronL.position.set(-4.1, baseY + 1.92, 0.44);
+      const ailMeshL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.30), secondaryWhiteMat);
+      ailMeshL.position.set(0, 0, 0.15);
+      bushAileronL.add(ailMeshL);
+      carBodyGroup.add(bushAileronL);
+
+      const bushAileronR = new THREE.Group();
+      bushAileronR.position.set(4.1, baseY + 1.92, 0.44);
+      const ailMeshR = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.30), secondaryWhiteMat);
+      ailMeshR.position.set(0, 0, 0.15);
+      bushAileronR.add(ailMeshR);
+      carBodyGroup.add(bushAileronR);
+
+      const bushGearStruts = new THREE.Group();
+      carBodyGroup.add(bushGearStruts);
 
       const navRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const navGreenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
@@ -1389,34 +1411,57 @@ window.HorizonCars = (() => {
         strut.rotation.z = side * -0.96;
         carBodyGroup.add(strut);
 
-        // Main landing gear legs
+        // Main landing gear legs (in gearStruts group for Z retraction)
         const gearLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.88, 0.24), trimMat);
         gearLeg.position.set(side * 0.86, baseY + 0.18, sp.wheelZ * 0.42);
         gearLeg.rotation.z = side * 0.42;
-        carBodyGroup.add(gearLeg);
+        bushGearStruts.add(gearLeg);
       });
 
       // Nose gear fork strut
       const noseLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.62, 8), chromeMat);
       noseLeg.position.set(0, baseY + 0.16, -sp.wheelZ);
-      carBodyGroup.add(noseLeg);
+      bushGearStruts.add(noseLeg);
 
-      // Empennage: horizontal tailplane + vertical stabilizer & rudder
-      const hStab = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.11, 0.96), bodyMat);
-      hStab.position.set(0, baseY + 1.06, halfL - 0.42);
+      // Empennage: horizontal tailplane + hinged elevator + vertical fin & hinged rudder
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.11, 0.64), bodyMat);
+      hStab.position.set(0, baseY + 1.06, halfL - 0.56);
       hStab.castShadow = true;
       carBodyGroup.add(hStab);
 
-      const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.52, 1.18), bodyMat);
-      vFin.position.set(0, baseY + 1.72, halfL - 0.46);
+      const bushElevatorPivot = new THREE.Group();
+      bushElevatorPivot.position.set(0, baseY + 1.06, halfL - 0.24);
+      const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.09, 0.36), secondaryWhiteMat);
+      elevMesh.position.set(0, 0, 0.18);
+      bushElevatorPivot.add(elevMesh);
+      carBodyGroup.add(bushElevatorPivot);
+
+      const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.52, 0.90), bodyMat);
+      vFin.position.set(0, baseY + 1.72, halfL - 0.56);
       vFin.rotation.x = -0.22;
       vFin.castShadow = true;
       carBodyGroup.add(vFin);
 
-      const rudderStripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.38, 0.34), secondaryWhiteMat);
-      rudderStripe.position.set(0, baseY + 1.72, halfL - 0.02);
-      rudderStripe.rotation.x = -0.18;
-      carBodyGroup.add(rudderStripe);
+      const bushRudderPivot = new THREE.Group();
+      bushRudderPivot.position.set(0, baseY + 1.72, halfL - 0.16);
+      const rudderStripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.40, 0.40), secondaryWhiteMat);
+      rudderStripe.position.set(0, 0, 0.18);
+      rudderStripe.rotation.x = -0.14;
+      bushRudderPivot.add(rudderStripe);
+      carBodyGroup.add(bushRudderPivot);
+
+      aircraftParts = {
+        aileronL: bushAileronL,
+        aileronR: bushAileronR,
+        flapPivot: bushFlapPivot,
+        elevatorPivot: bushElevatorPivot,
+        rudderPivots: [bushRudderPivot],
+        gearStruts: bushGearStruts,
+        wingtipPoints: [
+          { x: -5.95, y: baseY + 2.0, z: -0.25 },
+          { x: 5.95, y: baseY + 2.0, z: -0.25 },
+        ],
+      };
     } else if (carId === "fighterjet") {
       // APEX F-22 RAPTOR — Supersonic Stealth Twin-Engine Fighter Jet with Swept Delta Wings & Afterburners
       const fuseGeo = createSculptedProfile((s) => {
@@ -1483,12 +1528,38 @@ window.HorizonCars = (() => {
       leftWing.scale.x = -1;
       carBodyGroup.add(leftWing);
 
-      // Swept rear horizontal stabilators
+      // Hinged inboard stealth flaps & outboard flaperons/ailerons
+      const jetFlapPivot = new THREE.Group();
+      jetFlapPivot.position.set(0, baseY + 0.66, 2.74);
+      [-2.15, 2.15].forEach((fx) => {
+        const fMesh = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.09, 0.42), trimMat);
+        fMesh.position.set(fx, 0, 0.20);
+        jetFlapPivot.add(fMesh);
+      });
+      carBodyGroup.add(jetFlapPivot);
+
+      const jetAileronL = new THREE.Group();
+      jetAileronL.position.set(-4.35, baseY + 0.66, 2.52);
+      const jAilL = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.09, 0.36), trimMat);
+      jAilL.position.set(0, 0, 0.18);
+      jetAileronL.add(jAilL);
+      carBodyGroup.add(jetAileronL);
+
+      const jetAileronR = new THREE.Group();
+      jetAileronR.position.set(4.35, baseY + 0.66, 2.52);
+      const jAilR = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.09, 0.36), trimMat);
+      jAilR.position.set(0, 0, 0.18);
+      jetAileronR.add(jAilR);
+      carBodyGroup.add(jetAileronR);
+
+      // All-moving swept rear horizontal stabilators (pivoted around hinge line!)
+      const jetElevatorPivot = new THREE.Group();
+      jetElevatorPivot.position.set(0, baseY + 0.68, 3.85);
       const stabShape = new THREE.Shape();
-      stabShape.moveTo(0.85, 2.95);
-      stabShape.lineTo(3.35, 4.35);
-      stabShape.lineTo(3.35, 4.95);
-      stabShape.lineTo(0.95, 4.82);
+      stabShape.moveTo(0.85, -0.90);
+      stabShape.lineTo(3.35, 0.50);
+      stabShape.lineTo(3.35, 1.10);
+      stabShape.lineTo(0.95, 0.97);
       stabShape.closePath();
       const stabGeoR = new THREE.ExtrudeGeometry(stabShape, {
         depth: 0.11,
@@ -1499,24 +1570,37 @@ window.HorizonCars = (() => {
       });
       stabGeoR.rotateX(Math.PI / 2);
       const rightStab = new THREE.Mesh(stabGeoR, bodyMat);
-      rightStab.position.set(0, baseY + 0.68, 0.0);
       rightStab.castShadow = true;
-      carBodyGroup.add(rightStab);
+      jetElevatorPivot.add(rightStab);
       const leftStab = rightStab.clone();
       leftStab.scale.x = -1;
-      carBodyGroup.add(leftStab);
+      jetElevatorPivot.add(leftStab);
+      carBodyGroup.add(jetElevatorPivot);
+
+      const jetGearStruts = new THREE.Group();
+      carBodyGroup.add(jetGearStruts);
+      const jetRudderPivots = [];
 
       // Twin canted stealth V-tails, side caret air intakes, wingtip nav beacons & twin afterburners
       const navRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const navGreenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
       const abGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
       [-1, 1].forEach((side) => {
-        const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 1.95), bodyMat);
-        vTail.position.set(side * 1.28, baseY + 1.56, 3.62);
+        const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 1.50), bodyMat);
+        vTail.position.set(side * 1.28, baseY + 1.56, 3.45);
         vTail.rotation.z = side * -0.44;
         vTail.rotation.x = -0.32;
         vTail.castShadow = true;
         carBodyGroup.add(vTail);
+
+        const rPivot = new THREE.Group();
+        rPivot.position.set(side * 1.38, baseY + 1.52, 4.24);
+        rPivot.rotation.z = side * -0.44;
+        const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.62, 0.48), trimMat);
+        rMesh.position.set(0, 0, 0.22);
+        rPivot.add(rMesh);
+        carBodyGroup.add(rPivot);
+        jetRudderPivots.push(rPivot);
 
         // Angled stealth side air intake
         const intake = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 2.35), trimMat);
@@ -1545,15 +1629,15 @@ window.HorizonCars = (() => {
         carBodyGroup.add(abFlame);
         flames.push(abFlame);
 
-        // Main gear struts
+        // Main gear struts (retractable via Z)
         const mLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 8), chromeMat);
         mLeg.position.set(side * sp.wheelX, baseY + 0.16, sp.wheelZ * 0.42);
-        carBodyGroup.add(mLeg);
+        jetGearStruts.add(mLeg);
       });
 
       const nLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 8), chromeMat);
       nLeg.position.set(0, baseY + 0.16, -sp.wheelZ);
-      carBodyGroup.add(nLeg);
+      jetGearStruts.add(nLeg);
 
       // Active dorsal airbrake flap
       activeWingPivot = new THREE.Group();
@@ -1561,6 +1645,19 @@ window.HorizonCars = (() => {
       const dorsalBrake = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 0.95), trimMat);
       activeWingPivot.add(dorsalBrake);
       carBodyGroup.add(activeWingPivot);
+
+      aircraftParts = {
+        aileronL: jetAileronL,
+        aileronR: jetAileronR,
+        flapPivot: jetFlapPivot,
+        elevatorPivot: jetElevatorPivot,
+        rudderPivots: jetRudderPivots,
+        gearStruts: jetGearStruts,
+        wingtipPoints: [
+          { x: -5.95, y: baseY + 0.68, z: 2.1 },
+          { x: 5.95, y: baseY + 0.68, z: 2.1 },
+        ],
+      };
     } else {
       // MAMMOTH 6X4 — Sculpted Aerodynamic Long-Nose Semi Tractor + Curved Wind Fairing & Chrome Tanks
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, sp.bodyLen), trimMat);
@@ -1879,6 +1976,7 @@ window.HorizonCars = (() => {
       policeLightbar,
       activeWingPivot,
       propellerPivot,
+      aircraftParts,
       cockpitGroup,
       steeringWheelPivot,
       cockpitRpmFill,
