@@ -7152,7 +7152,7 @@
     if (mapOpen) drawFullMap();
   }
 
-  const MAP_VIEW = { minX: -4060, maxX: 4660, minZ: -3040, maxZ: 4300 };
+  const MAP_VIEW = { minX: -4200, maxX: 9600, minZ: -3400, maxZ: 5000 };
   let fullMapCssW = 840;
   let fullMapCssH = 520;
   let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
@@ -7226,7 +7226,7 @@
 
     fullMapCtx.strokeStyle = "rgba(56, 189, 248, 0.08)";
     fullMapCtx.lineWidth = 1;
-    for (let gx = -4000; gx <= 4400; gx += 800) {
+    for (let gx = -4000; gx <= 9600; gx += 800) {
       const p = worldToFullMap(gx, 0);
       const x = Math.round(p.cx) + 0.5;
       fullMapCtx.beginPath();
@@ -7260,6 +7260,10 @@
           : isl.id === "aeroport" ? "#1a2433"
           : isl.id === "emerald" ? "#1c3d2d"
           : isl.id === "obsidian" ? "#231f28"
+          : isl.id === "hk_island" ? "#1e3a5f"
+          : isl.id === "hk_kowloon" ? "#2c1e4a"
+          : isl.id === "hk_lantau" ? "#1d3b32"
+          : isl.id === "hk_nt" ? "#1b3326"
           : "#111b2e";
       fullMapCtx.strokeStyle = "rgba(125, 211, 252, 0.28)";
       fullMapCtx.lineWidth = 1.25;
@@ -7351,6 +7355,11 @@
     drawMapLabel(200, -2480, "❄️ GLACIER SUMMIT HIGHLANDS", "#e0f2fe");
     drawMapLabel(3420, 2900, "🏛️ EMERALD COAST & OLD TOWN", "#86efac");
     drawMapLabel(-2960, 2900, "🚀 OBSIDIAN AUTOBAHN & SPACEPORT", "#fca5a5");
+    drawMapLabel(5760, 1450, "🇭🇰 LANTAU & HKG AIRPORT (1:64)", "#86efac");
+    drawMapLabel(8080, 620, "🇭🇰 KOWLOON · TST · MONG KOK", "#e9d5ff");
+    drawMapLabel(8120, 1640, "⚓ VICTORIA HARBOUR", "#7dd3fc");
+    drawMapLabel(8120, 2600, "🇭🇰 HONG KONG ISLAND · CENTRAL", "#fde047");
+    drawMapLabel(8060, -1420, "🇭🇰 NEW TERRITORIES · SHA TIN", "#bbf7d0");
     if (world.tireGarageZones) {
       world.tireGarageZones.forEach((tg) => {
         const p = worldToFullMap(tg.x, tg.z);
@@ -7524,11 +7533,14 @@
       document.querySelectorAll(".map-chip").forEach((chip) => {
         const nm = (chip.dataset.name || "").toLowerCase();
         const txt = chip.textContent.toLowerCase();
+        const isHK = nm.includes("hong kong") || nm.includes("hk ") || nm.includes("kowloon") || nm.includes("lantau") || nm.includes("tsing ma") || nm.includes("victoria peak") || nm.includes("sha tin") || nm.includes("hkg");
         let chipCat = "city";
         if (nm.includes("garage") || nm.includes("wash") || nm.includes("toll")) chipCat = "service";
         else if (nm.includes("circuit") || nm.includes("stage") || nm.includes("touge") || nm.includes("runway") || nm.includes("rally") || nm.includes("stadium") || nm.includes("boardwalk") || nm.includes("launchpad") || nm.includes("autobahn")) chipCat = "track";
         else if (nm.includes("skyway") || nm.includes("overpass") || nm.includes("underway") || nm.includes("tunnel") || nm.includes("roundabout") || txt.includes("skyway") || txt.includes("tunnel")) chipCat = "layer";
-        chip.classList.toggle("cat-hidden", cat !== "all" && chipCat !== cat);
+        else if (isHK) chipCat = "hk";
+        const visible = cat === "all" || (cat === "hk" ? isHK : chipCat === cat);
+        chip.classList.toggle("cat-hidden", !visible);
       });
     });
   });

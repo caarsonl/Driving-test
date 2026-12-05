@@ -5,7 +5,7 @@ window.HorizonWorld = (() => {
   // 1. 6-CITY ARCHIPELAGO, MULTI-LEVEL SKYWAYS, PRESETS & FAST TRAVEL
   // =========================================================================
   const CONFIG = {
-    WORLD_BOUNDS: { minX: -4120, maxX: 4720, minZ: -3100, maxZ: 4380 },
+    WORLD_BOUNDS: { minX: -4300, maxX: 9800, minZ: -3600, maxZ: 5200 },
     ROAD_WIDTH: 16,
     HIGHWAY_WIDTH: 22,
 
@@ -30,6 +30,10 @@ window.HorizonWorld = (() => {
       { id: "glacier", name: "GLACIER SUMMIT HIGHLANDS", minX: -1160, maxX: 1580, minZ: -2920, maxZ: -2020 },
       { id: "emerald", name: "EMERALD COAST & OLD TOWN", minX: 2260, maxX: 4540, minZ: 1580, maxZ: 3980 },
       { id: "obsidian", name: "OBSIDIAN VOLCANIC ISLAND", minX: -3960, maxX: -1960, minZ: 1620, maxZ: 4160 },
+      { id: "hk_lantau", name: "HK LANTAU & CHEK LAP KOK (1:64)", minX: 5000, maxX: 6500, minZ: 400, maxZ: 2400 },
+      { id: "hk_kowloon", name: "HK KOWLOON PENINSULA (1:64)", minX: 7180, maxX: 8960, minZ: -200, maxZ: 1420 },
+      { id: "hk_island", name: "HONG KONG ISLAND (1:64)", minX: 7180, maxX: 9120, minZ: 1860, maxZ: 3420 },
+      { id: "hk_nt", name: "HK NEW TERRITORIES (1:64)", minX: 6940, maxX: 9120, minZ: -2240, maxZ: -620 },
     ],
 
     EXTRA_BRIDGES: [
@@ -47,6 +51,13 @@ window.HorizonWorld = (() => {
       { id: "br_air_eme",   name: "AIRPORT–EMERALD COAST CAUSEWAY", axis: "x", coord: 2460, start: 1620, end: 2260, halfW: 11.0, peakH: 22.0 },
       { id: "br_wp_obs",    name: "WESTPORT–OBSIDIAN STRAIT BRIDGE", axis: "z", coord: -2080, start: 960, end: 1620, halfW: 11.0, peakH: 24.0 },
       { id: "br_obs_air",   name: "OBSIDIAN–AIRPORT EXPRESS CAUSEWAY", axis: "x", coord: 2460, start: -1960, end: -1200, halfW: 11.0, peakH: 24.0 },
+      { id: "br_hzmb",      name: "HONG KONG–ZHUHAI–MACAU MEGA BRIDGE", axis: "x", coord: 1860, start: 4540, end: 5000, halfW: 12.0, peakH: 26.0 },
+      { id: "br_tsingma",   name: "TSING MA SUSPENSION BRIDGE", axis: "x", coord: 1120, start: 6500, end: 7180, halfW: 12.0, peakH: 34.0 },
+      { id: "br_hk_west",   name: "WESTERN HARBOUR CROSSING", axis: "z", coord: 7480, start: 1420, end: 1860, halfW: 11.0, peakH: 24.0 },
+      { id: "br_hk_cross",  name: "VICTORIA CROSS-HARBOUR BRIDGE", axis: "z", coord: 8040, start: 1420, end: 1860, halfW: 12.0, peakH: 26.0 },
+      { id: "br_hk_east",   name: "EASTERN HARBOUR CROSSING", axis: "z", coord: 8720, start: 1420, end: 1860, halfW: 11.0, peakH: 24.0 },
+      { id: "br_lionrock",  name: "LION ROCK EXPRESSWAY BRIDGE", axis: "z", coord: 7760, start: -620, end: -200, halfW: 11.0, peakH: 24.0 },
+      { id: "br_tate",      name: "TATE'S CAIRN EXPRESS BRIDGE", axis: "z", coord: 8520, start: -620, end: -200, halfW: 11.0, peakH: 24.0 },
     ],
 
     BRIDGE: { startX: 320, endX: 960, z: 0, halfW: 11.0, peakH: 24.0 },
@@ -118,6 +129,12 @@ window.HorizonWorld = (() => {
     { name: "AIRPORT RUNWAY", x: -1020, y: 0.2, z: 2460, heading: -Math.PI / 2 },
     { name: "REDROCK DESERT", x: 2860, y: 0.2, z: 0, heading: 0 },
     { name: "WESTPORT HARBOR", x: -2080, y: 0.2, z: 280, heading: Math.PI },
+    { name: "HK CENTRAL", x: 7760, y: 0.2, z: 1960, heading: -Math.PI / 2 },
+    { name: "HK TSIM SHA TSUI", x: 7760, y: 0.2, z: 1320, heading: 0 },
+    { name: "HK TSING MA BRIDGE", x: 6460, y: 0.2, z: 1120, heading: -Math.PI / 2 },
+    { name: "HKG AIRPORT RUNWAY", x: 5240, y: 0.2, z: 660, heading: -Math.PI / 2 },
+    { name: "HK VICTORIA PEAK", x: 7760, y: 0.2, z: 2720, heading: -Math.PI / 2 },
+    { name: "HK SHA TIN", x: 8220, y: 0.2, z: -1360, heading: 0 },
     { name: "GLACIER SUMMIT", x: 0, y: 0.2, z: -2460, heading: -Math.PI / 2 },
     { name: "GLACIER ICE PASS", x: -540, y: 1.6, z: -2868, heading: -Math.PI / 2 },
     { name: "NORTH BAY BRIDGE", x: -620, y: 0.2, z: -120, heading: 0 },
@@ -2302,7 +2319,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -4080.0 || p.x > 4660.0 || p.y < -3040.0 || p.y > 4280.0) return 80.0;
+          if (p.x < -4120.0 || p.x > 9400.0 || p.y < -3100.0 || p.y > 4320.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -2318,11 +2335,16 @@ window.HorizonWorld = (() => {
           float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
           float dEmerald = boxDist2D(p, vec2(2260.0, 1580.0), vec2(4540.0, 3980.0));
           float dObsidian = boxDist2D(p, vec2(-3960.0, 1620.0), vec2(-1960.0, 4160.0));
+          float dHKLantau = boxDist2D(p, vec2(5000.0, 400.0), vec2(6500.0, 2400.0));
+          float dHKKowloon = boxDist2D(p, vec2(7180.0, -200.0), vec2(8960.0, 1420.0));
+          float dHKIsland = boxDist2D(p, vec2(7180.0, 1860.0), vec2(9120.0, 3420.0));
+          float dHKNT = boxDist2D(p, vec2(6940.0, -2240.0), vec2(9120.0, -620.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
           float dC = min(min(dAero, dRed), min(dWest, dGlac));
           float dD = min(dEmerald, dObsidian);
-          return min(min(dA, dB), min(dC, dD));
+          float dHK = min(min(dHKLantau, dHKKowloon), min(dHKIsland, dHKNT));
+          return min(min(min(dA, dB), min(dC, dD)), dHK);
         }
 
         void addGerstner(vec2 p, vec2 dir, float freq, float amp, float speed, float steep,
@@ -2511,7 +2533,7 @@ window.HorizonWorld = (() => {
         }
 
         float signedWaterDist(vec2 p) {
-          if (p.x < -4080.0 || p.x > 4660.0 || p.y < -3040.0 || p.y > 4280.0) return 80.0;
+          if (p.x < -4120.0 || p.x > 9400.0 || p.y < -3100.0 || p.y > 4320.0) return 80.0;
           float dMetro = boxDist2D(p, vec2(-420.0, -340.0), vec2(320.0, 380.0));
           float dPalmOuter = boxDist2D(p, vec2(960.0, -380.0), vec2(1660.0, 360.0));
           float dLagoon = boxDist2D(p, vec2(1340.0, 60.0), vec2(1600.0, 290.0));
@@ -2527,11 +2549,16 @@ window.HorizonWorld = (() => {
           float dGlac = boxDist2D(p, vec2(-1160.0, -2920.0), vec2(1580.0, -2020.0));
           float dEmerald = boxDist2D(p, vec2(2260.0, 1580.0), vec2(4540.0, 3980.0));
           float dObsidian = boxDist2D(p, vec2(-3960.0, 1620.0), vec2(-1960.0, 4160.0));
+          float dHKLantau = boxDist2D(p, vec2(5000.0, 400.0), vec2(6500.0, 2400.0));
+          float dHKKowloon = boxDist2D(p, vec2(7180.0, -200.0), vec2(8960.0, 1420.0));
+          float dHKIsland = boxDist2D(p, vec2(7180.0, 1860.0), vec2(9120.0, 3420.0));
+          float dHKNT = boxDist2D(p, vec2(6940.0, -2240.0), vec2(9120.0, -620.0));
           float dA = min(min(dMetro, dPalm), min(dPine, dApexia));
           float dB = min(min(dKuro, dSolara), dTunnelRidge);
           float dC = min(min(dAero, dRed), min(dWest, dGlac));
           float dD = min(dEmerald, dObsidian);
-          return min(min(dA, dB), min(dC, dD));
+          float dHK = min(min(dHKLantau, dHKKowloon), min(dHKIsland, dHKNT));
+          return min(min(min(dA, dB), min(dC, dD)), dHK);
         }
 
         void main() {
@@ -3023,6 +3050,10 @@ window.HorizonWorld = (() => {
       glacier: createRealisticGrassMaterial(0xb4cae0, 0xdcebf7, 0x64748b),
       emerald: createRealisticGrassMaterial(0x2d6b38, 0x5d8d45, 0x8c7a52),
       obsidian: createRealisticGrassMaterial(0x2d2b30, 0x454147, 0x5c3a28),
+      hk_lantau: createRealisticGrassMaterial(0x2a6134, 0x4b8744, 0x625a3c),
+      hk_kowloon: createRealisticGrassMaterial(0x254b32, 0x3b6a44, 0x414842),
+      hk_island: createRealisticGrassMaterial(0x1f5931, 0x3b7f45, 0x4a523e),
+      hk_nt: createRealisticGrassMaterial(0x245d2c, 0x45843c, 0x505638),
     };
     const allGrassMats = Object.values(islandMaterials);
 
@@ -3117,7 +3148,7 @@ window.HorizonWorld = (() => {
     waterNearMesh.frustumCulled = false;
     waterGroup.add(waterNearMesh);
 
-    const farOuter = 11200;
+    const farOuter = 19500;
     const farHole = WATER_NEAR_SIZE * 0.5 - 0.5;
     const farShape = new THREE.Shape();
     farShape.moveTo(-farOuter, -farOuter);
@@ -3519,6 +3550,73 @@ window.HorizonWorld = (() => {
       [-3620, 3520], [-3080, 3520], [-2560, 3520], [-2080, 3520],
       [-3620, 3840], [-3080, 3840], [-2560, 3840], [-2080, 3840],
     ].forEach(([ix, iz]) => addIntersection(ix, iz, 28.4));
+
+    // 14) 1:64 HONG KONG TERRITORY ROADS (LANTAU + KOWLOON + HONG KONG ISLAND + NEW TERRITORIES)
+    // Link Emerald Coast x=4220 -> HZMB Bridge start x=4540
+    addFlatRoad("x", 1860, 4220, 4540, HIGHWAY_WIDTH, 0.038, true);
+
+    // 14A) Lantau Island & Chek Lap Kok HKG Airport
+    addFlatRoad("x", 660, 5140, 6360, 46, 0.044, true, "concrete"); // HKG Airport 1.2km Runway
+    addFlatRoad("x", 1120, 5180, 6500, HIGHWAY_WIDTH, 0.038, true); // North Lantau Highway -> Tsing Ma
+    addFlatRoad("x", 1860, 5000, 6360, HIGHWAY_WIDTH, 0.038, true); // HZMB -> Lantau South Expressway
+    addFlatRoad("x", 2240, 5240, 6260, ROAD_WIDTH, 0.034, false);   // South Lantau Coastal Road
+    addFlatRoad("z", 5240, 660, 2240, HIGHWAY_WIDTH, 0.038, true);  // Airport West Link
+    addFlatRoad("z", 5760, 660, 2240, ROAD_WIDTH, 0.034, false);    // Ngong Ping / Tung Chung Road
+    addFlatRoad("z", 6320, 660, 2240, HIGHWAY_WIDTH, 0.038, true);  // Tsing Ma Approach Link
+    [
+      [5240, 1120], [5760, 1120], [6320, 1120],
+      [5240, 1860], [5760, 1860], [6320, 1860],
+      [5240, 2240], [5760, 2240], [6320, 2240],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
+
+    // 14B) Kowloon Peninsula (West Kowloon, TST, Nathan Rd, Mong Kok, Kai Tak)
+    addFlatRoad("x", 180, 7340, 8820, HIGHWAY_WIDTH, 0.038, true);  // Lung Cheung Road
+    addFlatRoad("x", 620, 7340, 8820, ROAD_WIDTH, 0.034, false);    // Argyle St / Mong Kok
+    addFlatRoad("x", 1120, 7180, 8820, HIGHWAY_WIDTH, 0.038, true); // West Kowloon Highway (from Tsing Ma)
+    addFlatRoad("x", 1320, 7340, 8820, ROAD_WIDTH, 0.034, false);   // Salisbury Rd / TST Waterfront
+    addFlatRoad("z", 7480, 180, 1420, HIGHWAY_WIDTH, 0.038, true);  // West Kowloon -> Western Harbour Crossing
+    addFlatRoad("z", 7760, -200, 1320, HIGHWAY_WIDTH, 0.038, true); // Nathan Road -> Lion Rock Bridge
+    addFlatRoad("z", 8040, 180, 1420, HIGHWAY_WIDTH, 0.038, true);  // Hung Hom -> Victoria Cross-Harbour
+    addFlatRoad("z", 8520, -200, 1320, HIGHWAY_WIDTH, 0.038, true); // Kwun Tong -> Tate's Cairn Bridge
+    addFlatRoad("z", 8720, 180, 1420, HIGHWAY_WIDTH, 0.038, true);  // Kai Tak -> Eastern Harbour Crossing
+    [
+      [7480, 180], [7760, 180], [8040, 180], [8520, 180], [8720, 180],
+      [7480, 620], [7760, 620], [8040, 620], [8520, 620], [8720, 620],
+      [7480, 1120], [7760, 1120], [8040, 1120], [8520, 1120], [8720, 1120],
+      [7480, 1320], [7760, 1320], [8040, 1320], [8520, 1320], [8720, 1320],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
+
+    // 14C) Hong Kong Island (Central, Wan Chai, Causeway Bay, Island Eastern Corridor, Victoria Peak, Repulse Bay)
+    addFlatRoad("x", 1960, 7340, 8960, HIGHWAY_WIDTH, 0.038, true); // Connaught Rd / Island Eastern Corridor
+    addFlatRoad("x", 2280, 7340, 8960, ROAD_WIDTH, 0.034, false);   // Queen's Rd Central / Hennessy Rd
+    addFlatRoad("x", 2720, 7340, 8960, ROAD_WIDTH, 0.034, false);   // Mid-Levels / Peak Road
+    addFlatRoad("x", 3180, 7340, 8960, HIGHWAY_WIDTH, 0.038, true); // Repulse Bay / Stanley South Coast
+    addFlatRoad("z", 7480, 1860, 3180, HIGHWAY_WIDTH, 0.038, true); // Western Harbour -> Pok Fu Lam
+    addFlatRoad("z", 7760, 1960, 3180, ROAD_WIDTH, 0.034, false);   // Central -> Victoria Peak
+    addFlatRoad("z", 8040, 1860, 3180, HIGHWAY_WIDTH, 0.038, true); // Causeway Bay -> Aberdeen
+    addFlatRoad("z", 8400, 1960, 3180, ROAD_WIDTH, 0.034, false);   // North Point -> Tai Tam
+    addFlatRoad("z", 8720, 1860, 3180, HIGHWAY_WIDTH, 0.038, true); // Eastern Harbour -> Chai Wan
+    [
+      [7480, 1960], [7760, 1960], [8040, 1960], [8400, 1960], [8720, 1960],
+      [7480, 2280], [7760, 2280], [8040, 2280], [8400, 2280], [8720, 2280],
+      [7480, 2720], [7760, 2720], [8040, 2720], [8400, 2720], [8720, 2720],
+      [7480, 3180], [7760, 3180], [8040, 3180], [8400, 3180], [8720, 3180],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
+
+    // 14D) New Territories (Tuen Mun, Sha Tin, Tai Po, Tolo Harbour Highway)
+    addFlatRoad("x", -840, 7180, 8920, HIGHWAY_WIDTH, 0.038, true);  // Tolo Harbour Highway
+    addFlatRoad("x", -1360, 7180, 8920, HIGHWAY_WIDTH, 0.038, true); // Sha Tin / Tsuen Wan Rd
+    addFlatRoad("x", -1940, 7180, 8920, HIGHWAY_WIDTH, 0.038, true); // Fanling / Yuen Long Highway
+    addFlatRoad("z", 7240, -1940, -840, HIGHWAY_WIDTH, 0.038, true); // Tuen Mun Road
+    addFlatRoad("z", 7760, -1940, -620, HIGHWAY_WIDTH, 0.038, true); // Lion Rock -> Sha Tin Hwy
+    addFlatRoad("z", 8220, -1940, -840, ROAD_WIDTH, 0.034, false);   // Sha Tin Racecourse Ave
+    addFlatRoad("z", 8520, -1940, -620, HIGHWAY_WIDTH, 0.038, true); // Tate's Cairn -> Ma On Shan
+    addFlatRoad("z", 8880, -1940, -840, ROAD_WIDTH, 0.034, false);   // Sai Kung Coastal Link
+    [
+      [7240, -840], [7760, -840], [8220, -840], [8520, -840], [8880, -840],
+      [7240, -1360], [7760, -1360], [8220, -1360], [8520, -1360], [8880, -1360],
+      [7240, -1940], [7760, -1940], [8220, -1940], [8520, -1940], [8880, -1940],
+    ].forEach(([ix, iz]) => addIntersection(ix, iz, HIGHWAY_WIDTH + 0.6));
 
     // Sculpt subtle real-world 3D road crown, gentle concrete slab level variations & worn wheel ruts
     // (fades cleanly to 0 at every intersection, road end, and outer curb so zero seams appear)
@@ -5148,6 +5246,21 @@ window.HorizonWorld = (() => {
       ob_w_m: [-3620, 2460], ob_s_m: [-3080, 2460], ob_d_m: [-2560, 2460], ob_e_m: [-2080, 2460],
       ob_w_c: [-3620, 3060], ob_s_c: [-3080, 3060], ob_d_c: [-2560, 3060], ob_e_c: [-2080, 3060],
       ob_w_s: [-3620, 3840], ob_s_s: [-3080, 3840], ob_d_s: [-2560, 3840], ob_e_s: [-2080, 3840],
+      // 1:64 Hong Kong Territory
+      hk_lan_air: [5240, 660], hk_lan_air_e: [6320, 660],
+      hk_lan_w_n: [5240, 1120], hk_lan_m_n: [5760, 1120], hk_lan_e_n: [6320, 1120],
+      hk_lan_w_s: [5240, 1860], hk_lan_m_s: [5760, 1860], hk_lan_e_s: [6320, 1860],
+      hk_kln_w_n: [7480, 180], hk_kln_n_n: [7760, 180], hk_kln_m_n: [8040, 180], hk_kln_t_n: [8520, 180], hk_kln_e_n: [8720, 180],
+      hk_kln_w_m: [7480, 620], hk_kln_n_m: [7760, 620], hk_kln_m_m: [8040, 620], hk_kln_t_m: [8520, 620], hk_kln_e_m: [8720, 620],
+      hk_kln_w_h: [7480, 1120], hk_kln_n_h: [7760, 1120], hk_kln_m_h: [8040, 1120], hk_kln_t_h: [8520, 1120], hk_kln_e_h: [8720, 1120],
+      hk_kln_w_s: [7480, 1320], hk_kln_n_s: [7760, 1320], hk_kln_m_s: [8040, 1320], hk_kln_t_s: [8520, 1320], hk_kln_e_s: [8720, 1320],
+      hk_isl_w_n: [7480, 1960], hk_isl_c_n: [7760, 1960], hk_isl_m_n: [8040, 1960], hk_isl_e_n: [8720, 1960],
+      hk_isl_w_m: [7480, 2280], hk_isl_c_m: [7760, 2280], hk_isl_m_m: [8040, 2280], hk_isl_e_m: [8720, 2280],
+      hk_isl_w_p: [7480, 2720], hk_isl_c_p: [7760, 2720], hk_isl_m_p: [8040, 2720], hk_isl_e_p: [8720, 2720],
+      hk_isl_w_s: [7480, 3180], hk_isl_c_s: [7760, 3180], hk_isl_m_s: [8040, 3180], hk_isl_e_s: [8720, 3180],
+      hk_nt_w_s: [7240, -840], hk_nt_n_s: [7760, -840], hk_nt_c_s: [8220, -840], hk_nt_t_s: [8520, -840], hk_nt_e_s: [8880, -840],
+      hk_nt_w_m: [7240, -1360], hk_nt_n_m: [7760, -1360], hk_nt_c_m: [8220, -1360], hk_nt_t_m: [8520, -1360], hk_nt_e_m: [8880, -1360],
+      hk_nt_w_n: [7240, -1940], hk_nt_n_n: [7760, -1940], hk_nt_c_n: [8220, -1940], hk_nt_t_n: [8520, -1940], hk_nt_e_n: [8880, -1940],
     };
 
     Object.entries(navCoords).forEach(([k, [nx, nz]]) => addGpsNode(k, nx, nz));
@@ -5264,6 +5377,40 @@ window.HorizonWorld = (() => {
       ["ob_s_n", "ob_s_m"], ["ob_s_m", "ob_s_c"], ["ob_s_c", "ob_s_s"],
       ["ob_d_n", "ob_d_m"], ["ob_d_m", "ob_d_c"], ["ob_d_c", "ob_d_s"],
       ["ob_e_n", "ob_e_m"], ["ob_e_m", "ob_e_c"], ["ob_e_c", "ob_e_s"],
+      // 1:64 Hong Kong Bridges & Road Graph
+      ["em_e_n", "hk_lan_w_s"], // HZMB Mega Bridge
+      ["hk_lan_air", "hk_lan_air_e"], ["hk_lan_air", "hk_lan_w_n"], ["hk_lan_air_e", "hk_lan_e_n"],
+      ["hk_lan_w_n", "hk_lan_m_n"], ["hk_lan_m_n", "hk_lan_e_n"],
+      ["hk_lan_w_s", "hk_lan_m_s"], ["hk_lan_m_s", "hk_lan_e_s"],
+      ["hk_lan_w_n", "hk_lan_w_s"], ["hk_lan_m_n", "hk_lan_m_s"], ["hk_lan_e_n", "hk_lan_e_s"],
+      ["hk_lan_e_n", "hk_kln_w_h"], // Tsing Ma Suspension Bridge
+      ["hk_kln_w_n", "hk_kln_n_n"], ["hk_kln_n_n", "hk_kln_m_n"], ["hk_kln_m_n", "hk_kln_t_n"], ["hk_kln_t_n", "hk_kln_e_n"],
+      ["hk_kln_w_m", "hk_kln_n_m"], ["hk_kln_n_m", "hk_kln_m_m"], ["hk_kln_m_m", "hk_kln_t_m"], ["hk_kln_t_m", "hk_kln_e_m"],
+      ["hk_kln_w_h", "hk_kln_n_h"], ["hk_kln_n_h", "hk_kln_m_h"], ["hk_kln_m_h", "hk_kln_t_h"], ["hk_kln_t_h", "hk_kln_e_h"],
+      ["hk_kln_w_s", "hk_kln_n_s"], ["hk_kln_n_s", "hk_kln_m_s"], ["hk_kln_m_s", "hk_kln_t_s"], ["hk_kln_t_s", "hk_kln_e_s"],
+      ["hk_kln_w_n", "hk_kln_w_m"], ["hk_kln_w_m", "hk_kln_w_h"], ["hk_kln_w_h", "hk_kln_w_s"],
+      ["hk_kln_n_n", "hk_kln_n_m"], ["hk_kln_n_m", "hk_kln_n_h"], ["hk_kln_n_h", "hk_kln_n_s"],
+      ["hk_kln_m_n", "hk_kln_m_m"], ["hk_kln_m_m", "hk_kln_m_h"], ["hk_kln_m_h", "hk_kln_m_s"],
+      ["hk_kln_t_n", "hk_kln_t_m"], ["hk_kln_t_m", "hk_kln_t_h"], ["hk_kln_t_h", "hk_kln_t_s"],
+      ["hk_kln_e_n", "hk_kln_e_m"], ["hk_kln_e_m", "hk_kln_e_h"], ["hk_kln_e_h", "hk_kln_e_s"],
+      ["hk_kln_w_s", "hk_isl_w_n"], ["hk_kln_m_s", "hk_isl_m_n"], ["hk_kln_e_s", "hk_isl_e_n"], // 3 Victoria Harbour Crossings
+      ["hk_isl_w_n", "hk_isl_c_n"], ["hk_isl_c_n", "hk_isl_m_n"], ["hk_isl_m_n", "hk_isl_e_n"],
+      ["hk_isl_w_m", "hk_isl_c_m"], ["hk_isl_c_m", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_e_m"],
+      ["hk_isl_w_p", "hk_isl_c_p"], ["hk_isl_c_p", "hk_isl_m_p"], ["hk_isl_m_p", "hk_isl_e_p"],
+      ["hk_isl_w_s", "hk_isl_c_s"], ["hk_isl_c_s", "hk_isl_m_s"], ["hk_isl_m_s", "hk_isl_e_s"],
+      ["hk_isl_w_n", "hk_isl_w_m"], ["hk_isl_w_m", "hk_isl_w_p"], ["hk_isl_w_p", "hk_isl_w_s"],
+      ["hk_isl_c_n", "hk_isl_c_m"], ["hk_isl_c_m", "hk_isl_c_p"], ["hk_isl_c_p", "hk_isl_c_s"],
+      ["hk_isl_m_n", "hk_isl_m_m"], ["hk_isl_m_m", "hk_isl_m_p"], ["hk_isl_m_p", "hk_isl_m_s"],
+      ["hk_isl_e_n", "hk_isl_e_m"], ["hk_isl_e_m", "hk_isl_e_p"], ["hk_isl_e_p", "hk_isl_e_s"],
+      ["hk_kln_n_n", "hk_nt_n_s"], ["hk_kln_t_n", "hk_nt_t_s"], // Lion Rock & Tate's Cairn Bridges
+      ["hk_nt_w_s", "hk_nt_n_s"], ["hk_nt_n_s", "hk_nt_c_s"], ["hk_nt_c_s", "hk_nt_t_s"], ["hk_nt_t_s", "hk_nt_e_s"],
+      ["hk_nt_w_m", "hk_nt_n_m"], ["hk_nt_n_m", "hk_nt_c_m"], ["hk_nt_c_m", "hk_nt_t_m"], ["hk_nt_t_m", "hk_nt_e_m"],
+      ["hk_nt_w_n", "hk_nt_n_n"], ["hk_nt_n_n", "hk_nt_c_n"], ["hk_nt_c_n", "hk_nt_t_n"], ["hk_nt_t_n", "hk_nt_e_n"],
+      ["hk_nt_w_n", "hk_nt_w_m"], ["hk_nt_w_m", "hk_nt_w_s"],
+      ["hk_nt_n_n", "hk_nt_n_m"], ["hk_nt_n_m", "hk_nt_n_s"],
+      ["hk_nt_c_n", "hk_nt_c_m"], ["hk_nt_c_m", "hk_nt_c_s"],
+      ["hk_nt_t_n", "hk_nt_t_m"], ["hk_nt_t_m", "hk_nt_t_s"],
+      ["hk_nt_e_n", "hk_nt_e_m"], ["hk_nt_e_m", "hk_nt_e_s"],
     ].forEach(([a, b]) => linkGps(a, b));
 
     // Build all 13 complex corridors (Level -1 Underway & Subsea Tunnel, Level 0 Touge/Roundabout/U-Turns,
@@ -6300,6 +6447,16 @@ window.HorizonWorld = (() => {
       if (cx + hw > 1353 && cx - hw < 1407 && cz + hd > -354 && cz - hd < -298) return false;
       if (cx + hw > -1580 && cx - hw < 1280 && cz + hd > 2350 && cz - hd < 2570) return false;
       if (cx + hw > 410 && cx - hw < 1560 && cz + hd > 710 && cz - hd < 1430) return false;
+      // Clear 1:64 Hong Kong Landmarks, Airport Runway, Peak, Big Buddha, Racecourse & HK Tire Garages
+      if (cx + hw > 5080 && cx - hw < 6420 && cz + hd > 440 && cz - hd < 780) return false; // HKG Airport Runway & Terminal
+      if (cx + hw > 5620 && cx - hw < 5920 && cz + hd > 1960 && cz - hd < 2260) return false; // Lantau Big Buddha Peak
+      if (cx + hw > 7540 && cx - hw < 7860 && cz + hd > 2760 && cz - hd < 3120) return false; // Victoria Peak
+      if (cx + hw > 7540 && cx - hw < 8280 && cz + hd > 1860 && cz - hd < 2210) return false; // IFC Two, BoC Tower, HKCEC, Wheel
+      if (cx + hw > 7280 && cx - hw < 7460 && cz + hd > 1080 && cz - hd < 1280) return false; // ICC West Kowloon
+      if (cx + hw > 7300 && cx - hw < 7620 && cz + hd > -1820 && cz - hd < -1440) return false; // Tai Mo Shan
+      if (cx + hw > 8240 && cx - hw < 8500 && cz + hd > -1280 && cz - hd < -920) return false; // Sha Tin Racecourse
+      if (cx + hw > 8340 && cx - hw < 8420 && cz + hd > 2200 && cz - hd < 2280) return false; // HK Central Tire Garage
+      if (cx + hw > 7880 && cx - hw < 7960 && cz + hd > 540 && cz - hd < 620) return false; // HK Kowloon Tire Garage
       return true;
     }
 
@@ -6987,6 +7144,52 @@ window.HorizonWorld = (() => {
       }
     });
 
+    // 11B) 1:64 HONG KONG HIGH-DENSITY SKYLINE (Kowloon, Central/Wan Chai/Causeway Bay, Sha Tin & Tung Chung)
+    const hkSkylineZones = [
+      // Kowloon dense neon high-rises (Mong Kok, Yau Ma Tei, TST, Kwun Tong)
+      { rect: [7520, 7720, 220, 580], mode: "hk_kln" },
+      { rect: [7800, 8000, 220, 580], mode: "hk_kln" },
+      { rect: [8080, 8480, 220, 580], mode: "hk_kln" },
+      { rect: [7520, 7720, 660, 1080], mode: "hk_kln" },
+      { rect: [7800, 8000, 660, 1080], mode: "hk_kln" },
+      { rect: [8080, 8480, 660, 1080], mode: "hk_kln" },
+      { rect: [8560, 8680, 220, 1080], mode: "hk_kln" },
+      // Hong Kong Island Central / Wan Chai / Causeway Bay / North Point towers
+      { rect: [7520, 7720, 2320, 2680], mode: "hk_isl" },
+      { rect: [7800, 8000, 2320, 2680], mode: "hk_isl" },
+      { rect: [8080, 8360, 2000, 2680], mode: "hk_isl" },
+      { rect: [8440, 8680, 2000, 2680], mode: "hk_isl" },
+      { rect: [8760, 8960, 2000, 2680], mode: "hk_isl" },
+      // New Territories Sha Tin / Tsuen Wan / Tuen Mun residential high-rise estates
+      { rect: [7280, 7720, -1320, -880], mode: "hk_nt" },
+      { rect: [7800, 8180, -1320, -880], mode: "hk_nt" },
+      { rect: [8560, 8840, -1320, -880], mode: "hk_nt" },
+      { rect: [7800, 8480, -1900, -1400], mode: "hk_nt" },
+      // Lantau Tung Chung New Town towers
+      { rect: [5280, 5720, 1160, 1800], mode: "hk_nt" },
+      { rect: [5800, 6280, 1160, 1800], mode: "hk_nt" },
+    ];
+    hkSkylineZones.forEach(({ rect: [x0, x1, z0, z1], mode }) => {
+      const cols = Math.max(1, Math.floor((x1 - x0) / 56));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 56));
+      const stepX = (x1 - x0) / cols;
+      const stepZ = (z1 - z0) / rows;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
+          const w = Math.min(stepX - 10, 18 + rand() * 14);
+          const d = Math.min(stepZ - 10, 18 + rand() * 14);
+          if (!isClearOfRoadsAndWater(px, pz, w * 0.5 + 3, d * 0.5 + 3)) continue;
+          const h = mode === "hk_isl" ? 58 + rand() * 110 : mode === "hk_kln" ? 42 + rand() * 82 : 34 + rand() * 62;
+          const st = mode === "hk_isl" ? (rand() > 0.35 ? "glass" : "cyber") : mode === "hk_kln" ? (rand() > 0.45 ? "cyber" : "artdeco") : (rand() > 0.5 ? "resort" : "glass");
+          pushT(boxBatches[st], px, h * 0.5, pz, w, h, d);
+          if (rand() > 0.45) pushT(neonBatches[Math.floor(rand() * neonBatches.length)], px, h - 0.6, pz, w + 0.5, 1.0, d + 0.5);
+          addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h, true);
+        }
+      }
+    });
+
     // 12) Obsidian Volcanic Island (Basalt Research Towers, Brutalist Bunkers & Volcanic Crags)
     const obsidianZones = [
       [-3575, -3125, 2005, 2415], [-3035, -2605, 2005, 2415], [-2515, -2125, 2005, 2415],
@@ -7338,11 +7541,11 @@ window.HorizonWorld = (() => {
     const farMtnInst = new THREE.InstancedMesh(farMtnGeo, farMtnMat, 72);
     for (let i = 0; i < 72; i++) {
       const a = (i / 72) * Math.PI * 2;
-      let rad = 7400 + (i % 4) * 420;
-      const h = 165 + (i % 5) * 62;
-      const w = 380 + (i % 3) * 130;
-      let mx = 420 + Math.cos(a) * rad;
-      let mz = Math.sin(a) * rad;
+      let rad = 11200 + (i % 4) * 480;
+      const h = 185 + (i % 5) * 68;
+      const w = 420 + (i % 3) * 140;
+      let mx = 2600 + Math.cos(a) * rad;
+      let mz = 600 + Math.sin(a) * rad;
       const minClear = w * 0.85 + 520;
       for (let guard = 0; guard < 10; guard++) {
         let overlaps = false;
@@ -7668,6 +7871,179 @@ window.HorizonWorld = (() => {
     buildDriveInTireGarage(240, 995, "APEXIA GP PIT GARAGE", 950);
     buildDriveInTireGarage(-740, 325, "KUROSHIO NEON TIRE GARAGE", 280);
     buildDriveInTireGarage(1380, -326, "PALM MARINA TIRE GARAGE", -280);
+    buildDriveInTireGarage(8380, 2240, "HK CENTRAL HARBOUR TIRE GARAGE", 2280);
+    buildDriveInTireGarage(7920, 580, "HK KOWLOON MONG KOK TIRE GARAGE", 620);
+
+    // =========================================================================
+    // 12D. 1:64 HONG KONG ICONIC 3D LANDMARKS & BILINGUAL INFRASTRUCTURE
+    // =========================================================================
+    let hkWheelRim = null;
+    (() => {
+      const hkGlassMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.16, emissive: 0x1e3a8a, emissiveIntensity: 0.35 });
+      const hkSilverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.24 });
+      const hkWhiteGlow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 2.8 });
+      const hkRedBrick = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 });
+      const hkBronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.65, roughness: 0.35 });
+
+      // 1) IFC Two Tower (Central Waterfront: 7620, 2110, 265m)
+      const ifc = new THREE.Group();
+      [[34, 170, 85], [27, 65, 202], [20, 32, 250]].forEach(([w, h, y]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), hkGlassMat);
+        m.position.y = y;
+        ifc.add(m);
+      });
+      // Iconic IFC vertical fins / crown ribs
+      for (let f = -1; f <= 1; f += 2) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 24, 24), hkSilverMat);
+        fin.position.set(f * 10.5, 266, 0);
+        ifc.add(fin);
+      }
+      ifc.position.set(7620, 0, 2110);
+      scene.add(ifc);
+      addAABB(7602, 7638, 2092, 2128, -2, 278, true);
+
+      // 2) Bank of China Tower (Central: 7890, 2120, iconic X-braced prism)
+      const boc = new THREE.Group();
+      [
+        { x: -7, z: -7, h: 120 }, { x: 7, z: -7, h: 165 },
+        { x: -7, z: 7, h: 205 },  { x: 7, z: 7, h: 245 },
+      ].forEach((q) => {
+        const qm = new THREE.Mesh(new THREE.BoxGeometry(15, q.h, 15), hkGlassMat);
+        qm.position.set(q.x, q.h * 0.5, q.z);
+        boc.add(qm);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.9, 15.6), hkWhiteGlow);
+        edge.position.set(q.x, q.h, q.z);
+        boc.add(edge);
+      });
+      // Twin spires atop BoC Tower
+      [-3.5, 3.5].forEach((sx) => {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.7, 46, 6), hkSilverMat);
+        sp.position.set(sx + 5, 268, 5);
+        boc.add(sp);
+      });
+      boc.position.set(7890, 0, 2120);
+      scene.add(boc);
+      addAABB(7872, 7908, 2102, 2138, -2, 290, true);
+
+      // 3) ICC Megatall Tower (West Kowloon: 7360, 1180, 290m)
+      const icc = new THREE.Group();
+      const iccBody = new THREE.Mesh(new THREE.BoxGeometry(38, 275, 38), hkGlassMat);
+      iccBody.position.y = 137.5;
+      icc.add(iccBody);
+      const iccCrown = new THREE.Mesh(new THREE.BoxGeometry(39, 8, 39), neonMaterials[0]);
+      iccCrown.position.y = 278;
+      icc.add(iccCrown);
+      icc.position.set(7360, 0, 1180);
+      scene.add(icc);
+      addAABB(7340, 7380, 1160, 1200, -2, 290, true);
+
+      // 4) Tsim Sha Tsui Historic Clock Tower (7680, 1365)
+      const clk = new THREE.Group();
+      const clkShaft = new THREE.Mesh(new THREE.BoxGeometry(7.2, 34, 7.2), hkRedBrick);
+      clkShaft.position.y = 17;
+      clk.add(clkShaft);
+      const clkFace = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.2, 7.6), hkWhiteGlow);
+      clkFace.position.y = 30;
+      clk.add(clkFace);
+      const clkSpire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 10, 4), hkSilverMat);
+      clkSpire.position.y = 39;
+      clkSpire.rotation.y = Math.PI / 4;
+      clk.add(clkSpire);
+      clk.position.set(7680, 0, 1365);
+      scene.add(clk);
+      addAABB(7675, 7685, 1360, 1370, -2, 45, true);
+
+      // 5) Hong Kong Observation Wheel (Central Harbourfront: 7600, 1900)
+      const wheelGrp = new THREE.Group();
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 32, 8), hkSilverMat);
+      legL.position.set(-8, 15, 0); legL.rotation.z = -0.25; wheelGrp.add(legL);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 32, 8), hkSilverMat);
+      legR.position.set(8, 15, 0); legR.rotation.z = 0.25; wheelGrp.add(legR);
+      hkWheelRim = new THREE.Group();
+      hkWheelRim.position.set(0, 30, 0);
+      hkWheelRim.add(new THREE.Mesh(new THREE.TorusGeometry(22, 0.9, 8, 28), hkWhiteGlow));
+      for (let sp = 0; sp < 12; sp++) {
+        const a = (sp / 12) * Math.PI * 2;
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.2), neonMaterials[sp % neonMaterials.length]);
+        pod.position.set(Math.cos(a) * 22, Math.sin(a) * 22, 0);
+        hkWheelRim.add(pod);
+      }
+      wheelGrp.add(hkWheelRim);
+      wheelGrp.position.set(7600, 0, 1900);
+      scene.add(wheelGrp);
+
+      // 6) HK Convention & Exhibition Centre (HKCEC Wan Chai: 8200, 1915)
+      const cec = new THREE.Group();
+      const cecHall = new THREE.Mesh(new THREE.BoxGeometry(74, 18, 36), hkGlassMat);
+      cecHall.position.y = 9;
+      cec.add(cecHall);
+      [-18, 0, 18].forEach((ox) => {
+        const wing = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 38, 14, 1, true, -0.7, 1.4), hkSilverMat);
+        wing.rotation.x = Math.PI / 2;
+        wing.position.set(ox, 11, 0);
+        cec.add(wing);
+      });
+      cec.position.set(8200, 0, 1915);
+      scene.add(cec);
+      addAABB(8162, 8238, 1896, 1934, -2, 26, true);
+
+      // 7) Victoria Peak Mountain & The Peak Tower (7680, 2940)
+      const vPeak = createSculptedMountainMesh(118, 115, 7680, 2940, false);
+      vPeak.position.set(7680, -2, 2940);
+      scene.add(vPeak);
+      const peakTower = new THREE.Group();
+      const ptBase = new THREE.Mesh(new THREE.BoxGeometry(26, 12, 16), hkGlassMat);
+      ptBase.position.y = 6; peakTower.add(ptBase);
+      const ptBowl = new THREE.Mesh(new THREE.BoxGeometry(38, 7.5, 18), hkSilverMat);
+      ptBowl.position.y = 16; peakTower.add(ptBowl);
+      peakTower.position.set(7680, 110, 2940);
+      scene.add(peakTower);
+
+      // 8) Lantau Ngong Ping Peak & Tian Tan Giant Bronze Buddha (5760, 2120)
+      const lanPeak = createSculptedMountainMesh(112, 95, 5760, 2120, false);
+      lanPeak.position.set(5760, -2, 2120);
+      scene.add(lanPeak);
+      const buddha = new THREE.Group();
+      const lotus = new THREE.Mesh(new THREE.CylinderGeometry(12, 15, 5, 12), hkSilverMat);
+      lotus.position.y = 2.5; buddha.add(lotus);
+      const torso = new THREE.Mesh(new THREE.ConeGeometry(10, 18, 10), hkBronzeMat);
+      torso.position.y = 14; buddha.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 10), hkBronzeMat);
+      head.position.y = 24; buddha.add(head);
+      buddha.position.set(5760, 92, 2120);
+      scene.add(buddha);
+
+      // 9) Tai Mo Shan (HK Highest Peak + Weather Radar Dome: 7460, -1620)
+      const tms = createSculptedMountainMesh(145, 168, 7460, -1620, false);
+      tms.position.set(7460, -2, -1620);
+      scene.add(tms);
+      const radarDome = new THREE.Mesh(new THREE.SphereGeometry(8.5, 14, 12), hkWhiteGlow);
+      radarDome.position.set(7460, 168, -1620);
+      scene.add(radarDome);
+
+      // 10) Sha Tin Racecourse Oval & Grandstand (8360, -1100)
+      const rcTrack = new THREE.Mesh(new THREE.RingGeometry(48, 66, 32), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.9, side: THREE.DoubleSide }));
+      rcTrack.rotation.x = -Math.PI / 2;
+      rcTrack.position.set(8360, 0.08, -1100);
+      scene.add(rcTrack);
+      const rcStand = new THREE.Mesh(new THREE.BoxGeometry(18, 22, 86), hkSilverMat);
+      rcStand.position.set(8276, 11, -1100);
+      scene.add(rcStand);
+
+      // 11) Chek Lap Kok HKG Airport Terminal & ATC Tower (5760, 520)
+      const hkgTerm = new THREE.Mesh(new THREE.BoxGeometry(240, 16, 44), hkGlassMat);
+      hkgTerm.position.set(5760, 8, 520);
+      scene.add(hkgTerm);
+      const hkgAtc = new THREE.Mesh(new THREE.CylinderGeometry(5, 7, 56, 10), hkSilverMat);
+      hkgAtc.position.set(5910, 28, 520);
+      scene.add(hkgAtc);
+
+      // 12) Repulse Bay Golden Beach Strip (8040, 3360)
+      const repBeach = new THREE.Mesh(new THREE.PlaneGeometry(860, 72), new THREE.MeshStandardMaterial({ color: 0xd9be82, roughness: 0.96 }));
+      repBeach.rotation.x = -Math.PI / 2;
+      repBeach.position.set(8040, 0.03, 3360);
+      groundGroup.add(repBeach);
+    })();
 
     // =========================================================================
     // 12C. REAL-WORLD INFRASTRUCTURE, EVERYDAY STREET ITEMS & SPEED TRAPS
@@ -7708,6 +8084,10 @@ window.HorizonWorld = (() => {
         { x: -460, z: 720, ry: Math.PI / 2, span: 26, h: 8.6, l1: "KUROSHIO NEON ←", l2: "WESTPORT HARBOR", bg: "#1e3a8a" },
         { x: -1620, z: 2460, ry: Math.PI / 2, span: 30, h: 9.0, l1: "OBSIDIAN AUTOBAHN", l2: "NO SPEED LIMIT · SPACEPORT", bg: "#7f1d1d" },
         { x: 2050, z: 0, ry: Math.PI / 2, span: 26, h: 8.6, l1: "REDROCK DESERT →", l2: "DIRT STAGE · SOLAR FARM", bg: "#065f46" },
+        { x: 5120, z: 1860, ry: Math.PI / 2, span: 28, h: 8.8, l1: "香港 LANTAU · HKG ✈", l2: "TSING MA · KOWLOON →", bg: "#065f46" },
+        { x: 6440, z: 1120, ry: Math.PI / 2, span: 28, h: 8.8, l1: "青馬大橋 TSING MA BRIDGE", l2: "九龍 KOWLOON · 機場 AIRPORT", bg: "#065f46" },
+        { x: 7760, z: 1240, ry: 0, span: 26, h: 8.6, l1: "尖沙咀 TSIM SHA TSUI", l2: "彌敦道 NATHAN RD · 旺角", bg: "#1e3a8a" },
+        { x: 7880, z: 1960, ry: Math.PI / 2, span: 28, h: 8.8, l1: "中環 CENTRAL · 灣仔", l2: "ISLAND EASTERN CORRIDOR", bg: "#065f46" },
       ];
       gantries.forEach((gt) => {
         const grp = new THREE.Group();
@@ -7851,6 +8231,8 @@ window.HorizonWorld = (() => {
         { x: -1850, z: 2444, name: "OBSIDIAN AUTOBAHN SPEED TRAP" },
         { x: 2460, z: -220, name: "REDROCK HIGHWAY RADAR" },
         { x: 2880, z: 2444, name: "EMERALD COAST RADAR" },
+        { x: 6840, z: 1134, name: "TSING MA BRIDGE RADAR" },
+        { x: 8220, z: 1974, name: "ISLAND EASTERN CORRIDOR RADAR" },
       ];
       radarLocations.forEach((rl, idx) => {
         const rGrp = new THREE.Group();
@@ -8859,6 +9241,9 @@ window.HorizonWorld = (() => {
         [-2095, 280, -Math.PI / 2], [-2065, 520, Math.PI / 2],
         [15, 2235, 0], [-620, 2235, 0],
         [2845, -360, -Math.PI / 2], [-2575, 2460, -Math.PI / 2],
+        [7775, 420, Math.PI / 2], [7745, 920, -Math.PI / 2],
+        [7775, 2120, Math.PI / 2], [8055, 2480, Math.PI / 2],
+        [8235, -1100, Math.PI / 2], [5775, 1480, Math.PI / 2],
       ].filter(([bx, bz]) => !isOnFlatRoad(bx, bz));
       busStops.forEach(([bx, bz, ry]) => busStopZones.push({ x: bx, z: bz, ry }));
 
@@ -9816,11 +10201,14 @@ window.HorizonWorld = (() => {
       { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 18, probeY: 24 },
       { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 16, probeY: 22 },
       { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 18, probeY: 30 },
+      { loop: buildSmoothLaneLoop([[7480, 1960], [8720, 1960], [8720, 3180], [7480, 3180]], false, 3.8), count: 18, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop([[7480, 180], [8720, 180], [8720, 1320], [7480, 1320]], false, 3.8), count: 18, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop([[5240, 1120], [7480, 1120], [7480, 1960], [8040, 1960], [8040, 1320], [7760, 1320], [7760, -1360], [8520, -1360], [8520, 1120], [5240, 1120]], false, 3.8), count: 22, probeY: 34 },
     ];
 
     compiledLoops.forEach(({ loop, count, probeY }, loopIdx) => {
       const isOuterSlowLane = loopIdx === 1 || loopIdx === 3;
-      const isCityBusLoop = loopIdx >= 4 && loopIdx <= 10;
+      const isCityBusLoop = (loopIdx >= 4 && loopIdx <= 10) || loopIdx >= 19;
       for (let i = 0; i < count; i++) {
         const r = rand();
         let type = "sedan";
@@ -10775,6 +11163,7 @@ window.HorizonWorld = (() => {
 
     function updateLivingWorld(dt, elapsed, playerCar, playerSpec, onPropHit = null) {
       if (lighthouseHead) lighthouseHead.rotation.y += dt * 1.4;
+      if (hkWheelRim) hkWheelRim.rotation.z += dt * 0.22;
       for (let ti = 0; ti < speedTraps.length; ti++) {
         const st = speedTraps[ti];
         if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt);
