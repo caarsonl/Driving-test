@@ -448,9 +448,90 @@ window.HorizonControls = (() => {
     };
   }
 
+  function setupMobileZoomLock() {
+    document.addEventListener(
+      "dblclick",
+      (e) => {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    ["gesturestart", "gesturechange", "gestureend"].forEach((evt) => {
+      document.addEventListener(
+        evt,
+        (e) => {
+          e.preventDefault();
+        },
+        { passive: false }
+      );
+    });
+
+    document.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches && e.touches.length > 1) {
+          const target = e.target;
+          if (!target || !target.closest || !target.closest("#touch-controls")) {
+            e.preventDefault();
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    let lastTouchEnd = 0;
+    document.addEventListener(
+      "touchend",
+      (e) => {
+        const now = Date.now();
+        const dt = now - lastTouchEnd;
+        lastTouchEnd = now;
+        if (dt > 0 && dt < 340 && (!e.touches || e.touches.length === 0)) {
+          const target = e.target;
+          const isNativeClickEl =
+            target &&
+            target.closest &&
+            target.closest("button, a, input, select, textarea, label");
+          if (!isNativeClickEl) {
+            e.preventDefault();
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    if (window.visualViewport) {
+      let resetPending = false;
+      window.visualViewport.addEventListener("resize", () => {
+        if (resetPending || window.visualViewport.scale <= 1.02) return;
+        resetPending = true;
+        requestAnimationFrame(() => {
+          const meta = document.querySelector('meta[name="viewport"]');
+          if (meta) {
+            meta.setAttribute(
+              "content",
+              "width=device-width, initial-scale=1.0, maximum-scale=1.01, user-scalable=no"
+            );
+            setTimeout(() => {
+              meta.setAttribute(
+                "content",
+                "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+              );
+              resetPending = false;
+            }, 40);
+          } else {
+            resetPending = false;
+          }
+        });
+      });
+    }
+  }
+
   function init(actionHooks) {
     actions = actionHooks || {};
     setupTouchControls();
+    setupMobileZoomLock();
   }
 
   return {
