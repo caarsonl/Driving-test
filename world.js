@@ -4382,46 +4382,51 @@ window.HorizonWorld = (() => {
     });
 
     const peakData = [
-      { x: -158, z: -445, r: 92, h: 128 },
-      { x: 162, z: -455, r: 92, h: 138 },
-      { x: -192, z: -580, r: 112, h: 172 },
-      { x: 196, z: -595, r: 112, h: 182 },
-      { x: -156, z: -740, r: 92, h: 130 },
-      { x: 160, z: -735, r: 92, h: 138 },
-      { x: 0, z: -475, r: 102, h: 118, yBase: 16.5 },
-      { x: 0, z: -610, r: 116, h: 156, yBase: 16.5 },
-      { x: 0, z: -745, r: 100, h: 124, yBase: 16.5 },
-      { x: -275, z: -545, r: 116, h: 126 },
-      { x: 278, z: -565, r: 116, h: 132 },
-      { x: -262, z: -715, r: 110, h: 114 },
-      { x: 266, z: -710, r: 110, h: 120 },
-      { x: -88, z: -420, r: 48, h: 54, noSnow: true },
-      { x: 90, z: -420, r: 48, h: 56, noSnow: true },
-      { x: -88, z: -805, r: 48, h: 52, noSnow: true },
-      { x: 90, z: -805, r: 48, h: 54, noSnow: true },
+      { x: -158, z: -465, r: 86, h: 128 },
+      { x: 162, z: -475, r: 86, h: 138 },
+      { x: -192, z: -580, r: 108, h: 172 },
+      { x: 196, z: -595, r: 108, h: 182 },
+      { x: -156, z: -740, r: 86, h: 130 },
+      { x: 160, z: -735, r: 86, h: 138 },
+      { x: 0, z: -485, r: 88, h: 134, isCenter: true },
+      { x: 0, z: -610, r: 106, h: 172, isCenter: true },
+      { x: 0, z: -735, r: 88, h: 138, isCenter: true },
+      { x: -275, z: -545, r: 112, h: 126 },
+      { x: 278, z: -565, r: 112, h: 132 },
+      { x: -262, z: -715, r: 106, h: 114 },
+      { x: 266, z: -710, r: 106, h: 120 },
+      { x: -88, z: -445, r: 44, h: 54, noSnow: true },
+      { x: 90, z: -445, r: 44, h: 56, noSnow: true },
+      { x: -88, z: -785, r: 44, h: 52, noSnow: true },
+      { x: 90, z: -785, r: 44, h: 54, noSnow: true },
     ];
 
     peakData.forEach((pk) => {
-      const yBase = pk.yBase || -4;
+      const yBase = -4;
       const mtn = createSculptedMountainMesh(pk.r, pk.h, pk.x, pk.z, !pk.noSnow && pk.h > 105);
-      if (!pk.yBase) {
-        const pos = mtn.geometry.attributes.position;
-        for (let vi = 0; vi < pos.count; vi++) {
-          const lx = pos.getX(vi);
-          const ly = pos.getY(vi);
-          const lz = pos.getZ(vi);
-          const wx = pk.x + lx;
-          const wz = pk.z + lz;
-          if (ly + yBase < 19.5 && wz > -860 && wz < -365 && Math.abs(wx) < 25) {
-            pos.setX(vi, (wx >= 0 ? 25 : -25) - pk.x);
-          }
-          if (wz > -358 && pk.z < -360) {
-            pos.setZ(vi, -358 - pk.z);
+      const pos = mtn.geometry.attributes.position;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const lx = pos.getX(vi);
+        const ly = pos.getY(vi);
+        const lz = pos.getZ(vi);
+        const wx = pk.x + lx;
+        const wz = pk.z + lz;
+        if (wz > -385) {
+          pos.setZ(vi, -385 - pk.z);
+        }
+        if (wz < -835) {
+          pos.setZ(vi, -835 - pk.z);
+        }
+        if (ly + yBase < 19.5 && wz > -850 && wz < -375 && Math.abs(wx) < 24) {
+          if (pk.isCenter) {
+            pos.setY(vi, 19.5 - yBase);
+          } else {
+            pos.setX(vi, (wx >= 0 ? 24 : -24) - pk.x);
           }
         }
-        pos.needsUpdate = true;
-        mtn.geometry.computeVertexNormals();
       }
+      pos.needsUpdate = true;
+      mtn.geometry.computeVertexNormals();
       mtn.position.set(pk.x, yBase, pk.z);
       scene.add(mtn);
 
@@ -7262,12 +7267,12 @@ window.HorizonWorld = (() => {
             const sx = 2.6 + hash21JS(rx, rz) * 3.4;
             const sy = 1.1 + hash21JS(rz, rx) * 1.6;
             const sz = 2.4 + hash21JS(rx + 5, rz - 3) * 3.2;
-            rockList.push({ x: rx, y: -0.25 + sy * 0.28, z: rz, sx, sy, sz, ry: hash21JS(rx * 2, rz) * Math.PI * 2 });
+            rockList.push({ x: rx, y: -0.75 + sy * 0.16, z: rz, sx: sx * 0.85, sy: sy * 0.58, sz: sz * 0.85, ry: hash21JS(rx * 2, rz) * Math.PI * 2 });
           }
         });
       });
-      const shoreRockGeo = new THREE.DodecahedronGeometry(1, 1);
-      const shoreRockMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.92, metalness: 0.05 });
+      const shoreRockGeo = new THREE.DodecahedronGeometry(1, 0);
+      const shoreRockMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.98, metalness: 0.0, flatShading: true });
       buildInstanced(shoreRockGeo, shoreRockMat, rockList, false, true);
     })();
 
