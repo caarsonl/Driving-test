@@ -1866,6 +1866,7 @@
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
 
   let wheelMeshes = [];
+  let wheelDebrisGroups = [];
   let wheelPivots = [];
   let wheelIsRear = [];
   let frontWheelPivots = [];
@@ -1949,6 +1950,7 @@
 
     wheelPivots = built.wheelPivots;
     wheelMeshes = built.wheelMeshes;
+    wheelDebrisGroups = built.wheelDebrisGroups || [];
     wheelIsRear = built.wheelIsRear;
     frontWheelPivots = built.frontWheelPivots;
     volumetricBeams = built.volumetricBeams;
@@ -2154,6 +2156,19 @@
       p.vz = (Math.random() - 0.5) * 5.2;
       p.gravity = 15.0;
       p.grow = 1.1;
+    } else if (mode === "grass" || mode === "soil") {
+      const isSoil = mode === "soil";
+      p.mesh.material.color.setHex(getMistTint(isSoil ? 0x5c4028 : Math.random() < 0.5 ? 0x4d8b28 : 0x65a30d));
+      p.baseAlpha = 0.85;
+      p.baseScale = isSoil ? 0.34 : 0.42;
+      p.mesh.scale.setScalar(p.baseScale);
+      p.maxLife = 0.52 + Math.random() * 0.22;
+      p.life = p.maxLife;
+      p.vx = (Math.random() - 0.5) * 3.8;
+      p.vy = 2.0 + Math.random() * 3.2;
+      p.vz = (Math.random() - 0.5) * 3.8;
+      p.gravity = 16.5;
+      p.grow = 0.35;
     } else if (mode === "vortex") {
       p.mesh.material.color.setHex(getMistTint(0xf1f5f9));
       p.baseAlpha = 0.26;
@@ -3635,7 +3650,11 @@
   function washPlayerCar() {
     const cp = getCarProfile(activeCarId);
     cp.dirtLevel = 0;
-    if (typeof car !== "undefined") car.dirtLevel = 0;
+    if (typeof car !== "undefined") {
+      car.dirtLevel = 0;
+      car.tireGrassDebris = 0;
+    }
+    for (let i = 0; i < wheelDebrisGroups.length; i++) wheelDebrisGroups[i].visible = false;
     bodyShaderUniforms.uCarDirt.value = 0;
     updateGarageTelemetryUI(activeCarId);
     saveProfile();
@@ -4764,6 +4783,7 @@
     currentGrip: 1.9,
     wetUnderCar: 0,
     tireWetness: 0,
+    tireGrassDebris: 0,
     dirtLevel: 0,
     washing: false,
     flightPitch: 0,
@@ -4870,6 +4890,7 @@
     car.grounded = true;
     car.inWater = false;
     car.tireWetness = 0;
+    car.tireGrassDebris = 0;
     cameraTrauma = 0;
     scrapeIntensity = 0;
     clearWaterTrails();
@@ -6384,6 +6405,18 @@
         spawnParticle(rearX + nrx * (sp.wheelX - 0.1), car.y + 0.18, rearZ + nrz * (sp.wheelX - 0.1), "spray");
         spawnParticle(rearX - nrx * (sp.wheelX - 0.1), car.y + 0.18, rearZ - nrz * (sp.wheelX - 0.1), "spray");
       }
+      // Flying grass blades & soil clods kicked up when driving on grass or shedding onto asphalt
+      if ((car.surfaceClass === "offroad" || car.surfaceClass === "dirt") && absSpeed > 2.2) {
+        const kickChance = Math.min(0.88, 0.22 + absSpeed * 0.025 + (car.drifting ? 0.35 : 0));
+        if (Math.random() < kickChance) {
+          const pMode = car.surfaceClass === "dirt" ? "soil" : Math.random() < 0.72 ? "grass" : "soil";
+          spawnParticle(rearX + nrx * sp.wheelX, car.y + 0.16, rearZ + nrz * sp.wheelX, pMode);
+          spawnParticle(rearX - nrx * sp.wheelX, car.y + 0.16, rearZ - nrz * sp.wheelX, pMode);
+        }
+      } else if (car.tireGrassDebris > 0.08 && absSpeed > 6.5 && Math.random() < Math.min(0.45, car.tireGrassDebris * 0.45)) {
+        const sideSign = Math.random() < 0.5 ? 1 : -1;
+        spawnParticle(rearX + nrx * sp.wheelX * sideSign, car.y + 0.16, rearZ + nrz * sp.wheelX * sideSign, Math.random() < 0.75 ? "grass" : "soil");
+      }
       if (car.drifting || (car.absActive && absSpeed > 14)) {
         if (car.wetUnderCar < 0.45 && car.drifting && Math.random() < 0.78) {
           spawnParticle(rearX + nrx * (sp.wheelX - 0.1), car.y + 0.22, rearZ + nrz * (sp.wheelX - 0.1), "smoke");
@@ -6412,9 +6445,47 @@
       cockpitRpmFill.scale.x = frac;
       cockpitRpmFill.material.color.setHex(frac > 0.88 ? 0xef4444 : frac > 0.68 ? 0xfacc15 : 0x22c55e);
     }
+    // Update grass/soil debris accumulation & centrifugal shedding on tires
+    if (car.inWater) {
+      car.tireGrassDebris = Math.max(0, car.tireGrassDebris - (0.75 + absSpeed * 0.08) * dt);
+    } else if (car.grounded && (car.surfaceClass === "offroad" || car.surfaceClass === "dirt") && absSpeed > 0.6) {
+      const gainRate = (0.14 + absSpeed * 0.024) * (1.0 + roadMoisture * 0.45);
+      car.tireGrassDebris = Math.min(1, car.tireGrassDebris + gainRate * dt);
+    } else if (car.grounded && car.tireGrassDebris > 0) {
+      const shedRate = absSpeed > 3.0 ? 0.015 + absSpeed * 0.0042 : 0;
+      const wetWash = (weather.rainIntensity * 0.06 + (puddleHitPeak > 0.16 ? 0.25 : 0));
+      car.tireGrassDebris = Math.max(0, car.tireGrassDebris - (shedRate + wetWash) * dt);
+    }
+
     for (let i = 0; i < wheelMeshes.length; i++) {
       const wheelSpin = wheelIsRear[i] && handbrake && !sp.isAircraft ? 0 : (car.grounded ? (lastVLong * dt) / sp.wheelRadius : 0);
       wheelMeshes[i].rotation.x -= wheelSpin;
+    }
+
+    // Apply live 3D grass & soil debris clumps + turf stain visibility on every tire (zero-GC)
+    const debrisLvl = car.tireGrassDebris;
+    for (let i = 0; i < wheelDebrisGroups.length; i++) {
+      const dg = wheelDebrisGroups[i];
+      if (debrisLvl < 0.025) {
+        dg.visible = false;
+      } else {
+        dg.visible = true;
+        if (dg.userData.stainMat) {
+          dg.userData.stainMat.opacity = debrisLvl * 0.48;
+        }
+        const items = dg.userData.items;
+        if (items) {
+          for (let j = 0; j < items.length; j++) {
+            const it = items[j];
+            const show = debrisLvl >= it.userData.threshold;
+            it.visible = show;
+            if (show) {
+              const grow = 0.55 + Math.min(1, (debrisLvl - it.userData.threshold) * 3.0) * 0.65;
+              it.scale.setScalar(it.userData.baseScale * grow);
+            }
+          }
+        }
+      }
     }
     if (propellerPivot) {
       const propThr = sp.isAircraft ? car.flight.throttleCmd : car.throttlePedal;
@@ -6518,6 +6589,7 @@
         if (Math.abs(car.x - cw.x) < cw.halfW && Math.abs(car.z - cw.z) < cw.halfL && car.y < 3.2) {
           const hadDirt = car.dirtLevel > 0.02;
           car.dirtLevel = Math.max(0, car.dirtLevel - 0.72 * dt);
+          car.tireGrassDebris = Math.max(0, car.tireGrassDebris - 1.1 * dt);
           car.nitro = Math.min(100, car.nitro + 42 * dt);
           washingNow = true;
           if (Math.random() < 0.55) {
@@ -11181,6 +11253,8 @@
       adaptivePerfTier,
       rtPreset: RT_PRESETS[rtLevelIdx].name,
       fpsMode: FPS_MODES[fpsModeIdx],
+      tireGrassDebris: Number((car.tireGrassDebris || 0).toFixed(3)),
+      surfaceClass: car.surfaceClass,
     };
 
     if (FPS_MODES[fpsModeIdx] === "AUTO") {

@@ -251,6 +251,51 @@ window.HorizonCars = (() => {
     cap.position.x = outerFaceX;
     wheelSpinGroup.add(cap);
 
+    // Stuck grass blades, soil clods & turf-stain tread layer (spins with wheel when driving on grass!)
+    const debrisGroup = new THREE.Group();
+    debrisGroup.visible = false;
+    const stainMat = new THREE.MeshStandardMaterial({
+      color: 0x4b6a26,
+      roughness: 0.95,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    const stainGeo = new THREE.CylinderGeometry(radius + 0.005, radius + 0.005, barrelW * 0.94, 22, 1, true);
+    stainGeo.rotateZ(Math.PI / 2);
+    const stainMesh = new THREE.Mesh(stainGeo, stainMat);
+    debrisGroup.add(stainMesh);
+
+    const grassMatA = new THREE.MeshStandardMaterial({ color: 0x4d8b28, roughness: 0.88, metalness: 0.0 });
+    const grassMatB = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85, metalness: 0.0 });
+    const soilMat = new THREE.MeshStandardMaterial({ color: 0x573b22, roughness: 0.96, metalness: 0.0 });
+    const bladeGeo = new THREE.BoxGeometry(0.032, 0.016, 0.095);
+    const clodGeo = new THREE.DodecahedronGeometry(0.030, 0);
+
+    const debrisItems = [];
+    const CLUMP_COUNT = 18;
+    for (let d = 0; d < CLUMP_COUNT; d++) {
+      const ang = (d / CLUMP_COUNT) * Math.PI * 2 + ((d * 1.618) % 0.35);
+      const isGrass = d % 3 !== 0;
+      const latFrac = (((d * 7) % 11) / 10 - 0.5) * 0.92;
+      const latX = latFrac * width + (d % 4 === 0 ? side * width * 0.14 : 0);
+      const rOff = radius + (isGrass ? 0.012 : 0.015);
+      const m = new THREE.Mesh(isGrass ? bladeGeo : clodGeo, isGrass ? (d % 2 === 0 ? grassMatA : grassMatB) : soilMat);
+      m.position.set(latX, Math.cos(ang) * rOff, Math.sin(ang) * rOff);
+      m.rotation.set(ang + (isGrass ? 0.25 : 0), (d * 1.1) % 3.14, (d * 0.7) % 1.2);
+      const baseScale = isGrass ? 0.85 + (d % 4) * 0.18 : 0.75 + (d % 3) * 0.24;
+      m.userData.threshold = 0.04 + (d / CLUMP_COUNT) * 0.86;
+      m.userData.baseScale = baseScale;
+      m.visible = false;
+      debrisGroup.add(m);
+      debrisItems.push(m);
+    }
+    debrisGroup.userData.stainMat = stainMat;
+    debrisGroup.userData.items = debrisItems;
+    wheelSpinGroup.add(debrisGroup);
+    wheelSpinGroup.userData.debrisGroup = debrisGroup;
+
     pivot.add(wheelSpinGroup);
 
     // Stationary brake disc + painted caliper (does not spin with tire!)
@@ -297,6 +342,7 @@ window.HorizonCars = (() => {
     const baseY = sp.wheelRadius;
     const wheelPivots = [];
     const wheelMeshes = [];
+    const wheelDebrisGroups = [];
     const wheelIsRear = [];
     const frontWheelPivots = [];
     const volumetricBeams = [];
@@ -2611,6 +2657,7 @@ window.HorizonCars = (() => {
 
       wheelPivots.push(pivot);
       wheelMeshes.push(spinGrp);
+      if (spinGrp.userData.debrisGroup) wheelDebrisGroups.push(spinGrp.userData.debrisGroup);
       wheelIsRear.push(!wp.front);
       if (wp.front) frontWheelPivots.push(pivot);
     });
@@ -2757,6 +2804,7 @@ window.HorizonCars = (() => {
     return {
       wheelPivots,
       wheelMeshes,
+      wheelDebrisGroups,
       wheelIsRear,
       frontWheelPivots,
       volumetricBeams,
