@@ -7298,10 +7298,27 @@ window.HorizonWorld = (() => {
     const farMtnInst = new THREE.InstancedMesh(farMtnGeo, farMtnMat, 72);
     for (let i = 0; i < 72; i++) {
       const a = (i / 72) * Math.PI * 2;
-      const rad = 5450 + (i % 4) * 320;
-      const h = 155 + (i % 5) * 58;
+      let rad = 7400 + (i % 4) * 420;
+      const h = 165 + (i % 5) * 62;
       const w = 380 + (i % 3) * 130;
-      dummy.position.set(420 + Math.cos(a) * rad, h * 0.5 - 4, Math.sin(a) * rad);
+      let mx = 420 + Math.cos(a) * rad;
+      let mz = Math.sin(a) * rad;
+      const minClear = w * 0.85 + 520;
+      for (let guard = 0; guard < 10; guard++) {
+        let overlaps = false;
+        for (let k = 0; k < ISLANDS.length; k++) {
+          const isl = ISLANDS[k];
+          if (mx > isl.minX - minClear && mx < isl.maxX + minClear && mz > isl.minZ - minClear && mz < isl.maxZ + minClear) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (!overlaps) break;
+        rad += 650;
+        mx = 420 + Math.cos(a) * rad;
+        mz = Math.sin(a) * rad;
+      }
+      dummy.position.set(mx, h * 0.5 - 4, mz);
       dummy.rotation.set(0, a * 1.7, 0);
       dummy.scale.set(w, h, w * 0.82);
       dummy.updateMatrix();

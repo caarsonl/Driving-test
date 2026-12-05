@@ -1323,7 +1323,7 @@
       suspDamping: 15.2,
       suspTravel: 0.10,
       rollMult: 0.28,
-      soundType: "gp",
+      soundType: "jetcar",
       enginePitch: 1.94,
       engineHarmonic: 0.16,
       wheelRadius: 0.40,
@@ -1349,7 +1349,7 @@
       suspDamping: 9.8,
       suspTravel: 0.28,
       rollMult: 0.85,
-      soundType: "v8",
+      soundType: "prop",
       enginePitch: 0.82,
       engineHarmonic: 0.36,
       wheelRadius: 0.42,
@@ -1382,7 +1382,7 @@
       suspDamping: 13.5,
       suspTravel: 0.18,
       rollMult: 0.95,
-      soundType: "gp",
+      soundType: "fighter",
       enginePitch: 2.06,
       engineHarmonic: 0.14,
       wheelRadius: 0.38,
@@ -2674,6 +2674,13 @@
       this.rainGain = makeNoiseChannel("bandpass", 2400, 0.65).gain;
       this.wetTireGain = makeNoiseChannel("bandpass", 1850, 0.9).gain;
       this.nitroNoiseGain = makeNoiseChannel("bandpass", 900, 1.4).gain;
+      const jetCh = makeNoiseChannel("lowpass", 820, 0.9);
+      this.jetFilter = jetCh.filt;
+      this.jetGain = jetCh.gain;
+      const propCh = makeNoiseChannel("bandpass", 145, 2.4);
+      this.propFilter = propCh.filt;
+      this.propGain = propCh.gain;
+      this.prevThrottle = 0;
 
       this.turboOsc = ctx.createOscillator();
       this.turboOsc.type = "sine";
@@ -2751,7 +2758,7 @@
         [
           this.engineGain, this.evGain, this.tunnelWetGain, this.screechGain, this.scrapeGain,
           this.windGain, this.rainGain, this.wetTireGain, this.nitroNoiseGain, this.turboGain,
-          this.hornGain, this.sirenGain,
+          this.hornGain, this.sirenGain, this.jetGain, this.propGain,
         ].forEach((g) => g.gain.setTargetAtTime(0, now, 0.04));
       }
     },
@@ -2761,29 +2768,86 @@
       const now = this.ctx.currentTime;
       const normRpm = THREE.MathUtils.clamp((rpm - 800) / 7200, 0, 1);
 
-      if (activeSpec.soundType === "ev") {
+      const stype = activeSpec.soundType || "v8";
+      if (stype === "ev") {
         this.engineGain.gain.setTargetAtTime(0, now, 0.05);
-        const evBase = 160 + absSpeed * 18 + (usingNitro ? 240 : 0);
+        if (this.jetGain) this.jetGain.gain.setTargetAtTime(0, now, 0.06);
+        if (this.propGain) this.propGain.gain.setTargetAtTime(0, now, 0.06);
+        const evBase = 165 + absSpeed * 19 + (usingNitro ? 260 : 0);
         this.evOsc1.frequency.setTargetAtTime(evBase, now, 0.04);
-        this.evOsc2.frequency.setTargetAtTime(evBase * 2.02, now, 0.04);
-        const evVol = absSpeed > 0.8 || throttle > 0.1 ? 0.06 + Math.min(0.11, absSpeed * 0.0014) + throttle * 0.04 : 0.015;
+        this.evOsc2.frequency.setTargetAtTime(evBase * 1.995, now, 0.04);
+        const evVol = absSpeed > 0.8 || throttle > 0.1 ? 0.065 + Math.min(0.11, absSpeed * 0.0014) + throttle * 0.04 : 0.015;
         this.evGain.gain.setTargetAtTime(evVol, now, 0.06);
-      } else {
+      } else if (stype === "fighter" || stype === "jetcar") {
+        // Supersonic Fighter Jet & Jet Car: high-spool turbine whine + roaring afterburner exhaust
+        this.engineGain.gain.setTargetAtTime(0, now, 0.05);
+        if (this.propGain) this.propGain.gain.setTargetAtTime(0, now, 0.06);
+        const spool = THREE.MathUtils.clamp(0.15 + throttle * 0.55 + Math.min(0.55, absSpeed / 220), 0.12, 1.25);
+        const turbineHz = (stype === "fighter" ? 680 : 520) + spool * 1450 + (usingNitro ? 520 : 0);
+        this.evOsc1.frequency.setTargetAtTime(turbineHz, now, 0.05);
+        this.evOsc2.frequency.setTargetAtTime(turbineHz * 1.498, now, 0.05);
+        this.evGain.gain.setTargetAtTime(0.055 + spool * 0.08 + (usingNitro ? 0.04 : 0), now, 0.05);
+        if (this.jetFilter && this.jetGain) {
+          this.jetFilter.frequency.setTargetAtTime(420 + spool * 1650 + (usingNitro ? 950 : 0), now, 0.05);
+          this.jetGain.gain.setTargetAtTime(0.08 + throttle * 0.16 + (usingNitro ? 0.16 : 0) + Math.min(0.12, absSpeed * 0.0005), now, 0.06);
+        }
+      } else if (stype === "prop") {
+        // Propeller Bush Plane: rhythmic blade-slap pulse + prop-wash airflow
         this.evGain.gain.setTargetAtTime(0, now, 0.05);
-        const baseFreq = (34 + normRpm * 92 + (usingNitro ? 14 : 0)) * activeSpec.enginePitch;
+        if (this.jetGain) this.jetGain.gain.setTargetAtTime(0, now, 0.06);
+        const bladeHz = 18 + normRpm * 38 + throttle * 10 + (usingNitro ? 8 : 0);
+        this.oscSub.type = "triangle";
+        this.oscMain.type = "sawtooth";
+        this.oscHarm.type = "triangle";
+        this.oscSub.frequency.setTargetAtTime(bladeHz, now, 0.04);
+        this.oscMain.frequency.setTargetAtTime(bladeHz * 2.0, now, 0.04);
+        this.oscHarm.frequency.setTargetAtTime(bladeHz * 4.0, now, 0.04);
+        this.harmGain.gain.setTargetAtTime(0.22, now, 0.06);
+        this.engineFilter.frequency.setTargetAtTime(190 + normRpm * 420 + throttle * 180, now, 0.05);
+        this.engineGain.gain.setTargetAtTime(0.11 + throttle * 0.09 + normRpm * 0.06, now, 0.05);
+        if (this.propFilter && this.propGain) {
+          this.propFilter.frequency.setTargetAtTime(110 + normRpm * 240, now, 0.05);
+          this.propGain.gain.setTargetAtTime(0.07 + throttle * 0.11 + Math.min(0.08, absSpeed * 0.0012), now, 0.06);
+        }
+      } else {
+        // Distinct Ground Vehicle Engine Profiles (V8, V10, GP F1, Turbo JDM/Rally, Heavy Diesel)
+        this.evGain.gain.setTargetAtTime(0, now, 0.05);
+        if (this.jetGain) this.jetGain.gain.setTargetAtTime(0, now, 0.06);
+        if (this.propGain) this.propGain.gain.setTargetAtTime(0, now, 0.06);
+
+        const shapeMap = {
+          v8: ["triangle", "sawtooth", "square", 1.99, 2.98],
+          v10: ["sawtooth", "sawtooth", "triangle", 2.0, 3.52],
+          gp: ["sawtooth", "square", "sawtooth", 2.0, 4.0],
+          turbo: ["triangle", "sawtooth", "sine", 2.01, 3.0],
+          diesel: ["square", "sawtooth", "square", 1.5, 2.5],
+        };
+        const prof = shapeMap[stype] || shapeMap.v8;
+        if (this.oscSub.type !== prof[0]) this.oscSub.type = prof[0];
+        if (this.oscMain.type !== prof[1]) this.oscMain.type = prof[1];
+        if (this.oscHarm.type !== prof[2]) this.oscHarm.type = prof[2];
+
+        const baseFreq = (32 + normRpm * 94 + (usingNitro ? 15 : 0)) * activeSpec.enginePitch;
         this.oscSub.frequency.setTargetAtTime(baseFreq, now, 0.035);
-        this.oscMain.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.035);
-        this.oscHarm.frequency.setTargetAtTime(baseFreq * (activeSpec.soundType === "gp" ? 3.5 : 3.01), now, 0.035);
+        this.oscMain.frequency.setTargetAtTime(baseFreq * prof[3], now, 0.035);
+        this.oscHarm.frequency.setTargetAtTime(baseFreq * prof[4], now, 0.035);
         this.harmGain.gain.setTargetAtTime(activeSpec.engineHarmonic, now, 0.06);
 
-        const cutoff = 220 + normRpm * 1350 * activeSpec.enginePitch + (throttle > 0 ? 350 : 0) + (usingNitro ? 500 : 0);
+        const cutoffBase = stype === "diesel" ? 160 : stype === "gp" ? 340 : 220;
+        const cutoff = cutoffBase + normRpm * 1380 * activeSpec.enginePitch + (throttle > 0 ? 350 : 0) + (usingNitro ? 520 : 0);
         this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
-        this.engineGain.gain.setTargetAtTime(0.09 + normRpm * 0.11 + (throttle > 0 ? 0.045 : 0), now, 0.05);
-      }
+        this.engineGain.gain.setTargetAtTime(0.095 + normRpm * 0.11 + (throttle > 0 ? 0.045 : 0), now, 0.05);
 
-      const hornMult = activeSpec.isSixWheel ? 0.44 : 1.0;
+        // Turbo Blow-Off Valve flutter on throttle lift
+        if (stype === "turbo" && this.prevThrottle > 0.6 && throttle < 0.15 && normRpm > 0.4) {
+          this.playTurboBov();
+        }
+      }
+      this.prevThrottle = throttle;
+
+      const hornMult = activeSpec.isSixWheel ? 0.44 : activeSpec.isAircraft ? 1.55 : stype === "gp" || stype === "v10" ? 1.24 : 1.0;
       this.hornOsc1.frequency.setTargetAtTime(392 * hornMult, now, 0.02);
-      this.hornOsc2.frequency.setTargetAtTime(493.88 * hornMult, now, 0.02);
+      this.hornOsc2.frequency.setTargetAtTime((activeSpec.isSixWheel ? 466.16 : 493.88) * hornMult, now, 0.02);
 
       this.tunnelWetGain.gain.setTargetAtTime(inTunnel ? 0.42 : 0.0, now, 0.15);
 
@@ -2817,6 +2881,27 @@
       } else {
         this.sirenGain.gain.setTargetAtTime(0, now, 0.04);
       }
+    },
+
+    playTurboBov() {
+      if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.Q.value = 3.6;
+      filt.frequency.setValueAtTime(3400, now);
+      filt.frequency.exponentialRampToValueAtTime(1100, now + 0.18);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.085, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(this.masterGain);
+      src.start(now);
+      src.stop(now + 0.22);
     },
 
     playPitWheelGun() {
