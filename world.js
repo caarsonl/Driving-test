@@ -3286,6 +3286,52 @@ window.HorizonWorld = (() => {
 
     const colliders = [];
     const minimapBuildings = [];
+    const _bldgHash = new Map();
+    const _BLDG_CELL = 80;
+
+    function registerBuildingFootprint(c) {
+      minimapBuildings.push(c);
+      const minX = c.minX !== undefined ? c.minX : c.x - (c.w || 0) * 0.5;
+      const maxX = c.maxX !== undefined ? c.maxX : minX + (c.w || 0);
+      const minZ = c.minZ !== undefined ? c.minZ : c.z - (c.d || 0) * 0.5;
+      const maxZ = c.maxZ !== undefined ? c.maxZ : minZ + (c.d || 0);
+      const gx0 = Math.floor(minX / _BLDG_CELL);
+      const gx1 = Math.floor(maxX / _BLDG_CELL);
+      const gz0 = Math.floor(minZ / _BLDG_CELL);
+      const gz1 = Math.floor(maxZ / _BLDG_CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const key = gx * 73856093 ^ gz * 19349663;
+          let arr = _bldgHash.get(key);
+          if (!arr) { arr = []; _bldgHash.set(key, arr); }
+          arr.push(c);
+        }
+      }
+    }
+
+    function overlapsExistingBuilding(cx, cz, hw, hd, gap = 2.0) {
+      const minX = cx - hw - gap, maxX = cx + hw + gap;
+      const minZ = cz - hd - gap, maxZ = cz + hd + gap;
+      const gx0 = Math.floor(minX / _BLDG_CELL);
+      const gx1 = Math.floor(maxX / _BLDG_CELL);
+      const gz0 = Math.floor(minZ / _BLDG_CELL);
+      const gz1 = Math.floor(maxZ / _BLDG_CELL);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const arr = _bldgHash.get(gx * 73856093 ^ gz * 19349663);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const b = arr[i];
+            const bMinX = b.minX !== undefined ? b.minX : b.x - (b.w || 0) * 0.5;
+            const bMaxX = b.maxX !== undefined ? b.maxX : bMinX + (b.w || 0);
+            const bMinZ = b.minZ !== undefined ? b.minZ : b.z - (b.d || 0) * 0.5;
+            const bMaxZ = b.maxZ !== undefined ? b.maxZ : bMinZ + (b.d || 0);
+            if (maxX > bMinX && minX < bMaxX && maxZ > bMinZ && minZ < bMaxZ) return true;
+          }
+        }
+      }
+      return false;
+    }
 
     function addAABB(minX, maxX, minZ, maxZ, minY = -2, maxY = 200, isBuilding = false) {
       const c = {
@@ -3303,7 +3349,7 @@ window.HorizonWorld = (() => {
         d: maxZ - minZ,
       };
       colliders.push(c);
-      if (isBuilding) minimapBuildings.push(c);
+      if (isBuilding) registerBuildingFootprint(c);
     }
 
     function addCircleCollider(x, z, r, minY = -2, maxY = 200, isBuilding = false) {
@@ -3323,7 +3369,7 @@ window.HorizonWorld = (() => {
         d: r * 2,
       };
       colliders.push(c);
-      if (isBuilding) minimapBuildings.push(c);
+      if (isBuilding) registerBuildingFootprint(c);
     }
 
     function addOBB(cx, cz, hx, hz, angleY, minY = -2, maxY = 200) {
@@ -6757,7 +6803,36 @@ window.HorizonWorld = (() => {
     // =========================================================================
     // 12. SIX ARCHITECTURAL CITIES (ZERO OVERLAP WITH ROADS, CURVES & SKYWAYS)
     // =========================================================================
+    const _hkMtrKeepouts = [
+      [7672, 332], [7708, 604], [7754, 985], [7794, 1282],
+      [7740, 2256], [8068, 2256], [8244, -1334],
+    ];
     function isClearOfRoadsAndWater(cx, cz, hw, hd) {
+      // Strictly inside island land with >= 4.5m seawall clearance (no buildings hanging over water!)
+      const edgePad = 4.5;
+      if (
+        !isOnIslandLand(cx, cz) ||
+        !isOnIslandLand(cx - hw - edgePad, cz - hd - edgePad) ||
+        !isOnIslandLand(cx + hw + edgePad, cz - hd - edgePad) ||
+        !isOnIslandLand(cx - hw - edgePad, cz + hd + edgePad) ||
+        !isOnIslandLand(cx + hw + edgePad, cz + hd + edgePad)
+      ) {
+        return false;
+      }
+      // Guarantee ZERO building-vs-building overlaps anywhere in the world!
+      if (overlapsExistingBuilding(cx, cz, hw, hd, 2.2)) return false;
+
+      // Clear HK MTR stations, Westport cranes/containers, Emerald lighthouse & TST Clock Tower
+      for (let m = 0; m < _hkMtrKeepouts.length; m++) {
+        if (Math.hypot(cx - _hkMtrKeepouts[m][0], cz - _hkMtrKeepouts[m][1]) < Math.max(hw, hd) + 12.0) return false;
+      }
+      if (cx + hw > -2315 && cx - hw < -2155 && cz + hd > 95 && cz - hd < 195) return false;  // Westport Cranes & Containers
+      if (cx + hw > 4350 && cx - hw < 4410 && cz + hd > 3930 && cz - hd < 3990) return false; // Emerald Lighthouse
+      if (cx + hw > 7658 && cx - hw < 7702 && cz + hd > 1342 && cz - hd < 1388) return false; // TST Clock Tower
+      if (cx + hw > 4470 && cx - hw < 4525 && cz + hd > 2715 && cz - hd < 2765) return false; // Emerald Headland Lighthouse
+      if (cx + hw > -2035 && cx - hw < -1985 && cz + hd > 3955 && cz - hd < 4005) return false; // Obsidian Cape Lighthouse
+      if (cx + hw > -2542 && cx - hw < -2488 && (Math.abs(cz + 340) < hd + 24 || Math.abs(cz - 80) < hd + 24 || Math.abs(cz - 440) < hd + 24 || Math.abs(cz - 680) < hd + 24)) return false; // Westport 4 Quay Gantry Cranes
+
       const pad = 6.2;
       for (let i = 0; i < flatRoadRects.length; i++) {
         const r = flatRoadRects[i];
@@ -6978,25 +7053,27 @@ window.HorizonWorld = (() => {
       return (seed - 1) / 2147483646;
     }
 
-    // 1) Metro Bay City
+    // 1) Metro Bay City (Dense multi-style waterfront downtown)
     const metroZones = [
-      [-245, -145, -225, -20], [-115, -20, -225, -20], [22, 205, -225, -20],
-      [-245, -145, 20, 105], [-115, -20, 20, 105], [22, 205, 20, 105],
-      [-245, -20, 138, 245], [22, 205, 138, 245], [-395, -280, -240, 260],
+      [-248, -142, -226, -16], [-118, -16, -226, -16], [16, 208, -226, -16],
+      [-248, -142, 16, 108], [-118, -16, 16, 108], [16, 208, 16, 108],
+      [-248, -16, 134, 248], [16, 208, 134, 248],
+      [-406, -274, -326, 366], [234, 308, -326, 366],
+      [-256, 212, -326, -254], [-256, 212, 274, 366],
     ];
 
     metroZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 52));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 52));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 34));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 34));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
-          const w = Math.min(stepX - 10, 22 + rand() * 16);
-          const d = Math.min(stepZ - 10, 22 + rand() * 16);
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 4;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 4;
+          const w = Math.min(stepX - 6, 16 + rand() * 12);
+          const d = Math.min(stepZ - 6, 16 + rand() * 12);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
 
           const roll = rand();
@@ -7062,24 +7139,25 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 2) Palm Island Marina
+    // 2) Palm Island Marina (Dense beachfront resorts & coastal villas)
     const palmZones = [
-      [1098, 1260, -262, -20], [1300, 1522, -262, -20], [1098, 1260, 20, 242],
-      [980, 1062, -260, 260], [1560, 1640, -280, 20],
+      [1096, 1264, -266, -16], [1296, 1526, -266, -16], [1096, 1264, 16, 246],
+      [1296, 1590, 16, 246], [974, 1066, -366, 346], [1556, 1646, -366, 30],
+      [1074, 1546, -366, -294], [1074, 1264, 274, 346],
     ];
 
     palmZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 50));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 50));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 36));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 36));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 5;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 5;
-          const w = Math.min(stepX - 10, 20 + rand() * 14);
-          const d = Math.min(stepZ - 10, 20 + rand() * 14);
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 4;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 4;
+          const w = Math.min(stepX - 6, 16 + rand() * 12);
+          const d = Math.min(stepZ - 6, 16 + rand() * 12);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
 
           const roll = rand();
@@ -7123,18 +7201,19 @@ window.HorizonWorld = (() => {
     // 3) Pinecrest Alpine
     const containerPalette = [0xdc2626, 0x2563eb, 0xd97706, 0x059669, 0x7c3aed];
     const pineZones = [
-      { rect: [-282, -20, -1322, -1038], mode: "alpine" },
-      { rect: [22, 322, -1322, -1160], mode: "alpine" },
-      { rect: [22, 322, -1120, -1038], mode: "industrial" },
-      { rect: [-400, -320, -1380, -940], mode: "forest" },
-      { rect: [360, 440, -1380, -1168], mode: "industrial" },
-      { rect: [-280, -25, -1000, -910], mode: "forest" },
-      { rect: [25, 340, -1000, -910], mode: "alpine" },
+      { rect: [-286, -16, -1326, -1034], mode: "alpine" },
+      { rect: [16, 326, -1326, -1156], mode: "alpine" },
+      { rect: [16, 326, -1124, -1034], mode: "industrial" },
+      { rect: [-406, -314, -1426, -894], mode: "alpine" },
+      { rect: [354, 446, -1426, -1156], mode: "industrial" },
+      { rect: [-286, -16, -1006, -894], mode: "alpine" },
+      { rect: [16, 446, -1006, -894], mode: "alpine" },
+      { rect: [-306, 346, -1426, -1354], mode: "alpine" },
     ];
 
     pineZones.forEach(({ rect: [x0, x1, z0, z1], mode }) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 48));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 48));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 38));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 38));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
@@ -7207,26 +7286,27 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 4) Apexia Metropolis
+    // 4) Apexia Metropolis (Dense futuristic skyscraper skyline)
     const apexiaZones = [
-      [-300, -180, 740, 930], [-140, -22, 740, 930], [22, 160, 740, 930], [200, 320, 740, 930],
-      [-300, -180, 972, 1180], [-140, -22, 972, 1180], [22, 160, 972, 1180], [200, 320, 972, 1180],
-      [-300, -180, 1220, 1380], [-140, -22, 1220, 1380], [22, 160, 1220, 1380], [200, 320, 1220, 1380],
-      [-400, -340, 720, 1380],
+      [-306, -174, 736, 934], [-146, -16, 736, 934], [16, 166, 736, 934], [194, 326, 736, 934],
+      [-306, -174, 966, 1186], [-146, -16, 966, 1186], [16, 166, 966, 1186], [194, 326, 966, 1186],
+      [-306, -174, 1214, 1386], [-146, -16, 1214, 1386], [16, 166, 1214, 1386], [194, 326, 1214, 1386],
+      [-406, -334, 654, 1466], [-320, 346, 654, 706], [-320, 346, 1414, 1466],
+      [354, 408, 706, 1466],
     ];
 
     apexiaZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 56));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 58));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 38));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 38));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
-          const w = Math.min(stepX - 10, 24 + rand() * 18);
-          const d = Math.min(stepZ - 10, 24 + rand() * 18);
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 4;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 4;
+          const w = Math.min(stepX - 6, 18 + rand() * 14);
+          const d = Math.min(stepZ - 6, 18 + rand() * 14);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
 
           const roll = rand();
@@ -7272,26 +7352,27 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 5) Kuroshio Neon District
+    // 5) Kuroshio Neon District (Dense cyberpunk skyline & neon arcades)
     const kuroshioZones = [
-      [-1060, -885, -40, 255], [-835, -645, -40, 255],
-      [-1060, -885, 305, 500], [-835, -645, 305, 500],
-      [-1060, -885, 545, 695], [-835, -645, 545, 695],
-      [-600, -552, -40, 695], [-1145, -1100, -40, 695],
+      [-1066, -876, -46, 264], [-844, -636, -46, 264],
+      [-1066, -876, 296, 506], [-844, -636, 296, 506],
+      [-1066, -876, 536, 704], [-844, -636, 536, 704],
+      [-606, -552, -126, 766], [-1148, -1096, -126, 766],
+      [-1086, -614, -126, -74], [-1086, -614, 736, 768],
     ];
 
     kuroshioZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 50));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 52));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 36));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 36));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 5;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 5;
-          const w = Math.min(stepX - 9, 22 + rand() * 16);
-          const d = Math.min(stepZ - 9, 22 + rand() * 16);
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 4;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 4;
+          const w = Math.min(stepX - 6, 17 + rand() * 13);
+          const d = Math.min(stepZ - 6, 17 + rand() * 13);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
 
           const roll = rand();
@@ -7326,26 +7407,27 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 6) Solara Mesa Tech City
+    // 6) Solara Mesa Tech City (Dense eco-futurist campus)
     const solaraZones = [
-      [1305, 1495, -1355, -1165], [1545, 1735, -1355, -1165],
-      [1305, 1495, -1115, -985], [1545, 1735, -1115, -985],
-      [1305, 1495, -935, -860], [1545, 1735, -935, -860],
-      [1785, 1860, -1360, -860],
+      [1296, 1504, -1366, -1156], [1536, 1744, -1366, -1156],
+      [1296, 1504, -1124, -976], [1536, 1744, -1124, -976],
+      [1296, 1504, -944, -854], [1536, 1744, -944, -854],
+      [1776, 1868, -1446, -794], [1232, 1266, -1446, -794],
+      [1274, 1770, -1446, -1394], [1274, 1770, -826, -794],
     ];
 
     solaraZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 56));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 56));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 38));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 38));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
 
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
-          const w = Math.min(stepX - 10, 24 + rand() * 16);
-          const d = Math.min(stepZ - 10, 24 + rand() * 16);
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 4;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 4;
+          const w = Math.min(stepX - 6, 18 + rand() * 12);
+          const d = Math.min(stepZ - 6, 18 + rand() * 12);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
 
           const roll = rand();
@@ -7480,12 +7562,55 @@ window.HorizonWorld = (() => {
       });
     })();
 
+    // 7B) Horizon International Airport Business Park & Cargo Logistics District
+    [
+      [-1150, -890, 2055, 2195], [-820, -500, 2055, 2195], [520, 1560, 2055, 2195],
+      [-1150, -890, 2745, 2865], [-820, -30, 2745, 2865], [30, 710, 2745, 2865], [770, 1450, 2745, 2865],
+    ].forEach(([x0, x1, z0, z1]) => {
+      const cols = Math.max(1, Math.floor((x1 - x0) / 54));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 54));
+      const stepX = (x1 - x0) / cols;
+      const stepZ = (z1 - z0) / rows;
+      for (let ix = 0; ix < cols; ix++) {
+        for (let iz = 0; iz < rows; iz++) {
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 5;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 5;
+          const w = Math.min(stepX - 8, 22 + rand() * 14);
+          const d = Math.min(stepZ - 8, 20 + rand() * 12);
+          if (!isClearOfRoadsAndWater(px, pz, w * 0.5, d * 0.5)) continue;
+          const r = rand();
+          if (r < 0.42) {
+            // Modern Glass Airport Hotel / Business Center
+            const h = 16 + rand() * 18;
+            pushT(boxBatches.futurist_white, px, h * 0.5, pz, w, h, d);
+            pushT(whiteTrimBatch, px, h + 0.45, pz, w + 0.8, 0.9, d + 0.8);
+            pushT(vaultGlassBatch, px, h + 0.5, pz, w * 0.86, 5.8, d * 0.86, 0);
+            addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + 6, true);
+          } else if (r < 0.78) {
+            // Air Cargo Logistics Hangar with Blue Gable Roof
+            const h = 10 + rand() * 6;
+            const roofH = 4.8;
+            pushT(boxBatches.warehouse, px, h * 0.5, pz, w, h, d);
+            pushT(gableBatches.blue, px, h + roofH * 0.5, pz, w * 1.02, roofH, d * 1.02, 0);
+            addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + roofH, true);
+          } else {
+            // Airport Terraced Parking / Crew Hub
+            const h = 12 + rand() * 10;
+            pushT(boxBatches.modern_terrace, px, h * 0.5, pz, w, h, d);
+            pushT(rooftopGardenBatch, px, h + 0.8, pz, w * 0.72, 1.2, d * 0.72);
+            addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + 2, true);
+          }
+        }
+      }
+    });
+
     // 8) Redrock Desert Basin (Sandstone Buttes, Desert Outpost & Solar Farms)
     const redrockZones = [
-      [2480, 2820, -1320, -1000], [2900, 3200, -1320, -1000],
-      [2480, 2820, -920, -500],   [2900, 3200, -920, -500],
-      [2480, 2820, -420, -40],    [2900, 3200, -420, -40],
-      [2480, 2820, 40, 640],      [2900, 3200, 40, 640],
+      [2465, 2835, -1335, -985], [2885, 3215, -1335, -985],
+      [2465, 2835, -935, -485],  [2885, 3215, -935, -485],
+      [2465, 2835, -435, -25],   [2885, 3215, -435, -25],
+      [2465, 2835, 25, 655],     [2885, 3215, 25, 655],
+      [2275, 2415, -1435, 935],  [2465, 3355, 715, 935],
     ];
     const mesaMat = new THREE.MeshStandardMaterial({ color: 0xa04d2c, roughness: 0.94, metalness: 0.02 });
     const mesaTopMat = new THREE.MeshStandardMaterial({ color: 0xc26e42, roughness: 0.92 });
@@ -7493,8 +7618,8 @@ window.HorizonWorld = (() => {
     const mesaCapBatch = [];
 
     redrockZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 88));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 88));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 58));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 58));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
@@ -7507,6 +7632,7 @@ window.HorizonWorld = (() => {
             // Iconic Flat-Top Redrock Sandstone Mesa Butte (Instanced)
             const rTop = 12 + rand() * 14;
             const rBot = rTop * 1.48;
+            if (overlapsExistingBuilding(px, pz, rBot * 0.94, rBot * 0.94, 2.2)) continue;
             const h = 24 + rand() * 52;
             const rotY = rand() * Math.PI;
             pushT(mesaButteBatch, px, h * 0.5 - 1, pz, rTop, h, rTop, rotY);
@@ -7532,15 +7658,17 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 9) Westport Mega-Harbor (Shipping Containers, Warehouses & Industrial Silos)
+    // 9) Westport Mega-Harbor (Dense Maritime Industrial Port)
     const westportZones = [
-      [-2380, -2120, -480, -140], [-2040, -1860, -480, -140],
-      [-2380, -2120, -60, 240],   [-2040, -1860, -60, 240],
-      [-2380, -2120, 320, 680],   [-2040, -1860, 320, 680],
+      [-2395, -2105, -495, -125], [-2055, -1845, -495, -125],
+      [-2395, -2105, -75, 255],   [-2055, -1845, -75, 255],
+      [-2395, -2105, 305, 695],   [-2055, -1845, 305, 695],
+      [-2545, -2445, -615, 935],  [-2395, -1700, -615, -545],
+      [-2395, -1700, 745, 935],   [-1795, -1695, -495, 695],
     ];
     westportZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 56));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 56));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 42));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 42));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
@@ -7589,12 +7717,12 @@ window.HorizonWorld = (() => {
 
     // 10) Glacier Summit Highlands (Alpine Chalets, Dense Conifer Forest & Snow Peaks)
     const glacierZones = [
-      [-980, -660, -2740, -2500], [-580, -40, -2740, -2500], [40, 360, -2740, -2500], [440, 1240, -2740, -2500],
-      [-980, -660, -2420, -2200], [-580, -40, -2420, -2200], [40, 360, -2420, -2200], [440, 1240, -2420, -2200],
+      [-1130, -650, -2750, -2490], [-590, -30, -2750, -2490], [30, 370, -2750, -2490], [430, 1545, -2750, -2490],
+      [-1130, -650, -2430, -2045], [-590, -30, -2430, -2045], [30, 370, -2430, -2045], [430, 1545, -2430, -2045],
     ];
     glacierZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 76));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 76));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 52));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 52));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
@@ -7631,26 +7759,30 @@ window.HorizonWorld = (() => {
       addCircleCollider(gx, -3060, mtnR * 0.85, -4, mtnH, false);
     });
 
-    // 11) Emerald Coast & Historic Old Town (Mediterranean Villas, Heritage Brick Old Town & Coastal Resorts)
+    // 11) Emerald Coast & Historic Old Town (Dense European Old Town, Cottages & Coastal Resorts)
     const emeraldZones = [
-      { rect: [2895, 3385, 1900, 2420], mode: "resort" },
-      { rect: [3455, 3825, 1900, 2420], mode: "resort" },
-      { rect: [2475, 2825, 2500, 2925], mode: "oldtown" },
-      { rect: [2895, 3385, 2500, 2925], mode: "oldtown" },
-      { rect: [3455, 3825, 2500, 2925], mode: "oldtown" },
-      { rect: [3895, 4185, 2500, 2925], mode: "med" },
-      { rect: [2475, 2825, 2995, 3325], mode: "oldtown" },
-      { rect: [2895, 3385, 2995, 3325], mode: "med" },
-      { rect: [3455, 3825, 2995, 3325], mode: "med" },
-      { rect: [3895, 4185, 2995, 3325], mode: "med" },
-      { rect: [2475, 2825, 3395, 3625], mode: "med" },
-      { rect: [2895, 3385, 3395, 3625], mode: "resort" },
-      { rect: [3455, 3825, 3395, 3625], mode: "resort" },
-      { rect: [3895, 4185, 3395, 3625], mode: "med" },
+      { rect: [2280, 4510, 1605, 1835], mode: "resort" },
+      { rect: [2885, 3395, 1890, 2430], mode: "resort" },
+      { rect: [3445, 4195, 1890, 2430], mode: "resort" },
+      { rect: [2465, 2835, 2490, 2935], mode: "oldtown" },
+      { rect: [2885, 3395, 2490, 2935], mode: "oldtown" },
+      { rect: [3445, 3835, 2490, 2935], mode: "oldtown" },
+      { rect: [3885, 4195, 2490, 2935], mode: "med" },
+      { rect: [2465, 2835, 2985, 3335], mode: "oldtown" },
+      { rect: [2885, 3395, 2985, 3335], mode: "med" },
+      { rect: [3445, 3835, 2985, 3335], mode: "med" },
+      { rect: [3885, 4195, 2985, 3335], mode: "med" },
+      { rect: [2465, 2835, 3385, 3635], mode: "med" },
+      { rect: [2885, 3395, 3385, 3635], mode: "resort" },
+      { rect: [3445, 3835, 3385, 3635], mode: "resort" },
+      { rect: [3885, 4195, 3385, 3635], mode: "med" },
+      { rect: [2280, 2415, 1890, 3930], mode: "med" },
+      { rect: [2465, 4340, 3685, 3845], mode: "resort" },
+      { rect: [4245, 4510, 1890, 3635], mode: "med" },
     ];
     emeraldZones.forEach(({ rect: [x0, x1, z0, z1], mode }) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 62));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 62));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 44));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 44));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
@@ -7756,9 +7888,23 @@ window.HorizonWorld = (() => {
         const bx = nathanXAt(midZ) + side * perpDist * nathanCos;
         const bz = midZ - side * perpDist * nathanSin;
 
-        // Verify zero overlap with any flat road or cross-corridor
-        if (isOnFlatRoad(bx, bz)) continue;
-        if (customRoads && customRoads.isNearAnyCorridor(bx, bz, 6.8)) continue;
+        // Verify all 4 rotated OBB corners + center have zero overlap with flat roads, cross-corridors, or existing buildings
+        const tlCorners = [
+          [bx, bz],
+          [bx - (bDep * 0.5) * nathanCos - (bLen * 0.5) * nathanSin, bz + (bDep * 0.5) * nathanSin - (bLen * 0.5) * nathanCos],
+          [bx + (bDep * 0.5) * nathanCos - (bLen * 0.5) * nathanSin, bz - (bDep * 0.5) * nathanSin - (bLen * 0.5) * nathanCos],
+          [bx - (bDep * 0.5) * nathanCos + (bLen * 0.5) * nathanSin, bz + (bDep * 0.5) * nathanSin + (bLen * 0.5) * nathanCos],
+          [bx + (bDep * 0.5) * nathanCos + (bLen * 0.5) * nathanSin, bz - (bDep * 0.5) * nathanSin + (bLen * 0.5) * nathanCos],
+        ];
+        let tlBlocked = false;
+        for (let ci = 0; ci < tlCorners.length; ci++) {
+          const [txC, tzC] = tlCorners[ci];
+          if (isOnFlatRoad(txC, tzC)) { tlBlocked = true; break; }
+          if (customRoads && customRoads.isNearAnyCorridor(txC, tzC, 2.4)) { tlBlocked = true; break; }
+        }
+        const boundHW = Math.abs(bDep * 0.5 * nathanCos) + Math.abs(bLen * 0.5 * nathanSin);
+        const boundHD = Math.abs(bDep * 0.5 * nathanSin) + Math.abs(bLen * 0.5 * nathanCos);
+        if (tlBlocked || overlapsExistingBuilding(bx, bz, boundHW, boundHD, 1.4)) continue;
 
         const st = hkTongLauStyles[(bIdx + (side > 0 ? 2 : 0)) % hkTongLauStyles.length];
         const h = 16 + rand() * 17; // Authentic 5–10 storey varied Tong Lau height!
@@ -7788,40 +7934,63 @@ window.HorizonWorld = (() => {
           pushT(boxBatches.roof, tx, h + twH + 2.0, tz, bDep * 0.34, 4.0, bLen * 0.30, nathanTheta);
         }
         addOBB(bx, bz, bDep * 0.5, bLen * 0.5, nathanTheta, -2, h + 4);
-        minimapBuildings.push({ x: bx, z: bz, w: bDep, d: bLen, minX: bx - bDep * 0.5, minZ: bz - bLen * 0.5 });
+        registerBuildingFootprint({
+          x: bx, z: bz, w: boundHW * 2, d: boundHD * 2,
+          minX: bx - boundHW, maxX: bx + boundHW, minZ: bz - boundHD, maxZ: bz + boundHD,
+        });
       }
     }
 
-    // 11B-2) Background Kowloon, Hong Kong Island, New Territories & Lantau Multi-Architecture Districts
+    // 11B-2) Dense 1:64 Hong Kong Multi-Architecture Neighborhoods (Kowloon, HK Island, New Territories & Lantau)
     const hkDistricts = [
-      // Mong Kok / Prince Edward / Sham Shui Po / Yau Ma Tei — Varied Tong Lau + Slender Pencil Towers behind Nathan Rd
-      { rect: [7445, 7735, 220, 1080], mode: "mk_mix" },
-      { rect: [7800, 8180, 220, 1080], mode: "mk_mix" },
-      // Ho Man Tin & Kwun Tong — Iconic Cruciform "+" Public Housing Estates (公屋)
-      { rect: [8220, 8680, 220, 1080], mode: "housing" },
-      // Hong Kong Island Central & Admiralty — Stepped Silver-Glass Grade-A Skyscrapers
-      { rect: [7520, 8010, 2320, 2660], mode: "central" },
-      // Wan Chai / Causeway Bay / North Point — Mix of Tong Lau + Tall Pencil Towers (單幢樓)
-      { rect: [8080, 8680, 2020, 2680], mode: "wanchai" },
-      { rect: [8760, 8960, 2020, 2680], mode: "pencil" },
-      // New Territories Sha Tin / Tsuen Wan / Tung Chung — Iconic Harmony Public Housing Estates
-      { rect: [7280, 8180, -1320, -880], mode: "housing" },
-      { rect: [8560, 8840, -1320, -880], mode: "housing" },
-      { rect: [7800, 8480, -1900, -1400], mode: "housing" },
-      { rect: [5280, 6280, 1160, 1800], mode: "housing" },
+      // Sham Shui Po / Cheung Sha Wan / Lai Chi Kok / West Kowloon — Dense Tong Lau & Pencil Towers
+      { rect: [7200, 7575, 205, 1095], mode: "mk_mix" },
+      // Mong Kok / Prince Edward / Yau Ma Tei — Dense Tong Lau & Slender Pencil Towers flanking Nathan Rd
+      { rect: [7580, 7735, 205, 1095], mode: "mk_mix" },
+      { rect: [7800, 8195, 205, 1095], mode: "mk_mix" },
+      // Ho Man Tin / Kowloon City / Kwun Tong / Kai Tak — Cruciform "+" Public Housing Estates + Commercial
+      { rect: [8205, 8695, 205, 1095], mode: "housing" },
+      { rect: [8745, 8945, 205, 1395], mode: "central" },
+      // Kowloon Tong / Wong Tai Sin / Diamond Hill (North of Boundary St)
+      { rect: [7200, 7735, -180, 155], mode: "mk_mix" },
+      { rect: [7785, 8495, -180, 155], mode: "housing" },
+      { rect: [8545, 8945, -180, 155], mode: "housing" },
+      // Tsim Sha Tsui / Jordan / Hung Hom Waterfront (South of Jordan Rd)
+      { rect: [7505, 8015, 1145, 1395], mode: "wanchai" },
+      { rect: [8065, 8695, 1145, 1395], mode: "central" },
+      // Hong Kong Island: Kennedy Town / Sheung Wan / Central / Admiralty / Mid-Levels
+      { rect: [7200, 7455, 1885, 3395], mode: "wanchai" },
+      { rect: [7505, 8015, 2305, 2665], mode: "central" },
+      { rect: [7505, 8015, 3205, 3395], mode: "pencil" },
+      // Wan Chai / Causeway Bay / Happy Valley / North Point / Quarry Bay / Chai Wan
+      { rect: [8065, 8695, 1995, 2695], mode: "wanchai" },
+      { rect: [8065, 8695, 2705, 3395], mode: "housing" },
+      { rect: [8745, 9095, 1885, 2695], mode: "pencil" },
+      { rect: [8745, 9095, 2705, 3395], mode: "housing" },
+      // New Territories: Tuen Mun, Tsuen Wan, Sha Tin, Tai Po, Fanling, Ma On Shan & Sai Kung
+      { rect: [6965, 7215, -2215, -645], mode: "housing" },
+      { rect: [7265, 7735, -1335, -865], mode: "housing" },
+      { rect: [7785, 8195, -1335, -865], mode: "housing" },
+      { rect: [8245, 8855, -1335, -865], mode: "housing" },
+      { rect: [7265, 8855, -2215, -1385], mode: "housing" },
+      { rect: [8905, 9095, -2215, -645], mode: "wanchai" },
+      { rect: [7265, 8855, -815, -645], mode: "wanchai" },
+      // Lantau Island: Tung Chung New Town & Discovery Bay Coastal Residences
+      { rect: [5025, 6475, 1145, 1835], mode: "housing" },
+      { rect: [5025, 6475, 1885, 2375], mode: "wanchai" },
     ];
     hkDistricts.forEach(({ rect: [x0, x1, z0, z1], mode }) => {
-      const cell = mode === "mk_mix" ? 48 : mode === "housing" ? 76 : 58;
+      const cell = mode === "mk_mix" ? 38 : mode === "housing" ? 58 : 42;
       const cols = Math.max(1, Math.floor((x1 - x0) / cell));
       const rows = Math.max(1, Math.floor((z1 - z0) / cell));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
         for (let iz = 0; iz < rows; iz++) {
-          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 10;
-          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 10;
+          const px = x0 + (ix + 0.5) * stepX + (rand() - 0.5) * 6;
+          const pz = z0 + (iz + 0.5) * stepZ + (rand() - 0.5) * 6;
           // Keep clean buffer behind angled Nathan Rd street-front Tong Lau canyon
-          if (pz > 160 && pz < 1340 && Math.abs(px - nathanXAt(pz)) < 36) continue;
+          if (pz > 160 && pz < 1340 && Math.abs(px - nathanXAt(pz)) < 42) continue;
           const w = Math.min(stepX - 9, 15 + rand() * 14);
           const d = Math.min(stepZ - 9, 15 + rand() * 14);
           if (!isClearOfRoadsAndWater(px, pz, w * 0.5 + 3.5, d * 0.5 + 3.5)) continue;
@@ -7879,16 +8048,18 @@ window.HorizonWorld = (() => {
       }
     });
 
-    // 12) Obsidian Volcanic Island (Basalt Research Towers, Brutalist Bunkers & Volcanic Crags)
+    // 12) Obsidian Volcanic Island (Dense Basalt Research Towers, Geothermal Domes & Plants)
     const obsidianZones = [
-      [-3575, -3125, 2005, 2415], [-3035, -2605, 2005, 2415], [-2515, -2125, 2005, 2415],
-      [-3035, -2605, 2505, 3015], [-2515, -2125, 2505, 3015],
-      [-3575, -3125, 3105, 3480], [-3035, -2605, 3105, 3480], [-2515, -2125, 3105, 3480],
-      [-3575, -3125, 3560, 3795], [-3035, -2605, 3560, 3795], [-2515, -2125, 3560, 3795],
+      [-3935, -1985, 1645, 1935],
+      [-3585, -3115, 1995, 2425], [-3045, -2595, 1995, 2425], [-2525, -2115, 1995, 2425],
+      [-3045, -2595, 2495, 3025], [-2525, -2115, 2495, 3025],
+      [-3585, -3115, 3095, 3490], [-3045, -2595, 3095, 3490], [-2525, -2115, 3095, 3490],
+      [-3585, -3115, 3550, 3810], [-3045, -2595, 3550, 3810], [-2525, -2115, 3550, 3810],
+      [-3935, -1985, 3865, 4135], [-2055, -1985, 1995, 3810],
     ];
     obsidianZones.forEach(([x0, x1, z0, z1]) => {
-      const cols = Math.max(1, Math.floor((x1 - x0) / 76));
-      const rows = Math.max(1, Math.floor((z1 - z0) / 76));
+      const cols = Math.max(1, Math.floor((x1 - x0) / 54));
+      const rows = Math.max(1, Math.floor((z1 - z0) / 54));
       const stepX = (x1 - x0) / cols;
       const stepZ = (z1 - z0) / rows;
       for (let ix = 0; ix < cols; ix++) {
@@ -9407,7 +9578,9 @@ window.HorizonWorld = (() => {
           const box = new THREE.Mesh(new THREE.BoxGeometry(12.2, 2.9, 2.6), cMat);
           box.position.set(-2240 + ci * 14, 1.45 + row * 2.95, 110 + (ci % 2) * 8);
           scene.add(box);
-          addAABB(box.position.x - 6.2, box.position.x + 6.2, box.position.z - 1.4, box.position.z + 1.4, 0, 6.2, true);
+          if (row === 0) {
+            addAABB(box.position.x - 6.2, box.position.x + 6.2, box.position.z - 1.4, box.position.z + 1.4, 0, 6.2, true);
+          }
         }
       });
       const craneMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.45 });

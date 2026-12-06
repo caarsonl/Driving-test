@@ -2904,3 +2904,461 @@ body.touch-mode #combo-pill {
   font-size: 11px;
   padding: 4px 12px;
 }
+/* =========================================================================
+   PRO MOBILE UI OVERHAUL & PWA SAFE-AREA FULLSCREEN (ZERO OVERLAP)
+   ========================================================================= */
+body.touch-mode .kbd-hint {
+  display: none;
+}
+
+/* Keep top bar sleek on touch/mobile: only MAP, GARAGE, CAM, MENU ▾ visible when collapsed */
+body.touch-mode .controls-bar.toolbar-compact:not(.toolbar-expanded) > :not(#btn-toolbar-toggle):not(#btn-map):not(#btn-garage):not(#btn-camera) {
+  display: none;
+}
+
+body.touch-mode .controls-bar.toolbar-compact:not(.toolbar-expanded) > #btn-camera {
+  display: inline-flex;
+}
+
+body.touch-mode .controls-bar.toolbar-compact.toolbar-expanded {
+  top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px;
+  max-width: min(460px, calc(100vw - max(20px, env(safe-area-inset-left) + env(safe-area-inset-right))));
+}
+
+/* Ergonomic Left Steering Column (REAR / HORN / SIREN tucked neatly above Left/Right arrows) */
+.touch-left-pad {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.touch-left-aux,
+.touch-steer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.touch-btn.aux-subtle {
+  min-width: 48px;
+  height: 28px;
+  border-radius: 9px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  background: rgba(10, 15, 28, 0.50);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #cbd5e1;
+}
+
+.touch-btn.drift-btn {
+  border-color: rgba(245, 158, 11, 0.58);
+  color: #fde68a;
+}
+
+.touch-btn.drift-btn.pressed {
+  background: rgba(245, 158, 11, 0.44);
+}
+
+/* Portrait & General Touch Layout */
+body.touch-mode #top-hud {
+  top: max(6px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  gap: 6px;
+}
+
+body.touch-mode .brand-card {
+  padding: 4px 8px;
+  max-width: 155px;
+  overflow: hidden;
+}
+
+body.touch-mode .brand-zone,
+body.touch-mode .brand-car {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.touch-mode #minimap-panel {
+  left: max(10px, env(safe-area-inset-left));
+  top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+  bottom: auto;
+  padding: 3px;
+  border-radius: 10px;
+  opacity: 0.90;
+}
+
+body.touch-mode #minimap {
+  width: 78px;
+  height: 78px;
+  border-radius: 7px;
+}
+
+body.touch-mode #telemetry-panel {
+  right: max(10px, env(safe-area-inset-right));
+  top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+  bottom: auto;
+  width: 150px;
+  padding: 6px 8px;
+  gap: 4px;
+  border-radius: 10px;
+  background: rgba(var(--hud-bg-rgb), 0.72);
+  overflow: hidden;
+}
+
+body.touch-mode #telemetry-panel:not(.speedo-style-modern) {
+  width: 156px;
+  padding: 5px 7px;
+}
+
+body.touch-mode #telemetry-panel:not(.speedo-style-modern) #speedo-canvas {
+  width: 100%;
+  height: 92px;
+  object-fit: contain;
+}
+
+body.touch-mode #gps-bar {
+  top: calc(max(6px, env(safe-area-inset-top)) + 224px);
+  padding: 5px 10px;
+  gap: 7px;
+  max-width: calc(100vw - 24px);
+}
+
+body.touch-mode #gps-instruction,
+body.touch-mode #gps-dest-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.touch-mode #event-banner {
+  top: calc(max(6px, env(safe-area-inset-top)) + 276px);
+}
+
+body.touch-mode #combo-pill {
+  top: calc(max(6px, env(safe-area-inset-top)) + 308px);
+}
+
+/* Strict specificity so .touch-btn.small NEVER expands to 56px */
+body.touch-mode .touch-btn.steer {
+  min-width: 72px;
+  height: 66px;
+  font-size: 20px;
+}
+
+body.touch-mode .touch-btn.pedal.brake {
+  width: 68px;
+  height: 76px;
+  font-size: 11px;
+}
+
+body.touch-mode .touch-btn.pedal.gas {
+  width: 74px;
+  height: 86px;
+  font-size: 12px;
+}
+
+body.touch-mode .touch-btn.small {
+  min-width: 54px;
+  height: 32px;
+  font-size: 10px;
+  border-radius: 9px;
+}
+
+body.touch-mode .touch-btn.small.aux-subtle {
+  min-width: 48px;
+  height: 28px;
+  font-size: 9px;
+}
+
+/* LANDSCAPE PHONE (Both Browser ~320-345px & PWA Fullscreen ~375-440px): GUARANTEED ZERO OVERLAP! */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.touch-mode #top-hud {
+    top: max(5px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  body.touch-mode .hud-btn {
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: 9.5px;
+  }
+
+  body.touch-mode #minimap-panel {
+    display: flex !important;
+    left: max(12px, env(safe-area-inset-left));
+    top: calc(max(5px, env(safe-area-inset-top)) + 36px);
+    padding: 3px;
+  }
+
+  body.touch-mode #minimap {
+    width: 68px;
+    height: 68px;
+  }
+
+  /* Compact single-line GPS turn pill centered cleanly between Minimap and Speedometer */
+  body.touch-mode #gps-bar {
+    top: calc(max(5px, env(safe-area-inset-top)) + 36px);
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: 10px;
+    max-width: min(360px, calc(100vw - 260px));
+  }
+
+  body.touch-mode #gps-arrow {
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    border-radius: 6px;
+  }
+
+  body.touch-mode #gps-instruction {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.touch-mode #gps-dest-name {
+    font-size: 8.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.touch-mode #gps-distance {
+    font-size: 11px;
+  }
+
+  body.touch-mode #circuit-hud {
+    top: calc(max(5px, env(safe-area-inset-top)) + 114px);
+    left: max(12px, env(safe-area-inset-left));
+    padding: 4px 7px;
+  }
+
+  body.touch-mode #event-banner {
+    top: calc(max(5px, env(safe-area-inset-top)) + 82px);
+    font-size: 11px;
+    padding: 3px 12px;
+  }
+
+  body.touch-mode #combo-pill {
+    top: calc(max(5px, env(safe-area-inset-top)) + 108px);
+    font-size: 10px;
+    padding: 3px 10px;
+  }
+
+  /* Ultra-compact Speedometer top-right (max height ~112px so >= 45px clear air gap above touch pedals!) */
+  body.touch-mode #telemetry-panel {
+    right: max(12px, env(safe-area-inset-right));
+    top: calc(max(5px, env(safe-area-inset-top)) + 36px);
+    width: 140px;
+    padding: 4px 7px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+
+  body.touch-mode #telemetry-panel .surface-pill {
+    font-size: 7.5px;
+    padding: 2px 5px;
+  }
+
+  body.touch-mode #telemetry-panel .speedo-switch-btn {
+    font-size: 7.5px;
+    padding: 2px 5px;
+  }
+
+  body.touch-mode #telemetry-panel .gear-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+
+  body.touch-mode #telemetry-panel #gear-value {
+    font-size: 14px;
+  }
+
+  body.touch-mode #telemetry-panel #speed-value {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  body.touch-mode #telemetry-panel .speed-unit {
+    font-size: 7.5px;
+  }
+
+  body.touch-mode #telemetry-panel:not(.speedo-style-modern) {
+    width: 136px;
+    padding: 4px 6px;
+  }
+
+  body.touch-mode #telemetry-panel:not(.speedo-style-modern) #speedo-canvas {
+    height: 68px;
+  }
+
+  body.touch-mode .tire-hud-strip {
+    padding-top: 2px;
+    gap: 2px;
+  }
+
+  body.touch-mode .tire-hud-top {
+    font-size: 7.5px;
+  }
+
+  body.touch-mode .tire-mini-cell {
+    font-size: 7px;
+  }
+
+  /* Touch controls anchored cleanly along bottom safe area (total height <= 112px!) */
+  body.touch-mode #touch-controls {
+    padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  body.touch-mode .touch-left-pad,
+  body.touch-mode .touch-right-pad {
+    gap: 6px;
+  }
+
+  body.touch-mode .touch-left-aux,
+  body.touch-mode .touch-steer-row,
+  body.touch-mode .touch-aux-row,
+  body.touch-mode .touch-pedal-row {
+    gap: 6px;
+  }
+
+  body.touch-mode .touch-btn.steer {
+    min-width: 72px;
+    height: 60px;
+    font-size: 19px;
+    border-radius: 13px;
+  }
+
+  body.touch-mode .touch-btn.pedal.brake {
+    width: 66px;
+    height: 68px;
+    font-size: 10.5px;
+    border-radius: 13px;
+  }
+
+  body.touch-mode .touch-btn.pedal.gas {
+    width: 72px;
+    height: 76px;
+    font-size: 11px;
+    border-radius: 13px;
+  }
+
+  body.touch-mode .touch-btn.small {
+    min-width: 56px;
+    height: 30px;
+    font-size: 9.5px;
+    border-radius: 9px;
+  }
+
+  body.touch-mode .touch-btn.small.aux-subtle {
+    min-width: 46px;
+    height: 26px;
+    font-size: 8.5px;
+  }
+
+  body.touch-mode .controls-bar.toolbar-compact.toolbar-expanded {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: min(560px, calc(100vw - 24px));
+    max-height: calc(100dvh - 54px);
+    padding: 8px;
+    gap: 6px;
+  }
+
+  body.touch-mode .controls-bar.toolbar-compact.toolbar-expanded > .hud-btn {
+    min-height: 32px;
+    font-size: 9.5px;
+  }
+}
+
+/* Ultra-short browser landscape (< 345px tall): condense tire micro-bars to keep >= 35px air gap */
+@media (max-height: 350px) and (orientation: landscape) {
+  body.touch-mode #telemetry-panel .tire-hud-strip {
+    display: none;
+  }
+  body.touch-mode #telemetry-panel:not(.speedo-style-modern) #speedo-canvas {
+    height: 62px;
+  }
+}
+
+/* Safe-area modal polish for iOS / Android notched screens */
+.modal-backdrop {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.modal-card {
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  -webkit-overflow-scrolling: touch;
+}
+
+/* PWA Install Guide Modal */
+.pwa-modal-card {
+  max-width: 400px;
+  width: 100%;
+  gap: 14px;
+}
+
+.pwa-modal-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pwa-modal-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  flex-shrink: 0;
+}
+
+.pwa-modal-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  margin-top: 2px;
+}
+
+.pwa-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+
+.pwa-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}

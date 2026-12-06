@@ -58,6 +58,7 @@ window.HorizonControls = (() => {
     if (lbl) lbl.textContent = touchVisible ? "ON" : "OFF";
 
     if (!touchVisible) resetTouchInputs();
+    if (actions && typeof actions.onTouchModeChange === "function") actions.onTouchModeChange(touchVisible);
   }
 
   function resetTouchInputs() {
@@ -511,12 +512,12 @@ window.HorizonControls = (() => {
           if (meta) {
             meta.setAttribute(
               "content",
-              "width=device-width, initial-scale=1.0, maximum-scale=1.01, user-scalable=no"
+              "width=device-width, initial-scale=1.0, maximum-scale=1.01, user-scalable=no, viewport-fit=cover"
             );
             setTimeout(() => {
               meta.setAttribute(
                 "content",
-                "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+                "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
               );
               resetPending = false;
             }, 40);

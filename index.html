@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Velocity Coast 3D — Open-world 3D supercar & flight simulator featuring 16 islands, 1:64 Hong Kong, dynamic weather, and custom vehicles." />
+  <meta name="theme-color" content="#070d1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Velocity 3D" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=29" />
+  <link rel="stylesheet" href="style.css?v=30" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -32,8 +41,8 @@
       <button id="btn-toolbar-toggle" class="hud-btn hidden" title="Expand / Collapse Toolbar">MENU ▾</button>
       <button id="btn-pad" class="hud-btn" title="Controller Status">PAD: <span id="pad-label">OFF</span></button>
       <button id="btn-touch" class="hud-btn" title="Toggle Touch Controls">TOUCH: <span id="touch-label">OFF</span></button>
-      <button id="btn-map" class="hud-btn accent-green" title="Open Interactive GPS Map [F]">MAP [F]</button>
-      <button id="btn-garage" class="hud-btn accent-purple" title="Open Vehicle Garage [G]">GARAGE [G]</button>
+      <button id="btn-map" class="hud-btn accent-green" title="Open Interactive GPS Map [F]">MAP<span class="kbd-hint"> [F]</span></button>
+      <button id="btn-garage" class="hud-btn accent-purple" title="Open Vehicle Garage [G]">GARAGE<span class="kbd-hint"> [G]</span></button>
       <button id="btn-siren" class="hud-btn hidden" title="Toggle Patrol Siren [L]">SIREN: <span id="siren-label">OFF</span></button>
       <button id="btn-rt" class="hud-btn active" title="Toggle RT Reflections, FXAA & Bloom [T]">RT: <span id="rt-label">ON</span></button>
       <button id="btn-weather" class="hud-btn" title="Cycle Weather [V]">WEATHER: <span id="weather-label">CLEAR</span></button>
@@ -43,10 +52,11 @@
       <button id="btn-trans" class="hud-btn" title="Toggle Auto / Manual Shifting [U] (Q/E to shift)">SHIFT: <span id="trans-label">AUTO</span></button>
       <button id="btn-camera" class="hud-btn" title="Switch Camera View [C]">CAM: <span id="cam-label">CHASE</span></button>
       <button id="btn-speedo" class="hud-btn" title="Choose Speedometer Style [O to Cycle]">DIAL: <span id="speedo-label">MODERN</span></button>
-      <button id="btn-gui" class="hud-btn" title="Customize GUI Theme, Layout & Drag Widgets [I]">GUI [I]</button>
+      <button id="btn-gui" class="hud-btn" title="Customize GUI Theme, Layout & Drag Widgets [I]">GUI<span class="kbd-hint"> [I]</span></button>
       <button id="btn-warp" class="hud-btn" title="Fast Travel [X]">TRAVEL: <span id="warp-label">METRO BAY</span></button>
       <button id="btn-sound" class="hud-btn" title="Toggle Audio [M]">AUDIO: <span id="sound-label">MUTED</span></button>
-      <button id="btn-reset" class="hud-btn" title="Reset Vehicle [R]">RESET [R]</button>
+      <button id="btn-reset" class="hud-btn" title="Reset Vehicle [R]">RESET<span class="kbd-hint"> [R]</span></button>
+      <button id="btn-pwa-install" class="hud-btn accent-green hidden" title="Install Velocity Coast 3D App">INSTALL APP</button>
     </div>
   </div>
 
@@ -778,23 +788,49 @@
     </div>
   </div>
 
+  <!-- PWA iOS Install Guide Modal -->
+  <div id="pwa-install-modal" class="modal-backdrop hidden">
+    <div class="modal-card pwa-modal-card">
+      <div class="modal-header">
+        <div class="pwa-modal-brand">
+          <img src="./icons/icon-192.png" alt="Velocity Coast 3D App Icon" class="pwa-modal-icon" />
+          <div>
+            <h2>INSTALL VELOCITY COAST 3D</h2>
+            <div class="pwa-modal-sub">Fullscreen Edge-to-Edge App Mode</div>
+          </div>
+        </div>
+        <button id="btn-pwa-close" class="modal-close-btn">✕</button>
+      </div>
+      <div class="pwa-steps">
+        <div class="pwa-step"><span class="pwa-step-num">1</span><span>Tap the browser <strong>Share</strong> button (<strong>⎋</strong>) at the top or bottom bar.</span></div>
+        <div class="pwa-step"><span class="pwa-step-num">2</span><span>Scroll and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</span></div>
+        <div class="pwa-step"><span class="pwa-step-num">3</span><span>Launch <strong>Velocity 3D</strong> from your Home Screen for full-screen driving with zero browser bars.</span></div>
+      </div>
+      <button id="btn-pwa-done" class="primary-action-btn compact">GOT IT</button>
+    </div>
+  </div>
+
   <!-- Mobile / Tablet On-Screen Touch Controls -->
   <div id="touch-controls" class="hidden">
     <div class="touch-left-pad">
-      <button id="touch-left" class="touch-btn">◀</button>
-      <button id="touch-right" class="touch-btn">▶</button>
+      <div class="touch-left-aux">
+        <button id="touch-lookback" class="touch-btn small aux-subtle">REAR</button>
+        <button id="touch-horn" class="touch-btn small aux-subtle">HORN</button>
+        <button id="touch-siren" class="touch-btn small hidden">SIREN</button>
+      </div>
+      <div class="touch-steer-row">
+        <button id="touch-left" class="touch-btn steer" aria-label="Steer Left">◀</button>
+        <button id="touch-right" class="touch-btn steer" aria-label="Steer Right">▶</button>
+      </div>
     </div>
     <div class="touch-right-pad">
       <div class="touch-aux-row">
-        <button id="touch-lookback" class="touch-btn small">REAR</button>
         <button id="touch-shift-down" class="touch-btn small shift-btn hidden">G-</button>
         <button id="touch-shift-up" class="touch-btn small shift-btn hidden">G+</button>
-        <button id="touch-horn" class="touch-btn small">HORN</button>
-        <button id="touch-siren" class="touch-btn small hidden">SIREN</button>
         <button id="touch-flaps" class="touch-btn small hidden">FLAPS</button>
         <button id="touch-gear" class="touch-btn small hidden">GEAR</button>
         <button id="touch-nitro" class="touch-btn small nitro">NOS</button>
-        <button id="touch-handbrake" class="touch-btn small">DRIFT</button>
+        <button id="touch-handbrake" class="touch-btn small drift-btn">DRIFT</button>
       </div>
       <div class="touch-pedal-row">
         <button id="touch-brake" class="touch-btn pedal brake">BRAKE</button>
@@ -805,9 +841,9 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="roads.js?v=36"></script>
-  <script src="world.js?v=42"></script>
+  <script src="world.js?v=43"></script>
   <script src="cars.js?v=32"></script>
-  <script src="controls.js?v=33"></script>
-  <script src="game.js?v=41"></script>
+  <script src="controls.js?v=34"></script>
+  <script src="game.js?v=42"></script>
 </body>
 </html>

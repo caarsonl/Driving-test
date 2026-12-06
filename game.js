@@ -4203,6 +4203,7 @@
   // 5. CONSOLE & MOBILE CONTROLS + 240Hz AERODYNAMICS & RIGID-BODY PHYSICS
   // =========================================================================
   const controls = window.HorizonControls;
+  let guiInitialized = false;
 
   if (controls && controls.isTouchDevice) {
     reflTarget.setSize(
@@ -4230,6 +4231,7 @@
   if (controls) {
     controls.init({
       unlockAudio: () => audio.unlockAuto(),
+      onTouchModeChange: () => { if (guiInitialized) applyGuiConfig(); },
       onBanner: (msg) => showBanner(msg),
       isGarageOpen: () => garageOpen,
       isMapOpen: () => mapOpen,
@@ -11619,6 +11621,7 @@
     }),
   };
 
+  guiInitialized = true;
   function applyGuiConfig() {
     const cfg = profileStore.guiConfig || createDefaultGuiConfig();
     const root = document.documentElement;
@@ -11641,13 +11644,18 @@
     root.style.setProperty("--minimap-size", `${cfg.minimapSize}px`);
 
     if (brandCardEl) brandCardEl.classList.toggle("hidden", !cfg.vis.brand);
+    const autoMobileCompact =
+      document.body.classList.contains("touch-mode") ||
+      window.innerWidth <= 920 ||
+      window.innerHeight <= 480;
+    const effCompact = Boolean(cfg.vis.compactToolbar || autoMobileCompact);
     if (controlsBarEl) {
       controlsBarEl.classList.toggle("hidden", !cfg.vis.toolbar);
-      controlsBarEl.classList.toggle("toolbar-compact", Boolean(cfg.vis.compactToolbar));
-      if (!cfg.vis.compactToolbar) controlsBarEl.classList.remove("toolbar-expanded");
+      controlsBarEl.classList.toggle("toolbar-compact", effCompact);
+      if (!effCompact) controlsBarEl.classList.remove("toolbar-expanded");
     }
     if (btnToolbarToggle) {
-      btnToolbarToggle.classList.toggle("hidden", !cfg.vis.compactToolbar);
+      btnToolbarToggle.classList.toggle("hidden", !effCompact);
       const isExp = Boolean(controlsBarEl && controlsBarEl.classList.contains("toolbar-expanded"));
       btnToolbarToggle.classList.toggle("active", isExp);
       btnToolbarToggle.textContent = isExp ? "CLOSE ✕" : "MENU ▾";
@@ -12161,6 +12169,79 @@
       enabled: rt.post,
     });
   }
+
+
+  // =========================================================================
+  // PWA SERVICE WORKER & INSTALL PROMPT (ANDROID / DESKTOP / IOS SAFARI)
+  // =========================================================================
+  (function initPwaSupport() {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      const regSW = () => navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      if (document.readyState === "complete") regSW();
+      else window.addEventListener("load", regSW);
+    }
+
+    const installBtn = document.getElementById("btn-pwa-install");
+    const pwaModal = document.getElementById("pwa-install-modal");
+    const pwaClose = document.getElementById("btn-pwa-close");
+    const pwaDone = document.getElementById("btn-pwa-done");
+    const isStandalone =
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches) ||
+      window.navigator.standalone === true;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    let deferredInstallPrompt = null;
+
+    if (isStandalone) {
+      document.body.classList.add("pwa-standalone");
+      if (installBtn) installBtn.classList.add("hidden");
+    } else if (isIOS && installBtn) {
+      installBtn.classList.remove("hidden");
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn && !isStandalone) installBtn.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (installBtn) installBtn.classList.add("hidden");
+      if (pwaModal) pwaModal.classList.add("hidden");
+      showBanner("VELOCITY COAST 3D INSTALLED");
+    });
+
+    const closePwaModal = () => { if (pwaModal) pwaModal.classList.add("hidden"); };
+    if (pwaClose) pwaClose.addEventListener("click", closePwaModal);
+    if (pwaDone) pwaDone.addEventListener("click", closePwaModal);
+    if (pwaModal) {
+      pwaModal.addEventListener("click", (e) => { if (e.target === pwaModal) closePwaModal(); });
+    }
+
+    if (installBtn) {
+      installBtn.addEventListener("click", async () => {
+        if (typeof setToolbarExpanded === "function") setToolbarExpanded(false);
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try {
+            const res = await deferredInstallPrompt.userChoice;
+            if (res && res.outcome === "accepted") installBtn.classList.add("hidden");
+          } catch (_) {}
+          deferredInstallPrompt = null;
+        } else if (pwaModal) {
+          pwaModal.classList.remove("hidden");
+        }
+      });
+    }
+
+    window.addEventListener("resize", () => {
+      if (typeof applyGuiConfig === "function") applyGuiConfig();
+    });
+    window.addEventListener("orientationchange", () => {
+      setTimeout(() => { if (typeof applyGuiConfig === "function") applyGuiConfig(); }, 180);
+    });
+  })();
 
   animate();
 })();
