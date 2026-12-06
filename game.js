@@ -10919,6 +10919,7 @@
   const _visBucketSnow = [];
   const _visBucketCobble = [];
   const _visBucketConc = [];
+  const _visBucketHK = [];
 
   function signalColorHex(state) {
     return state === "GREEN" ? "#22c55e" : state === "YELLOW" ? "#facc15" : "#ef4444";
@@ -10958,6 +10959,8 @@
           : isl.id === "aeroport" ? "#1a2433"
           : isl.id === "emerald" ? "#1c3d2d"
           : isl.id === "obsidian" ? "#231f28"
+          : isl.id === "hk_kowloon" ? "#272e3a"
+          : (isl.id === "hk_island" || isl.id === "hk_lantau" || isl.id === "hk_nt") ? "#1b3329"
           : "#111b2e";
       mapCtx.fillRect(ix, iz, iw, id);
       mapCtx.strokeStyle = "rgba(125, 211, 252, 0.25)";
@@ -10992,6 +10995,7 @@
     _visBucketSnow.length = 0;
     _visBucketCobble.length = 0;
     _visBucketConc.length = 0;
+    _visBucketHK.length = 0;
 
     for (let i = 0; i < world.roadSegments.length; i++) {
       const s = world.roadSegments[i];
@@ -11012,6 +11016,7 @@
       else if (s.kind === "snow") _visBucketSnow.push(s);
       else if (s.kind === "cobble" || s.kind === "boardwalk") _visBucketCobble.push(s);
       else if (s.kind === "concrete") _visBucketConc.push(s);
+      else if (s.kind === "hk") _visBucketHK.push(s);
       else if (s.kind === "highway") _visBucketHwy.push(s);
       else _visBucketCity.push(s);
     }
@@ -11054,6 +11059,7 @@
     strokeBucket(_visBucketSnow, "#93c5fd", 20);
     strokeBucket(_visBucketCobble, "#c8a97e", 16);
     strokeBucket(_visBucketConc, "#94a3b8", 26);
+    strokeBucket(_visBucketHK, "#eab308", 18);
     strokeBucket(_visBucketBr, "#f97316", 22);
     strokeBucket(_visBucketCir, "#ef4444", 22);
 
