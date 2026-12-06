@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>Velocity Coast 3D — Open-World Driving</title>
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=31" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -789,7 +789,8 @@
   </div>
 
   <!-- PWA iOS Install Guide Modal -->
-  <div id="pwa-install-modal" class="modal-backdrop hidden">
+  <div id="pwa-install-modal" class="modal hidden">
+    <div id="pwa-backdrop" class="modal-backdrop"></div>
     <div class="modal-card pwa-modal-card">
       <div class="modal-header">
         <div class="pwa-modal-brand">
@@ -799,7 +800,7 @@
             <div class="pwa-modal-sub">Fullscreen Edge-to-Edge App Mode</div>
           </div>
         </div>
-        <button id="btn-pwa-close" class="modal-close-btn">✕</button>
+        <button id="btn-pwa-close" class="modal-close">✕</button>
       </div>
       <div class="pwa-steps">
         <div class="pwa-step"><span class="pwa-step-num">1</span><span>Tap the browser <strong>Share</strong> button (<strong>⎋</strong>) at the top or bottom bar.</span></div>
@@ -841,9 +842,9 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="roads.js?v=36"></script>
-  <script src="world.js?v=43"></script>
+  <script src="world.js?v=44"></script>
   <script src="cars.js?v=32"></script>
   <script src="controls.js?v=34"></script>
-  <script src="game.js?v=42"></script>
+  <script src="game.js?v=43"></script>
 </body>
 </html>

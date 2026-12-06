@@ -7360,10 +7360,14 @@
     drawMapLabel(3420, 2900, "🏛️ EMERALD COAST & OLD TOWN", "#86efac");
     drawMapLabel(-2960, 2900, "🚀 OBSIDIAN AUTOBAHN & SPACEPORT", "#fca5a5");
     drawMapLabel(5760, 1450, "🇭🇰 LANTAU & HKG AIRPORT (1:64)", "#86efac");
-    drawMapLabel(7755, 635, "旺角 MONG KOK", "#fde047");
-    drawMapLabel(7705, 345, "太子 PRINCE EDWARD", "#e2e8f0");
-    drawMapLabel(7830, 1290, "尖沙咀 TSIM SHA TSUI", "#e2e8f0");
-    drawMapLabel(8330, 740, "何文田 HO MAN TIN", "#cbd5e1");
+    if (mapZoom >= 2.2) {
+      drawMapLabel(7755, 635, "旺角 MONG KOK", "#fde047");
+      drawMapLabel(7705, 345, "太子 PRINCE EDWARD", "#e2e8f0");
+      drawMapLabel(7830, 1290, "尖沙咀 TSIM SHA TSUI", "#e2e8f0");
+      drawMapLabel(8330, 740, "何文田 HO MAN TIN", "#cbd5e1");
+    } else {
+      drawMapLabel(7880, 740, "🇭🇰 KOWLOON · MONG KOK", "#fde047");
+    }
     drawMapLabel(8120, 1640, "⚓ VICTORIA HARBOUR", "#7dd3fc");
     drawMapLabel(8120, 2600, "🇭🇰 HONG KONG ISLAND · CENTRAL", "#fde047");
     drawMapLabel(8060, -1420, "🇭🇰 NEW TERRITORIES · SHA TIN", "#bbf7d0");
@@ -7373,9 +7377,11 @@
         fullMapCtx.fillStyle = "#f59e0b";
         fullMapCtx.strokeStyle = "#020617";
         fullMapCtx.lineWidth = 2;
-        fullMapCtx.fillRect(p.cx - 5, p.cy - 5, 10, 10);
-        fullMapCtx.strokeRect(p.cx - 5, p.cy - 5, 10, 10);
-        drawMapLabel(tg.x, tg.z - 85, "🔧 TIRE GARAGE", "#fde047");
+        fullMapCtx.fillRect(p.cx - 4.5, p.cy - 4.5, 9, 9);
+        fullMapCtx.strokeRect(p.cx - 4.5, p.cy - 4.5, 9, 9);
+        if (mapZoom >= 2.4) {
+          drawMapLabel(tg.x, tg.z - 85, "🔧 TIRE GARAGE", "#fde047");
+        }
       });
     }
 
@@ -7549,6 +7555,19 @@
         const visible = cat === "all" || (cat === "hk" ? isHK : chipCat === cat);
         chip.classList.toggle("cat-hidden", !visible);
       });
+      // Smoothly frame the selected region on the GPS map canvas
+      if (cat === "hk") {
+        mapCenterX = 7200;
+        mapCenterZ = 820;
+        mapZoom = 1.78;
+        clampMapCenter();
+        drawFullMap();
+      } else if (cat === "all") {
+        mapZoom = 1.0;
+        mapCenterX = (MAP_VIEW.minX + MAP_VIEW.maxX) * 0.5;
+        mapCenterZ = (MAP_VIEW.minZ + MAP_VIEW.maxZ) * 0.5;
+        drawFullMap();
+      }
     });
   });
 
@@ -12215,9 +12234,8 @@
     const closePwaModal = () => { if (pwaModal) pwaModal.classList.add("hidden"); };
     if (pwaClose) pwaClose.addEventListener("click", closePwaModal);
     if (pwaDone) pwaDone.addEventListener("click", closePwaModal);
-    if (pwaModal) {
-      pwaModal.addEventListener("click", (e) => { if (e.target === pwaModal) closePwaModal(); });
-    }
+    const pwaBackdrop = document.getElementById("pwa-backdrop");
+    if (pwaBackdrop) pwaBackdrop.addEventListener("click", closePwaModal);
 
     if (installBtn) {
       installBtn.addEventListener("click", async () => {

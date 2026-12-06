@@ -2916,7 +2916,9 @@ window.HorizonWorld = (() => {
             ? waterRainSlope(vWorldPos.xz * 0.55, uTime) * uRainIntensity * microFade * 0.34
             : vec2(0.0);
 
-          vec3 N = normalize(normalize(vGeoNormal) + vec3(fineG.x + rainG.x + simSlope.x, 0.0, fineG.y + rainG.y + simSlope.y));
+          float farWaveDamp = mix(0.24, 1.0, distAtten);
+          vec3 baseGeoN = normalize(vec3(vGeoNormal.x * farWaveDamp, max(vGeoNormal.y, 0.42), vGeoNormal.z * farWaveDamp));
+          vec3 N = normalize(baseGeoN + vec3((fineG.x + rainG.x + simSlope.x) * farWaveDamp, 0.0, (fineG.y + rainG.y + simSlope.y) * farWaveDamp));
           float edgeDist = max(0.0, rawLandDist);
 
           // Physically-based Beer-Lambert water color absorption (translucent shallows -> rich deep indigo)
@@ -2969,9 +2971,11 @@ window.HorizonWorld = (() => {
 
           vec3 color;
           vec3 Rdir = reflect(-V, N);
-          vec3 skyFallback = mix(uFogColor * 0.82, uFogColor * 1.03 + uSunColor * 0.18, clamp(Rdir.y * 1.6 + 0.2, 0.0, 1.0));
+          vec3 marineSkyLow = mix(uDeepColor * 1.85, uFogColor * 0.72, 0.55);
+          vec3 marineSkyHigh = mix(uFogColor * 0.94, uFogColor * 0.98 + uSunColor * 0.16, 0.65);
+          vec3 skyFallback = mix(marineSkyLow, marineSkyHigh, clamp(Rdir.y * 1.5 + 0.30, 0.0, 1.0));
           float NdotV = max(dot(N, V), 0.0);
-          float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.5);
+          float fresnel = 0.04 + 0.84 * pow(1.0 - clamp(NdotV, 0.10, 1.0), 3.6);
 
           if (uRTEnabled > 0.5) {
             vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));

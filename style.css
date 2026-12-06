@@ -3158,20 +3158,26 @@ body.touch-mode .touch-btn.small.aux-subtle {
   body.touch-mode #telemetry-panel {
     right: max(12px, env(safe-area-inset-right));
     top: calc(max(5px, env(safe-area-inset-top)) + 36px);
-    width: 140px;
+    width: 152px;
     padding: 4px 7px;
     gap: 3px;
     border-radius: 10px;
   }
 
   body.touch-mode #telemetry-panel .surface-pill {
-    font-size: 7.5px;
+    font-size: 7px;
     padding: 2px 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   body.touch-mode #telemetry-panel .speedo-switch-btn {
     font-size: 7.5px;
     padding: 2px 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   body.touch-mode #telemetry-panel .gear-box {
@@ -3194,8 +3200,8 @@ body.touch-mode .touch-btn.small.aux-subtle {
   }
 
   body.touch-mode #telemetry-panel:not(.speedo-style-modern) {
-    width: 136px;
-    padding: 4px 6px;
+    width: 156px;
+    padding: 4px 7px;
   }
 
   body.touch-mode #telemetry-panel:not(.speedo-style-modern) #speedo-canvas {
@@ -3291,13 +3297,168 @@ body.touch-mode .touch-btn.small.aux-subtle {
 }
 
 /* Safe-area modal polish for iOS / Android notched screens */
-.modal-backdrop {
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+.modal {
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
 .modal-card {
-  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(20px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
   -webkit-overflow-scrolling: touch;
+}
+
+/* Compact tire badge on touch screens so MED | DEG OFF | 100% never clips */
+body.touch-mode .tire-hud-top {
+  font-size: 7.5px;
+  gap: 3px;
+}
+
+body.touch-mode .tire-deg-badge {
+  font-size: 6.8px;
+  padding: 1px 3.5px;
+}
+
+/* Mobile Landscape Modals (Map, Garage, GUI, Speedo, Pit) — 100% viewport fit, footer NEVER clipped! */
+@media (max-height: 500px) and (orientation: landscape) {
+  .modal {
+    padding: max(5px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .modal-card {
+    height: calc(100dvh - max(12px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    padding: 8px 11px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .modal-card.pwa-modal-card,
+  .modal-card.pit-modal-card {
+    height: auto;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    gap: 8px;
+  }
+
+  .modal-header h2 {
+    font-size: 12px;
+    letter-spacing: 0.9px;
+  }
+
+  .modal-close {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .map-cat-bar {
+    gap: 5px;
+  }
+
+  .map-cat-btn {
+    padding: 3px 8px;
+    font-size: 9px;
+  }
+
+  .map-quick-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: 28px;
+    gap: 5px;
+    padding-right: 0;
+    scrollbar-width: none;
+  }
+
+  .map-quick-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .map-chip {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    font-size: 9.5px;
+  }
+
+  .map-canvas-stage {
+    flex: 1 1 0;
+    min-height: 95px;
+    border-radius: 9px;
+  }
+
+  #full-map-canvas {
+    width: 100%;
+    height: 100% !important;
+  }
+
+  .map-zoom-controls {
+    top: 6px;
+    right: 6px;
+    gap: 3px;
+  }
+
+  .map-tool-btn {
+    width: 28px;
+    height: 26px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+
+  .map-legend-bar {
+    left: 6px;
+    bottom: 5px;
+    padding: 2px 6px;
+    gap: 6px;
+    font-size: 8px;
+  }
+
+  .map-footer {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  #map-status-text {
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .map-footer-actions {
+    flex-shrink: 0;
+    gap: 5px;
+  }
+
+  .map-footer-actions .hud-btn,
+  .map-footer-actions .primary-action-btn {
+    padding: 5px 10px;
+    font-size: 9.5px;
+    min-height: 28px;
+  }
+
+  /* Garage Modal: clean side-by-side fit in mobile landscape so DRIVE button is always reachable */
+  .garage-grid {
+    grid-template-columns: 1.15fr 1fr;
+    gap: 10px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .car-list {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .garage-preview {
+    overflow-y: auto;
+    min-height: 0;
+    padding: 8px 10px;
+    gap: 6px;
+  }
 }
 
 /* PWA Install Guide Modal */
