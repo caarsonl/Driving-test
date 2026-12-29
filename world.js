@@ -3828,8 +3828,6 @@ window.HorizonWorld = (() => {
     addFlatRoad("z", 400, -1440, -1140, HIGHWAY_WIDTH, 0.038, true);
     addFlatRoad("z", 1280, -1460, -1380, HIGHWAY_WIDTH, 0.038, true);
     addIntersection(400, -1140, HIGHWAY_WIDTH + 0.8);
-    addIntersection(1834, -960, HIGHWAY_WIDTH + 0.6);
-    addIntersection(-1126, 280, HIGHWAY_WIDTH + 0.6);
 
     // 8) Horizon International Airport (2.56 km Main Runway + Heavy Concrete Taxiway + Bridge Links)
     addFlatRoad("x", 2460, -1200, 1620, 36, 0.038, true); // 2.82 km Vmax Runway + Causeway Links!
@@ -3947,7 +3945,7 @@ window.HorizonWorld = (() => {
     addFlatRoad("x", 660, 5140, 6360, 46, 0.074, true, "concrete");       // HKG Airport 1.2km Runway (z = 637..683)
     addFlatRoad("x", 1120, 5180, 6500, HIGHWAY_WIDTH, 0.072, true, "hk"); // North Lantau Highway -> Tsing Ma
     addFlatRoad("x", 1860, 5000, 6360, HIGHWAY_WIDTH, 0.072, true, "hk"); // HZMB -> Lantau South Expressway
-    addFlatRoad("x", 2240, 5240, 6260, ROAD_WIDTH, 0.072, false, "hk");   // South Lantau Coastal Road
+    addFlatRoad("x", 2240, 5240, 6320, ROAD_WIDTH, 0.072, false, "hk");   // South Lantau Coastal Road
     addFlatRoad("z", 5240, 683, 2240, HIGHWAY_WIDTH, 0.068, true, "hk");  // Airport West Link
     addFlatRoad("z", 5760, 683, 2240, ROAD_WIDTH, 0.068, false, "hk");    // Ngong Ping / Tung Chung Road
     addFlatRoad("z", 6320, 683, 2240, HIGHWAY_WIDTH, 0.068, true, "hk");  // Tsing Ma Approach Link
@@ -4032,7 +4030,7 @@ window.HorizonWorld = (() => {
           const lx = pos.getX(v);
           const ly = pos.getY(v);
           const wx = rm.axis === "z" ? rm.coord + lx : rm.mid - ly;
-          const wz = rm.axis === "z" ? rm.mid - ly : rm.coord + lx;
+          const wz = rm.axis === "z" ? rm.mid - ly : rm.coord - lx;
 
           const acrossNorm = Math.min(1.0, Math.abs(lx) / Math.max(0.1, halfW));
           const curbFade = Math.cos(acrossNorm * Math.PI * 0.5);
@@ -4376,8 +4374,8 @@ window.HorizonWorld = (() => {
             pushOriented(pierBatch, cfg.x, (pierTop - 4) * 0.5, mz, 2.2, pierTop + 4, 2.2);
             addCircleCollider(cfg.x, mz, 1.4, -2, pierTop, false);
           }
-          highwayLampBatch.push({ x: cfg.x + (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
-          highwayLampBatch.push({ x: cfg.x - (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
+          highwayLampBatch.push({ x: cfg.x + (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
+          highwayLampBatch.push({ x: cfg.x - (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
         }
 
         [-1, 1].forEach((side) => {
@@ -4533,8 +4531,8 @@ window.HorizonWorld = (() => {
               pushOriented(pierBatch, cfg.coord, (pierTop - 4) * 0.5, mz, 2.3, pierTop + 4, 2.3);
               addCircleCollider(cfg.coord, mz, 1.4, -2, pierTop, false);
             }
-            highwayLampBatch.push({ x: cfg.coord + (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
-            highwayLampBatch.push({ x: cfg.coord - (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
+            highwayLampBatch.push({ x: cfg.coord + (cfg.halfW + 0.85), y: my, z: mz, rotY: -Math.PI / 2 });
+            highwayLampBatch.push({ x: cfg.coord - (cfg.halfW + 0.85), y: my, z: mz, rotY: Math.PI / 2 });
           }
           [-1, 1].forEach((side) => {
             const rx = cfg.coord + side * (cfg.halfW + 0.52);
@@ -4705,7 +4703,7 @@ window.HorizonWorld = (() => {
           if (i % 6 === 2) {
             const lampX = cfg.coord + (cfg.halfW + 0.78);
             if (!isMergeOpen(lampX, mz, my, 0)) {
-              highwayLampBatch.push({ x: lampX, y: my, z: mz, rotY: Math.PI / 2 });
+              highwayLampBatch.push({ x: lampX, y: my, z: mz, rotY: -Math.PI / 2 });
             }
             if (pierTop > 4.0 && Math.abs(mz - SKYWAY_EW.coord) > 18) {
               [-1, 1].forEach((side) => {
@@ -5120,7 +5118,7 @@ window.HorizonWorld = (() => {
           pushOriented(pierBatch, 1280, (sPierTop - 4) * 0.5, mz, 2.4, sPierTop + 4, 2.4);
           addCircleCollider(1280, mz, 1.5, -2, sPierTop, false);
         }
-        highwayLampBatch.push({ x: 1280 + (VIADUCT.halfW + 0.8), y: my, z: mz, rotY: Math.PI / 2 });
+        highwayLampBatch.push({ x: 1280 + (VIADUCT.halfW + 0.8), y: my, z: mz, rotY: -Math.PI / 2 });
       }
 
       [-1, 1].forEach((side) => {
@@ -5443,10 +5441,14 @@ window.HorizonWorld = (() => {
 
     function addGrandstand(x, z, len, rotY) {
       const gs = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(16, 10, len), pitWallMat);
-      base.position.set(0, 5, 0);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(16, 1.4, len), pitWallMat);
+      base.position.set(0, 0.7, 0);
       base.castShadow = true;
       gs.add(base);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 11.2, len), pitWallMat);
+      backWall.position.set(7.2, 5.6, 0);
+      backWall.castShadow = true;
+      gs.add(backWall);
 
       const tierCols = [0xef4444, 0xf8fafc, 0x38bdf8, 0xf59e0b];
       for (let t = 0; t < 4; t++) {
@@ -5470,8 +5472,8 @@ window.HorizonWorld = (() => {
     }
 
     addGrandstand(424, 1130, 175, Math.PI);
-    addGrandstand(1070, 1055, 110, 0);
-    addGrandstand(615, 718, 115, -Math.PI / 2);
+    addGrandstand(1070, 1055, 110, Math.PI);
+    addGrandstand(615, 718, 115, Math.PI / 2);
 
     const floodBulbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 3.4 });
     [
@@ -5652,7 +5654,7 @@ window.HorizonWorld = (() => {
       hk_lan_w_n: [5240, 1120], hk_lan_m_n: [5760, 1120], hk_lan_e_n: [6320, 1120],
       hk_lan_w_s: [5240, 1860], hk_lan_m_s: [5760, 1860], hk_lan_e_s: [6320, 1860],
       hk_kln_w_n: [7480, 180], hk_kln_n_n: [7760, 180], hk_kln_m_n: [8040, 180], hk_kln_t_n: [8520, 180], hk_kln_e_n: [8720, 180],
-      hk_kln_w_m: [7480, 620], hk_kln_n_m: [7760, 620], hk_kln_m_m: [8040, 620], hk_kln_t_m: [8520, 620], hk_kln_e_m: [8720, 620],
+      hk_kln_n_m: [7760, 620], hk_kln_e_m: [8720, 620],
       hk_kln_w_h: [7480, 1120], hk_kln_n_h: [7760, 1120], hk_kln_m_h: [8040, 1120], hk_kln_t_h: [8520, 1120], hk_kln_e_h: [8720, 1120],
       hk_kln_w_s: [7480, 1320], hk_kln_n_s: [7760, 1320], hk_kln_m_s: [8040, 1320], hk_kln_t_s: [8520, 1320], hk_kln_e_s: [8720, 1320],
       hk_isl_w_n: [7480, 1960], hk_isl_m_n: [8040, 1960], hk_isl_e_n: [8720, 1960],
@@ -6893,7 +6895,7 @@ window.HorizonWorld = (() => {
       if (cx + hw > 213 && cx - hw < 267 && cz + hd > 967 && cz - hd < 1023) return false;
       if (cx + hw > -767 && cx - hw < -713 && cz + hd > 297 && cz - hd < 353) return false;
       if (cx + hw > 1353 && cx - hw < 1407 && cz + hd > -354 && cz - hd < -298) return false;
-      if (cx + hw > -1580 && cx - hw < 1280 && cz + hd > 2350 && cz - hd < 2570) return false;
+      if (cx + hw > -1260 && cx - hw < 1680 && cz + hd > 2350 && cz - hd < 2570) return false;
       if (cx + hw > 410 && cx - hw < 1560 && cz + hd > 710 && cz - hd < 1430) return false;
       if (cx + hw > 5080 && cx - hw < 6420 && cz + hd > 440 && cz - hd < 780) return false; // HKG Airport Runway & Terminal
       if (cx + hw > 5880 && cx - hw < 6200 && cz + hd > 1890 && cz - hd < 2210) return false; // Lantau Big Buddha Peak
@@ -7097,7 +7099,9 @@ window.HorizonWorld = (() => {
             // Sleek Sloped-Crown Modern Glass / Pearl Skyscraper
             const h = 48 + rand() * 64;
             const st = rand() > 0.45 ? "futurist_white" : "glass";
-            pushT(slopedBatches[st], px, h * 0.5, pz, w * 0.92, h, d * 0.92, rotQ);
+            const swapXZ = Math.abs(Math.sin(rotQ)) > 0.5;
+            const cw = swapXZ ? d : w, cd = swapXZ ? w : d;
+            pushT(slopedBatches[st], px, h * 0.5, pz, cw * 0.92, h, cd * 0.92, rotQ);
             pushT(whiteTrimBatch, px, 2.6, pz, w * 1.02, 5.2, d * 1.02);
             addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h, true);
           } else if (roll < 0.60) {
@@ -7182,14 +7186,16 @@ window.HorizonWorld = (() => {
             const h = 14 + rand() * 16;
             pushT(boxBatches.futurist_white, px, h * 0.5, pz, w * 0.94, h, d * 0.94);
             pushT(whiteTrimBatch, px, h + 0.4, pz, w * 1.0, 0.8, d * 1.0);
-            pushT(vaultGlassBatch, px, h + 0.6, pz, w * 0.88, 7.5 + rand() * 3.5, d * 0.88, rotQ);
+            const _vs = Math.abs(Math.sin(rotQ)) > 0.5;
+            pushT(vaultGlassBatch, px, h + 0.6, pz, (_vs ? d : w) * 0.88, 7.5 + rand() * 3.5, (_vs ? w : d) * 0.88, rotQ);
             addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + 8, true);
           } else if (roll < 0.82) {
             // Charming Coastal Villa Cottage with real Blue or Red Gable Roof & Striped Awning
             const h = 8.0 + rand() * 4.5;
             const roofH = 4.6 + rand() * 2.0;
             pushT(boxBatches.cottage_cream, px, h * 0.5, pz, w * 0.84, h, d * 0.84);
-            pushT(rand() > 0.42 ? gableBatches.blue : gableBatches.red, px, h + roofH * 0.5, pz, w * 0.88, roofH, d * 0.88, rotQ);
+            const _gs = Math.abs(Math.sin(rotQ)) > 0.5;
+            pushT(rand() > 0.42 ? gableBatches.blue : gableBatches.red, px, h + roofH * 0.5, pz, (_gs ? d : w) * 0.88, roofH, (_gs ? w : d) * 0.88, rotQ);
             pushT(chimneyBatch, px + w * 0.24, h + roofH * 0.75, pz - d * 0.18, 1.6, 3.6, 1.6);
             pushT(awningBatches.blue, px, 3.6, pz + d * 0.45, w * 0.56, 0.95, 2.0);
             addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + roofH, true);
@@ -7321,7 +7327,7 @@ window.HorizonWorld = (() => {
             const st = rand() > 0.42 ? "futurist_white" : "glass";
             pushT(whiteTrimBatch, px, 3.2, pz, w * 1.02, 6.4, d * 1.02);
             pushT(twistedBatches[st], px, h * 0.5, pz, w * 0.88, h, d * 0.88, rotQ);
-            pushT(whiteTrimBatch, px, h + 0.8, pz, w * 0.72, 1.4, d * 0.72, rotQ + 1.05);
+            pushT(whiteTrimBatch, px, h + 0.8, pz, w * 0.72, 1.4, d * 0.72, rotQ - 1.02);
             pushT(spireBatch, px, h + 14, pz, 1.4, 26, 1.4);
             addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h + 2, true);
           } else if (roll < 0.58) {
@@ -7385,8 +7391,8 @@ window.HorizonWorld = (() => {
             // Twisted Cyberpunk Neon Spire
             const h = 70 + rand() * 84;
             pushT(twistedBatches.cyber, px, h * 0.5, pz, w * 0.88, h, d * 0.88, rotQ);
-            pushT(neonBatches[1 + Math.floor(rand() * 3)], px, h * 0.45, pz, w * 0.92, 1.1, d * 0.92, rotQ + 0.5);
-            pushT(neonBatches[2], px, h - 1.2, pz, w * 0.78, 1.2, d * 0.78, rotQ + 1.05);
+            pushT(neonBatches[1 + Math.floor(rand() * 3)], px, h * 0.45, pz, w * 0.92, 1.1, d * 0.92, rotQ - 0.46);
+            pushT(neonBatches[2], px, h - 1.2, pz, w * 0.78, 1.2, d * 0.78, rotQ - 1.02);
             pushT(spireBatch, px, h + 14, pz, 1.2, 28, 1.2);
             addAABB(px - w / 2, px + w / 2, pz - d / 2, pz + d / 2, -2, h, true);
           } else if (roll < 0.68) {
@@ -8357,7 +8363,9 @@ window.HorizonWorld = (() => {
         hM.position.set(8, 23.5, -6); g.add(hM);
         g.position.set(x, 0, z); g.rotation.y = rotY;
         scene.add(g);
-        addAABB(x - 21, x + 21, z - 17, z + 17, -2, 24, true);
+        const _hc = Math.abs(Math.cos(rotY)), _hs = Math.abs(Math.sin(rotY));
+        const _hw = 21 * _hc + 17 * _hs, _hd = 21 * _hs + 17 * _hc;
+        addAABB(x - _hw, x + _hw, z - _hd, z + _hd, -2, 24, true);
       }
 
       function addFireStation(x, z, rotY = 0) {
@@ -8447,7 +8455,7 @@ window.HorizonWorld = (() => {
         marqFace.position.set(0, 6.2, 12.8); g.add(marqFace);
         g.position.set(x, 0, z); g.rotation.y = rotY;
         scene.add(g);
-        addAABB(x - 14.5, x + 14.5, z - 12, z + 15, -2, 21, true);
+        addOBB(x, z, 14.5, 13.5, rotY, -2, 21, true);
       }
 
       function addTownHall(x, z, rotY = 0) {
@@ -8811,8 +8819,8 @@ window.HorizonWorld = (() => {
         }
         if (!overlaps) break;
         rad += 650;
-        mx = 420 + Math.cos(a) * rad;
-        mz = Math.sin(a) * rad;
+        mx = 2600 + Math.cos(a) * rad;
+        mz = 600 + Math.sin(a) * rad;
       }
       dummy.position.set(mx, h * 0.5 - 4, mz);
       dummy.rotation.set(0, a * 1.7, 0);
@@ -9232,8 +9240,8 @@ window.HorizonWorld = (() => {
       cec.add(cecHall);
       [-18, 0, 18].forEach((ox) => {
         const wing = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 38, 14, 1, true, -0.7, 1.4), hkSilverMat);
-        wing.rotation.x = Math.PI / 2;
-        wing.position.set(ox, 11, 0);
+        wing.rotation.x = -Math.PI / 2;
+        wing.position.set(ox, 2, 0);
         cec.add(wing);
       });
       cec.position.set(8200, 0, 1915);
@@ -9517,12 +9525,12 @@ window.HorizonWorld = (() => {
         { x: 0, z: 340, ry: 0, span: 28, h: 8.6, l1: "APEXIA GP  ↓", l2: "SKYWAY · AIRPORT 2KM", bg: "#065f46" },
         { x: 255, z: 0, ry: Math.PI / 2, span: 28, h: 8.8, l1: "GOLDEN BAY BRIDGE →", l2: "PALM MARINA · REDROCK", bg: "#065f46" },
         { x: 0, z: -288, ry: 0, span: 26, h: 8.6, l1: "ALPINE TUNNEL  ↑", l2: "PINECREST · GLACIER PASS", bg: "#065f46" },
-        { x: -460, z: 720, ry: Math.PI / 2, span: 26, h: 8.6, l1: "KUROSHIO NEON ←", l2: "WESTPORT HARBOR", bg: "#1e3a8a" },
-        { x: -1620, z: 2460, ry: Math.PI / 2, span: 30, h: 9.0, l1: "OBSIDIAN AUTOBAHN", l2: "NO SPEED LIMIT · SPACEPORT", bg: "#7f1d1d" },
-        { x: 2050, z: 0, ry: Math.PI / 2, span: 26, h: 8.6, l1: "REDROCK DESERT →", l2: "DIRT STAGE · SOLAR FARM", bg: "#065f46" },
+        { x: -310, z: 720, ry: Math.PI / 2, span: 26, h: 8.6, l1: "KUROSHIO NEON ←", l2: "WESTPORT HARBOR", bg: "#1e3a8a" },
+        { x: -1990, z: 2460, ry: Math.PI / 2, span: 30, h: 9.0, l1: "OBSIDIAN AUTOBAHN", l2: "NO SPEED LIMIT · SPACEPORT", bg: "#7f1d1d" },
+        { x: 2290, z: 0, ry: Math.PI / 2, span: 26, h: 8.6, l1: "REDROCK DESERT →", l2: "DIRT STAGE · SOLAR FARM", bg: "#065f46" },
         { x: 5120, z: 1860, ry: Math.PI / 2, span: 28, h: 8.8, l1: "香港 LANTAU · HKG ✈", l2: "TSING MA · KOWLOON →", bg: "#065f46" },
         { x: 6440, z: 1120, ry: Math.PI / 2, span: 28, h: 8.8, l1: "青馬大橋 TSING MA BRIDGE", l2: "九龍 KOWLOON · 機場 AIRPORT", bg: "#065f46" },
-        { x: 7760, z: 1240, ry: 0, span: 26, h: 8.6, l1: "尖沙咀 TSIM SHA TSUI", l2: "彌敦道 NATHAN RD · 旺角", bg: "#1e3a8a" },
+        { x: 7815, z: 1240, ry: 0, span: 26, h: 8.6, l1: "尖沙咀 TSIM SHA TSUI", l2: "彌敦道 NATHAN RD · 旺角", bg: "#1e3a8a" },
         { x: 7880, z: 1960, ry: Math.PI / 2, span: 28, h: 8.8, l1: "中環 CENTRAL · 灣仔", l2: "ISLAND EASTERN CORRIDOR", bg: "#065f46" },
       ];
       gantries.forEach((gt) => {
@@ -9636,8 +9644,6 @@ window.HorizonWorld = (() => {
       const awningMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35 });
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
       [
-        { x: 640, z: -1168 },
-        { x: -1350, z: 2190 },
         { x: 2410, z: 1650 },
       ].forEach((rs) => {
         const rg = new THREE.Group();
@@ -9662,15 +9668,15 @@ window.HorizonWorld = (() => {
       const radarBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
       const radarLocations = [
         { x: 18, z: 165, name: "METRO BAY AVE RADAR" },
-        { x: 520, z: 14, name: "GOLDEN BAY BRIDGE RADAR" },
-        { x: 18, z: -610, name: "ALPINE TUNNEL RADAR" },
+        { x: 290, z: 14, name: "GOLDEN BAY BRIDGE RADAR" },
+        { x: 18, z: -315, name: "ALPINE TUNNEL RADAR" },
         { x: 18, z: 860, name: "APEXIA BOULEVARD RADAR" },
         { x: -640, z: 74, name: "KUROSHIO SKYWAY RADAR" },
-        { x: -1850, z: 2444, name: "OBSIDIAN AUTOBAHN SPEED TRAP" },
+        { x: -2010, z: 2444, name: "OBSIDIAN AUTOBAHN SPEED TRAP" },
         { x: 2460, z: -220, name: "REDROCK HIGHWAY RADAR" },
         { x: 2880, z: 2444, name: "EMERALD COAST RADAR" },
-        { x: 6840, z: 1134, name: "TSING MA BRIDGE RADAR" },
-        { x: 8220, z: 1974, name: "ISLAND EASTERN CORRIDOR RADAR" },
+        { x: 6420, z: 1134, name: "TSING MA BRIDGE RADAR" },
+        { x: 8060, z: 1974, name: "ISLAND EASTERN CORRIDOR RADAR" },
       ];
       radarLocations.forEach((rl, idx) => {
         const rGrp = new THREE.Group();
@@ -9724,7 +9730,8 @@ window.HorizonWorld = (() => {
       }
       for (let i = 0; i < minimapBuildings.length; i += 3) {
         const b = minimapBuildings[i];
-        if (b.h && b.h > 10) roofACs.push({ x: b.minX + b.w * 0.35, y: b.h, z: b.minZ + b.d * 0.35 });
+        const _bh = b.h || b.maxY;
+        if (_bh && _bh > 10) roofACs.push({ x: b.minX + b.w * 0.35, y: _bh, z: b.minZ + b.d * 0.35 });
       }
 
       if (hydrants.length) {
@@ -10222,7 +10229,7 @@ window.HorizonWorld = (() => {
           stad.add(mast);
           const bank = new THREE.Mesh(new THREE.BoxGeometry(10, 4.5, 2.2), warmGlowMat);
           bank.position.set(fx * 0.94, 52, fz * 0.94);
-          bank.lookAt(2650, 8, 2160);
+          bank.lookAt(0, 8, 0);
           stad.add(bank);
         });
 
@@ -10314,7 +10321,7 @@ window.HorizonWorld = (() => {
         const beamPivot = new THREE.Group();
         beamPivot.position.set(lh.x, 45.2, lh.z);
         const coneGeo = new THREE.ConeGeometry(16, 145, 14, 1, true);
-        coneGeo.rotateZ(-Math.PI / 2);
+        coneGeo.rotateZ(Math.PI / 2);
         [-1, 1].forEach((dir) => {
           const beam = new THREE.Mesh(coneGeo, beaconBeamMat);
           beam.position.x = dir * 74;
@@ -10329,7 +10336,7 @@ window.HorizonWorld = (() => {
       // --- 4) 18 SPINNING WIND TURBINES (Glacier Ridge, Redrock Rim, Obsidian Coast) ---
       const windCoords = [
         [-980, -2080], [-780, -2080], [-340, -2080], [-140, -2080], [180, -2080], [660, -2080], [940, -2080],
-        [2420, 910], [2640, 910], [2860, 910], [3080, 910], [3260, 910],
+        [2420, 910], [2640, 910], [2920, 910], [3080, 910], [3260, 910],
         [-3720, 4050], [-3420, 4050], [-3120, 4050], [-2820, 4050], [-2520, 4050], [-2260, 4050],
       ];
       const mastInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.1, 2.2, 58, 10), whiteConcreteMat, windCoords.length);
@@ -10400,7 +10407,7 @@ window.HorizonWorld = (() => {
       // --- 6) HIGH-VOLTAGE LATTICE POWER TRANSMISSION PYLONS (Redrock & Obsidian) ---
       {
         const pylonCoords = [];
-        for (let pz = -1240; pz <= 760; pz += 250) pylonCoords.push([2345, pz, 0]);
+        for (let pz = -1240; pz <= 760; pz += 250) { if (Math.abs(pz) < 28) continue; pylonCoords.push([2345, pz, 0]); }
         for (let px = -3740; px <= -2240; px += 250) pylonCoords.push([px, 1780, Math.PI / 2]);
 
         const bodyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.0, 3.6, 44, 4), steelMat, pylonCoords.length);
@@ -10512,7 +10519,8 @@ window.HorizonWorld = (() => {
 
         freezeStatic(hub);
         scene.add(hub);
-        addAABB(st.x - 16, st.x + 16, st.z - 21, st.z - 9, -2, 6, true);
+        const _sc = Math.cos(st.rotY), _ss = Math.sin(st.rotY);
+        addOBB(st.x + (-15) * _ss, st.z + (-15) * _sc, 16, 6, st.rotY, -2, 6, true);
         addCircleCollider(st.x + (st.rotY === 0 ? 17 : 8), st.z + (st.rotY === 0 ? 8 : -17), 2.0, -2, 14, false);
       });
 
@@ -10627,7 +10635,7 @@ window.HorizonWorld = (() => {
       }
 
       // --- 12) WATER TOWERS, HELIPADS & INSTANCED GLASS BUS SHELTERS ---
-      [[-1740, -320], [2650, -1180], [395, -1280], [-2820, 3280]].forEach(([wx, wz]) => {
+      [[-1740, -320], [2650, -1180], [355, -1280], [-2820, 3280]].forEach(([wx, wz]) => {
         const wt = new THREE.Group();
         wt.position.set(wx, 0, wz);
         [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]].forEach(([lx, lz]) => {
@@ -11540,7 +11548,7 @@ window.HorizonWorld = (() => {
       [[1080, -280], [1540, -280], [1540, 0], [1280, 0], [1280, 260], [1080, 260], [1080, -108], [1103, -117], [1112, -140], [1103, -163], [1080, -172]],
       [[-300, -1340], [340, -1340], [340, -1020], [-300, -1020]],
       [[-320, 720], [340, 720], [340, 1400], [-320, 1400]],
-      [[0, 0], [0, 380], [0, 640], [0, 720], [340, 720], [340, 685], [1280, 685], [1280, 640], [1280, 360], [1280, 0], [960, 0], [320, 0]],
+      [[0, 0], [0, 380], [0, 640], [0, 720], [340, 720], [340, 0], [960, 0], [1280, 0], [1280, 260], [1080, 260], [1080, 0], [320, 0]],
       [[-1080, 60], [220, 60], [220, 260], [0, 260], [0, 720], [-1080, 720]],
       [[1280, -1380], [1760, -1380], [1760, -840], [1280, -840]],
       [[-72, -240], [-72, 1200], [0, 1200], [0, -240]],
@@ -11658,7 +11666,7 @@ window.HorizonWorld = (() => {
       { loop: buildSmoothLaneLoop(ROUTES[10], false, 3.8), count: 18, probeY: 24 },
       { loop: buildSmoothLaneLoop(ROUTES[11], false, 3.8), count: 16, probeY: 22 },
       { loop: buildSmoothLaneLoop(ROUTES[12], false, 3.8), count: 18, probeY: 30 },
-      { loop: buildSmoothLaneLoop([[7480, 1960], [8720, 1960], [8720, 3180], [7480, 3180]], false, 3.8), count: 18, probeY: 1.5 },
+      { loop: buildSmoothLaneLoop([[7480, 1960], [8040, 1960], [8040, 2380], [7480, 2380]], false, 3.8), count: 18, probeY: 1.5 },
       { loop: buildSmoothLaneLoop([[7680, 180], [7704, 365], [7739, 645], [7779, 960], [7825, 1320], [8040, 1320], [8040, 1120], [7896, 1120], [7834, 680], [7760, 180]], false, 4.4), count: 24, probeY: 1.5 },
       { loop: buildSmoothLaneLoop([[7825, 1320], [7779, 960], [7739, 645], [7704, 365], [7680, 180], [7595, 180], [7668, 680], [7732, 1120], [7480, 1120], [7480, 1320]], false, 4.4), count: 22, probeY: 1.5 },
       { loop: buildSmoothLaneLoop([[5240, 1120], [7480, 1120], [7480, 1960], [8040, 1960], [8040, 1320], [7825, 1320], [7731, 580], [7680, 180], [7760, 180], [7760, -1360], [8520, -1360], [8520, 180], [8720, 180], [8720, 1120]], false, 3.8), count: 22, probeY: 34 },
@@ -12203,7 +12211,7 @@ window.HorizonWorld = (() => {
 
         const dampScale = b.kind === "ship" ? 0.45 : 0.85;
         b.mesh.position.set(b.x, -0.80 + hCenter * dampScale, b.z);
-        b.mesh.rotation.set(Math.atan2((hBow - hStern) * dampScale, spanL * 2), b.heading, Math.atan2((hPort - hStbd) * dampScale, spanW * 2), "YXZ");
+        b.mesh.rotation.set(Math.atan2((hBow - hStern) * dampScale, spanL * 2), b.heading, Math.atan2((hStbd - hPort) * dampScale, spanW * 2), "YXZ");
         b.wake.scale.x = 0.92 + Math.sin(elapsed * 5 + b.phase) * 0.1;
         b.wake.material.opacity = 0.28 + Math.sin(elapsed * 4 + b.phase) * 0.08;
       }
@@ -13532,7 +13540,7 @@ window.HorizonWorld = (() => {
 
           float latOff = dot(d, sideDir);
           float fwdOff = dot(d, velDir);
-          float shoulder = exp(-pow(abs(latOff) - 0.58, 2.0) * 4.5 - pow(fwdOff + 0.18, 2.0) * 2.8);
+          float _shLat = abs(latOff) - 0.58; float _shFwd = fwdOff + 0.18; float shoulder = exp(-(_shLat * _shLat) * 4.5 - (_shFwd * _shFwd) * 2.8);
           imp += shoulder * (0.048 + 0.105 * spdFactor);
 
           if (abs(driftLat) > 2.2) {
@@ -13613,7 +13621,7 @@ window.HorizonWorld = (() => {
                 vec2 rel = worldXZ - uCarPos.xz;
                 float lf = dot(rel, cF);
                 float lr = dot(rel, cR);
-                float bow = exp(-pow(lf - uCarHalfL * 0.85, 2.0) * 1.1 - pow(lr / max(0.8, uCarHalfW * 1.15), 2.0));
+                float _bwF = lf - uCarHalfL * 0.85; float _bwR = lr / max(0.8, uCarHalfW * 1.15); float bow = exp(-(_bwF * _bwF) * 1.1 - (_bwR * _bwR));
                 imp += bow * 0.22 * clamp(speed / 18.0, 0.0, 1.0);
               }
               hNext += imp * waterDomain;
@@ -13624,7 +13632,7 @@ window.HorizonWorld = (() => {
               if (carInWater > 0.01) {
                 vec2 rel = worldXZ - uCarPos.xz;
                 float d = length(rel);
-                float crater = -exp(-d * d * 0.55) * 0.42 + exp(-pow(d - 1.9, 2.0) * 1.4) * 0.30;
+                float _crD = d - 1.9; float crater = -exp(-d * d * 0.55) * 0.42 + exp(-(_crD * _crD) * 1.4) * 0.30;
                 hNext += crater * uImpactPulse * waterDomain * carInWater;
               }
             }

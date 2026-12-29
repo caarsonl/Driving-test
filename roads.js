@@ -558,7 +558,6 @@ window.HorizonRoads = (() => {
         [8380.0, 0.0, 294],
         [8720.0, 0.0, 260],
       ],
-      gpsConnectStart: "hk_kln_w_n",
       gpsConnectEnd: "hk_kln_e_n",
     },
     {
@@ -579,7 +578,6 @@ window.HorizonRoads = (() => {
         [7716.2, 0.0, 465],
       ],
       gpsConnectStart: "hk_kln_w_n",
-      gpsConnectEnd: "hk_kln_n_m",
     },
     {
       id: "hk_shanghai_st",
@@ -664,7 +662,6 @@ window.HorizonRoads = (() => {
         [8510.0, 0.0, 468],
         [8720.0, 0.0, 390],
       ],
-      gpsConnectStart: "hk_kln_w_m",
       gpsConnectEnd: "hk_kln_e_n",
     },
     {
@@ -672,7 +669,6 @@ window.HorizonRoads = (() => {
       zone: "WEST KOWLOON CORRIDOR · ROUTE 5 (西九龍走廊)",
       kind: "viaduct",
       matKey: "hk",
-      surfaceType: "BRIDGE",
       groundRibbonY: 0.044,
       minBarrierY: 0.45,
       halfW: 8.4,
@@ -705,7 +701,6 @@ window.HorizonRoads = (() => {
       zone: "PRINCESS MARGARET RD · ROUTE 1 (公主道)",
       kind: "viaduct",
       matKey: "hk",
-      surfaceType: "BRIDGE",
       groundRibbonY: 0.044,
       minBarrierY: 0.45,
       halfW: 8.6,
@@ -714,8 +709,8 @@ window.HorizonRoads = (() => {
       neonIdx: 4,
       piers: true,
       analyticDist(d, total) {
-        if (d <= 18) return 0.0;
-        if (d < 102) return 10.2 * smooth01((d - 18) / 84);
+        if (d <= 22) return 0.0;
+        if (d < 142) return 10.2 * smooth01((d - 22) / 120);
         if (d >= total - 22) return 0.0;
         if (d > total - 142) return 10.2 * smooth01((total - 22 - d) / 120);
         return 10.2;
@@ -738,7 +733,6 @@ window.HorizonRoads = (() => {
       zone: "ISLAND EASTERN CORRIDOR · ROUTE 4 (東區走廊)",
       kind: "viaduct",
       matKey: "hk",
-      surfaceType: "BRIDGE",
       groundRibbonY: 0.044,
       minBarrierY: 0.45,
       halfW: 9.6,
@@ -806,7 +800,6 @@ window.HorizonRoads = (() => {
       halfW: 10.2,
       segs: 112,
       barriers: false,
-      lowGuardrail: true,
       piers: false,
       pts: [
         [7240, 0.0, -840],
@@ -829,7 +822,6 @@ window.HorizonRoads = (() => {
       halfW: 10.2,
       segs: 96,
       barriers: false,
-      lowGuardrail: true,
       piers: false,
       pts: [
         [5240, 0.0, 1860],
@@ -871,6 +863,11 @@ window.HorizonRoads = (() => {
       let pz = p.z;
       let tx = t.x / horizL;
       let tz = t.z / horizL;
+      if (cfg.isTubeTunnel && pz <= -298 && pz >= -830) {
+        px = 1530;
+        tx = 0;
+        tz = -1;
+      }
 
       if (cfg.startMerge && d <= cfg.startMerge.taperLen + cfg.startMerge.parallelLen) {
         const sm = cfg.startMerge;
@@ -899,6 +896,10 @@ window.HorizonRoads = (() => {
       let yVal = p.y;
       let slope = t.y / horizL;
 
+      if (cfg.kind !== "tunnel" && !cfg.analyticY && !cfg.analyticDist && !cfg.analyticXZ && yVal < 0) {
+        yVal = 0;
+        slope = Math.max(0, slope);
+      }
       if (cfg.analyticY) {
         yVal = cfg.analyticY(pz);
         const eps = 0.5;
@@ -1090,7 +1091,7 @@ window.HorizonRoads = (() => {
       const rx = s.x + s.rx * s.rightOff;
       const rz = s.z + s.rz * s.rightOff;
 
-      const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : smooth01(-s.y / 0.5);
+      const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : (cfg.kind === "tunnel" ? smooth01(-s.y / 0.5) : 0);
       const yOff = THREE.MathUtils.lerp(groundRibbonY, elevRibbonY, elevBlend);
 
       const curW = Math.max(0.05, s.leftOff + s.rightOff);
@@ -1431,7 +1432,7 @@ window.HorizonRoads = (() => {
     );
     rbtTurf.position.set(1080, 0.24, -140);
     scene.add(rbtTurf);
-    addCircleCollider(1080, -140, 23.6, -1, 3.0, false);
+    addCircleCollider(1080, -140, 24.2, -1, 3.0, false);
 
     const girderBatch = [];
     const barrierBatch = [];
@@ -1539,9 +1540,14 @@ window.HorizonRoads = (() => {
               }
             }
           }
-          const inSubseaTube = Boolean(cfg.isTubeTunnel && s.z >= cfg.tubeMinZ && s.z <= cfg.tubeMaxZ);
-          if (inSubseaTube) {
-            wallTops[i] = s.y + 1.9;
+          if (cfg.isTubeTunnel) {
+            const rampFade = smooth01((-s.y - 0.02) / 1.4);
+            const approachTop = 0.04 + 0.54 * rampFade;
+            const tubeBlend = Math.min(
+              smooth01((cfg.tubeMaxZ + 16 - s.z) / 16),
+              smooth01((s.z - (cfg.tubeMinZ - 16)) / 16)
+            );
+            wallTops[i] = THREE.MathUtils.lerp(approachTop, Math.min(s.y + 1.9, -5.9), tubeBlend);
           } else if (underCrossing) {
             wallTops[i] = -0.58;
           } else if (underElevatedRamp) {
@@ -1677,7 +1683,7 @@ window.HorizonRoads = (() => {
               overlapsAnyRoad(cfg.id, gx, pierTop * 0.5, gz, 2.4);
             if (!blockedBelow && pierTop > pierBot + 1.0) {
               pierBatch.push({ x: gx, y: (pierTop + pierBot) * 0.5, z: gz, sx: 1.5, sy: pierTop - pierBot, sz: 1.5, rx: 0, ry: 0, rz: 0 });
-              addCircleCollider(gx, gz, 1.05, -2, pierTop, false);
+              addCircleCollider(gx, gz, 1.45, -2, pierTop, false);
             }
           }
         }
@@ -1713,7 +1719,7 @@ window.HorizonRoads = (() => {
         if (wallTops && wallTops[i] !== null && wallTops[i + 1] !== null) {
           const topAvg = (wallTops[i] + wallTops[i + 1]) * 0.5;
           const inSubseaTube = Boolean(cfg.isTubeTunnel && mz >= cfg.tubeMinZ && mz <= cfg.tubeMaxZ);
-          const colMaxY = hasOverpassAbove || overlapsGroundCrossing ? -0.6 : inSubseaTube ? my + 4.5 : topAvg + 1.0;
+          const colMaxY = overlapsGroundCrossing ? -0.6 : hasOverpassAbove ? 0.05 : inSubseaTube ? my + 4.5 : topAvg + 1.0;
 
           [-1, 1].forEach((side) => {
             const wx = mx + a.rx * side * (cfg.halfW + 0.48);
@@ -1765,16 +1771,19 @@ window.HorizonRoads = (() => {
       if (cfg.isTubeTunnel) {
         const len = cfg.tubeMaxZ - cfg.tubeMinZ;
         const midZ = (cfg.tubeMaxZ + cfg.tubeMinZ) * 0.5;
-        const archGeo = new THREE.CylinderGeometry(cfg.halfW + 1.25, cfg.halfW + 1.25, len, 24, 1, true, -Math.PI / 2, Math.PI);
+        const archR = cfg.halfW + 1.65;
+        const archScaleY = 0.90;
+        const archGeo = new THREE.CylinderGeometry(archR, archR, len, 28, 1, true, -Math.PI / 2, Math.PI);
         archGeo.rotateX(-Math.PI / 2);
         const tube = new THREE.Mesh(archGeo, tubeArchMat);
         tube.position.set(1530, -9.5, midZ);
-        tube.scale.set(1.0, 0.66, 1.0);
+        tube.scale.set(1.0, archScaleY, 1.0);
         scene.add(tube);
 
+        const archTopY = -9.5 + archR * archScaleY;
         [cfg.tubeMinZ, cfg.tubeMaxZ].forEach((pz) => {
           const cap = new THREE.Mesh(new THREE.BoxGeometry(cfg.halfW * 2 + 5.2, 2.2, 3.2), underWallMat);
-          cap.position.set(1530, 1.5, pz);
+          cap.position.set(1530, archTopY + 0.1, pz);
           scene.add(cap);
         });
       }
@@ -1914,7 +1923,7 @@ window.HorizonRoads = (() => {
         if (currentY < h - 1.8) continue;
 
         if (h < -1.0 && currentY > -1.2) {
-          if (s.isTubeTunnel && z >= s.tubeMinZ - 2 && z <= s.tubeMaxZ + 2) continue;
+          if (s.isTubeTunnel && z >= s.tubeMinZ && z <= s.tubeMaxZ) continue;
           if (s.overpassCrossings) {
             let underOverpass = false;
             for (let k = 0; k < s.overpassCrossings.length; k++) {
@@ -2030,7 +2039,7 @@ window.HorizonRoads = (() => {
     }
 
     function isInSubseaTunnel(x, z, y = 0) {
-      return y < -2.0 && x >= 1515 && x <= 1545 && z >= -784 && z <= -374;
+      return y < -2.0 && x >= 1515 && x <= 1545 && z >= -780 && z <= -380;
     }
 
     return {

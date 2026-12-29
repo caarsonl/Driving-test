@@ -1,8 +1,14 @@
 /* Velocity Coast 3D — Progressive Web App Service Worker (GitHub Pages subpath-safe) */
-const CACHE_NAME = "velocity-coast-v1";
+const CACHE_NAME = "velocity-coast-v2";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
+  "./style.css",
+  "./roads.js",
+  "./world.js",
+  "./cars.js",
+  "./controls.js",
+  "./game.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

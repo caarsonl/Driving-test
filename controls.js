@@ -88,6 +88,9 @@ window.HorizonControls = (() => {
       "touch-lookback",
       "touch-shift-down",
       "touch-shift-up",
+      "touch-siren",
+      "touch-flaps",
+      "touch-gear",
     ].forEach((id) => {
       const b = document.getElementById(id);
       if (b) b.classList.remove("pressed");
@@ -102,6 +105,7 @@ window.HorizonControls = (() => {
       touchPointerSets.push(activePointers);
 
       const onDown = (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         if (actions.unlockAudio) actions.unlockAudio();
         activePointers.add(e.pointerId);
@@ -139,6 +143,7 @@ window.HorizonControls = (() => {
       const btn = document.getElementById(id);
       if (!btn) return;
       btn.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         if (actions.unlockAudio) actions.unlockAudio();
         btn.classList.add("pressed");
@@ -148,6 +153,7 @@ window.HorizonControls = (() => {
       btn.addEventListener("pointerup", clear);
       btn.addEventListener("pointercancel", clear);
       btn.addEventListener("pointerleave", clear);
+      btn.addEventListener("lostpointercapture", clear);
     }
 
     bindTapButton("touch-shift-down", "shiftDown");
@@ -156,10 +162,17 @@ window.HorizonControls = (() => {
     const touchSiren = document.getElementById("touch-siren");
     if (touchSiren) {
       touchSiren.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         if (actions.unlockAudio) actions.unlockAudio();
+        touchSiren.classList.add("pressed");
         if (actions.toggleSiren) actions.toggleSiren();
       });
+      const clearSiren = () => touchSiren.classList.remove("pressed");
+      touchSiren.addEventListener("pointerup", clearSiren);
+      touchSiren.addEventListener("pointercancel", clearSiren);
+      touchSiren.addEventListener("pointerleave", clearSiren);
+      touchSiren.addEventListener("lostpointercapture", clearSiren);
     }
 
     const toggleBtn = document.getElementById("btn-touch");
@@ -193,8 +206,9 @@ window.HorizonControls = (() => {
   function applyStickDeadzone(val, dz = 0.12) {
     const clamped = Math.max(-1, Math.min(1, val || 0));
     const abs = Math.abs(clamped);
-    if (abs < dz) return 0;
-    const norm = (abs - dz) / (1 - dz);
+    const safeDz = Math.min(0.95, Math.max(0, dz));
+    if (abs < safeDz) return 0;
+    const norm = (abs - safeDz) / (1 - safeDz);
     return Math.sign(clamped) * Math.pow(norm, 1.3);
   }
 
@@ -249,7 +263,8 @@ window.HorizonControls = (() => {
   window.addEventListener("gamepaddisconnected", () => {
     const remaining = getActiveGamepad();
     padState.connected = Boolean(remaining);
-    updatePadBadge(padState.connected, remaining ? remaining.id : "");
+    padState.id = remaining ? (remaining.id || "Controller") : "";
+    updatePadBadge(padState.connected, padState.id);
     if (!padState.connected) {
       resetPadDrivingState();
       resetPadEdgeState();
@@ -257,12 +272,13 @@ window.HorizonControls = (() => {
   });
 
   function poll(dt) {
-    if (padState.rumbleCooldown > 0) padState.rumbleCooldown -= dt;
+    if (padState.rumbleCooldown > 0 && Number.isFinite(dt) && dt > 0) padState.rumbleCooldown -= dt;
 
     const gp = getActiveGamepad();
     if (!gp) {
       if (padState.connected) {
         padState.connected = false;
+        padState.id = "";
         updatePadBadge(false);
       }
       resetPadDrivingState();
@@ -274,6 +290,7 @@ window.HorizonControls = (() => {
       padState.connected = true;
       padState.id = gp.id || "Controller";
       updatePadBadge(true, padState.id);
+      if (actions.onBanner) actions.onBanner("CONTROLLER CONNECTED");
     }
 
     const btns = gp.buttons || [];
@@ -482,14 +499,17 @@ window.HorizonControls = (() => {
     );
 
     let lastTouchEnd = 0;
+    let lastTouchTarget = null;
     document.addEventListener(
       "touchend",
       (e) => {
         const now = Date.now();
+        const target = e.target;
         const dt = now - lastTouchEnd;
+        const sameTarget = target && target === lastTouchTarget;
         lastTouchEnd = now;
-        if (dt > 0 && dt < 340 && (!e.touches || e.touches.length === 0)) {
-          const target = e.target;
+        lastTouchTarget = target;
+        if (sameTarget && dt > 0 && dt < 340 && (!e.touches || e.touches.length === 0)) {
           const isNativeClickEl =
             target &&
             target.closest &&

@@ -2008,12 +2008,6 @@ body.touch-mode .bar-meta {
   display: none;
 }
 
-body.touch-mode #tire-health-row .bar-meta {
-  display: flex;
-  font-size: 9px;
-  align-items: center;
-}
-
 body.touch-mode #tire-health-row .tire-comp-tag {
   font-size: 8px;
   padding: 1px 4px;
@@ -2114,13 +2108,13 @@ body.touch-mode #event-banner {
   .garage-title-actions {
     flex-wrap: wrap;
   }
-  .map-quick-bar {
+  .map-quick-row {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     padding-bottom: 2px;
   }
-  .map-quick-bar::-webkit-scrollbar {
+  .map-quick-row::-webkit-scrollbar {
     display: none;
   }
   .map-chip {
@@ -2157,7 +2151,7 @@ body.touch-mode #event-banner {
     width: 78px;
     height: 78px;
   }
-  body.touch-mode #circuit-hud .lap-grid {
+  body.touch-mode #circuit-hud .lap-times-row {
     gap: 6px;
   }
   body.touch-mode #circuit-hud .lap-val {
@@ -2189,48 +2183,6 @@ body.touch-mode #event-banner {
   }
 }
 
-@media (max-height: 480px) and (orientation: landscape) {
-  body.touch-mode #minimap-panel {
-    top: calc(max(6px, env(safe-area-inset-top)) + 38px);
-  }
-  body.touch-mode #minimap {
-    width: 72px;
-    height: 72px;
-  }
-  body.touch-mode #telemetry-panel {
-    top: calc(max(6px, env(safe-area-inset-top)) + 38px);
-    width: 142px;
-  }
-  body.touch-mode #telemetry-panel:not(.speedo-style-modern) {
-    width: 156px;
-  }
-  body.touch-mode #gps-bar {
-    top: calc(max(6px, env(safe-area-inset-top)) + 40px);
-  }
-  body.touch-mode #circuit-hud {
-    top: calc(max(6px, env(safe-area-inset-top)) + 120px);
-  }
-  body.touch-mode #event-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 92px);
-  }
-  body.touch-mode .touch-btn {
-    min-width: 64px;
-    height: 56px;
-  }
-  body.touch-mode .touch-btn.pedal {
-    width: 66px;
-    height: 72px;
-  }
-  #full-map-canvas {
-    height: min(56dvh, 270px);
-  }
-}
-
-@media (max-height: 340px) {
-  body.touch-mode #minimap-panel {
-    display: none;
-  }
-}
 .surface-pill.sidewalk {
   background: rgba(203, 213, 225, 0.2);
   border: 1px solid rgba(226, 232, 240, 0.52);
@@ -3091,7 +3043,7 @@ body.touch-mode .touch-btn.small.aux-subtle {
   }
 
   body.touch-mode #minimap-panel {
-    display: flex !important;
+    display: flex;
     left: max(12px, env(safe-area-inset-left));
     top: calc(max(5px, env(safe-area-inset-top)) + 36px);
     padding: 3px;
@@ -3286,13 +3238,40 @@ body.touch-mode .touch-btn.small.aux-subtle {
   }
 }
 
-/* Ultra-short browser landscape (< 345px tall): condense tire micro-bars to keep >= 35px air gap */
+/* Prevent aux row overflow on narrow portrait phones (<= 480px) */
+@media (max-width: 480px) {
+  body.touch-mode .touch-btn.small {
+    min-width: 44px;
+    padding: 0 7px;
+    font-size: 9px;
+  }
+  body.touch-mode .touch-btn.steer {
+    min-width: 64px;
+    height: 62px;
+  }
+  body.touch-mode .touch-btn.pedal.brake {
+    width: 62px;
+    height: 72px;
+  }
+  body.touch-mode .touch-btn.pedal.gas {
+    width: 68px;
+    height: 80px;
+  }
+}
+
+/* Ultra-short browser landscape (< 345px tall): condense tire micro-bars & hide minimap */
 @media (max-height: 350px) and (orientation: landscape) {
   body.touch-mode #telemetry-panel .tire-hud-strip {
     display: none;
   }
   body.touch-mode #telemetry-panel:not(.speedo-style-modern) #speedo-canvas {
     height: 62px;
+  }
+}
+
+@media (max-height: 340px) {
+  body.touch-mode #minimap-panel {
+    display: none;
   }
 }
 
@@ -3453,7 +3432,7 @@ body.touch-mode .tire-deg-badge {
     min-height: 0;
   }
 
-  .garage-preview {
+  .car-details {
     overflow-y: auto;
     min-height: 0;
     padding: 8px 10px;

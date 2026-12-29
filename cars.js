@@ -409,7 +409,7 @@ window.HorizonCars = (() => {
       // Swept curved front wing + endplates
       const fw = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.07, 0.52), trimMat);
       fw.position.set(0, baseY - 0.16, -halfL + 0.28);
-      fw.rotation.x = 0.08;
+      fw.rotation.x = -0.08;
       carBodyGroup.add(fw);
       [-1.06, 1.06].forEach((ex) => {
         const ep = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.6), bodyMat);
@@ -443,7 +443,7 @@ window.HorizonCars = (() => {
       // Multi-element stacked front wing flap + radiator intake throats + 4-corner suspension wishbones
       const fwUpper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.05, 0.24), bodyMat);
       fwUpper.position.set(0, baseY - 0.07, -halfL + 0.42);
-      fwUpper.rotation.x = 0.26;
+      fwUpper.rotation.x = -0.26;
       carBodyGroup.add(fwUpper);
 
       [-0.64, 0.64].forEach((sx) => {
@@ -602,16 +602,16 @@ window.HorizonCars = (() => {
         carBodyGroup.add(scoop);
       });
       const v10Block = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 1.05), chromeMat);
-      v10Block.position.set(0, baseY + 0.50, 1.15);
+      v10Block.position.set(0, baseY + 0.68, 1.15);
       carBodyGroup.add(v10Block);
       [-0.22, 0.22].forEach((bx) => {
         const valveCover = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.96), redAccentMat);
-        valveCover.position.set(bx, baseY + 0.57, 1.15);
+        valveCover.position.set(bx, baseY + 0.75, 1.15);
         carBodyGroup.add(valveCover);
       });
       for (let sl = 0; sl < 4; sl++) {
         const louver = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 0.14), trimMat);
-        louver.position.set(0, baseY + 0.63 - sl * 0.025, 0.85 + sl * 0.24);
+        louver.position.set(0, baseY + 0.79 - sl * 0.025, 0.85 + sl * 0.24);
         louver.rotation.x = 0.22;
         carBodyGroup.add(louver);
       }
@@ -657,7 +657,7 @@ window.HorizonCars = (() => {
 
       [-0.46, 0.46].forEach((vx) => {
         const hoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.52), trimMat);
-        hoodVent.position.set(vx, baseY + 0.49, -1.24);
+        hoodVent.position.set(vx, baseY + 0.65, -1.24);
         carBodyGroup.add(hoodVent);
       });
       [-1, 1].forEach((side) => {
@@ -739,7 +739,7 @@ window.HorizonCars = (() => {
         });
         for (let lv = 0; lv < 3; lv++) {
           const flv = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.09), trimMat);
-          flv.position.set(side * (sp.bodyW * 0.40), baseY + 0.45, -1.52 + lv * 0.16);
+          flv.position.set(side * (sp.bodyW * 0.40), baseY + 0.55, -1.52 + lv * 0.16);
           carBodyGroup.add(flv);
         }
         const sideBlade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 2.55), trimMat);
@@ -817,7 +817,7 @@ window.HorizonCars = (() => {
         carBodyGroup.add(pipe);
       });
       const carbonHood = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 1.12), trimMat);
-      carbonHood.position.set(0, baseY + 0.46, -1.42);
+      carbonHood.position.set(0, baseY + 0.53, -1.42);
       carBodyGroup.add(carbonHood);
 
       // Widebody side skirts + glowing magenta street-drift underglow accent strips
@@ -1035,7 +1035,7 @@ window.HorizonCars = (() => {
       carBodyGroup.add(rSkid);
       const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.68, 6), trimMat);
       whip.position.set(0.38, baseY + 1.48, 0.68);
-      whip.rotation.x = -0.20;
+      whip.rotation.x = 0.20;
       carBodyGroup.add(whip);
     } else if (carId === "buggy") {
       // SANDRUNNER X — Curved Open-Cage Desert Exocar with Contoured Nose & Tubular Bars
@@ -1148,7 +1148,7 @@ window.HorizonCars = (() => {
       carBodyGroup.add(cargoBox);
       const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 1.05, 8), trimMat);
       snorkel.position.set(sp.bodyW * 0.49, baseY + 1.04, -0.92);
-      snorkel.rotation.x = -0.22;
+      snorkel.rotation.x = 0.22;
       carBodyGroup.add(snorkel);
       [-1, 1].forEach((side) => {
         const board = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 2.25), trimMat);
@@ -1222,7 +1222,7 @@ window.HorizonCars = (() => {
       policeLightbar = { redMat, blueMat, redLight, blueLight };
 
       // Center white strobe module + twin A-pillar tactical searchlights + dual trunk whip antennas + pit-bar wings
-      const whitePod = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.28), headlightMat);
+      const whitePod = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.146, 0.286), headlightMat);
       whitePod.position.set(0, baseY + 1.20, 0.05);
       carBodyGroup.add(whitePod);
       [-1, 1].forEach((side) => {
@@ -1355,7 +1355,7 @@ window.HorizonCars = (() => {
 
       [-0.44, 0.44].forEach((vx) => {
         const vent = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.42), trimMat);
-        vent.position.set(vx, baseY + 0.56, -1.32);
+        vent.position.set(vx, baseY + 0.69, -1.32);
         carBodyGroup.add(vent);
       });
 
@@ -1381,7 +1381,7 @@ window.HorizonCars = (() => {
       });
       const wing = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.96, 0.07, 0.32), bodyMat);
       wing.position.set(0, baseY + 0.96, halfL - 0.22);
-      wing.rotation.x = 0.08;
+      wing.rotation.x = -0.08;
       carBodyGroup.add(wing);
 
       // Rear diffuser strakes + twin angled burnt-titanium exhaust tips + JDM plate + fender vent badges
@@ -1439,7 +1439,7 @@ window.HorizonCars = (() => {
 
       // Hood scoop & side chrome trim strips
       const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.95), bodyMat);
-      scoop.position.set(0, baseY + 0.58, -1.25);
+      scoop.position.set(0, baseY + 0.74, -1.25);
       carBodyGroup.add(scoop);
 
       [-sp.bodyW * 0.49, sp.bodyW * 0.49].forEach((sx) => {
@@ -1522,7 +1522,7 @@ window.HorizonCars = (() => {
       // Iconic giant single windshield wiper + heavy front tow hooks + angular fender flare bars
       const gigaWiper = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.38), trimMat);
       gigaWiper.position.set(-0.78, baseY + 1.16, -1.04);
-      gigaWiper.rotation.x = 0.36;
+      gigaWiper.rotation.x = -0.31;
       carBodyGroup.add(gigaWiper);
       [-0.56, 0.56].forEach((hx) => {
         const hook = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.022, 6, 10), gunmetalMat);
@@ -1561,7 +1561,7 @@ window.HorizonCars = (() => {
 
       // Dark cargo bed recess + tubular chase rack + mounted spare tire
       const bed = new THREE.Mesh(new THREE.BoxGeometry(sp.bodyW * 0.78, 0.18, 1.54), trimMat);
-      bed.position.set(0, baseY + 0.84, 1.62);
+      bed.position.set(0, baseY + 0.98, 1.62);
       carBodyGroup.add(bed);
 
       const chaseBar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 16, Math.PI), trimMat);
@@ -1569,11 +1569,11 @@ window.HorizonCars = (() => {
       carBodyGroup.add(chaseBar);
 
       // Twin angled Baja Trophy bed spare tires + Raptor 3-amber grille markers + hood vent + rock sliders
-      [-0.36, 0.36].forEach((sx) => {
-        const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.30, 16), tireMat);
+      [-0.50, 0.50].forEach((sx) => {
+        const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 16), tireMat);
         spare.rotation.z = Math.PI / 2;
         spare.rotation.y = Math.PI / 2;
-        spare.position.set(sx, baseY + 1.04, 1.72);
+        spare.position.set(sx, baseY + 1.24, 1.72);
         spare.rotation.x = 0.55;
         carBodyGroup.add(spare);
       });
@@ -1583,7 +1583,7 @@ window.HorizonCars = (() => {
         carBodyGroup.add(amb);
       });
       const pVent = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.07, 0.62), trimMat);
-      pVent.position.set(0, baseY + 0.90, -1.62);
+      pVent.position.set(0, baseY + 0.99, -1.62);
       carBodyGroup.add(pVent);
       [-1, 1].forEach((side) => {
         const slider = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 2.35), trimMat);
@@ -1617,7 +1617,7 @@ window.HorizonCars = (() => {
       [-0.86, 0.86].forEach((sx) => {
         [-sp.wheelZ, sp.wheelZ].forEach((sz) => {
           const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.92, 8), goldMat);
-          shock.position.set(sx, baseY - 0.16, sz);
+          shock.position.set(sx, baseY + 0.36, sz);
           carBodyGroup.add(shock);
         });
       });
@@ -1625,10 +1625,10 @@ window.HorizonCars = (() => {
       [-sp.wheelZ, sp.wheelZ].forEach((sz) => {
         const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, sp.wheelX * 2.0, 10), gunmetalMat);
         axle.rotation.z = Math.PI / 2;
-        axle.position.set(0, baseY - 0.52, sz);
+        axle.position.set(0, baseY, sz);
         carBodyGroup.add(axle);
         const diff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), redAccentMat);
-        diff.position.set(0, baseY - 0.52, sz);
+        diff.position.set(0, baseY, sz);
         carBodyGroup.add(diff);
       });
       const v8Block = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.92), chromeMat);
@@ -1722,7 +1722,7 @@ window.HorizonCars = (() => {
       // Exposed W16 engine deck spine + twin titanium intake plenums + diffuser strakes
       [-0.30, 0.30].forEach((ex) => {
         const w16Bank = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 1.05), chromeMat);
-        w16Bank.position.set(ex, baseY + 0.62, 1.18);
+        w16Bank.position.set(ex, baseY + 0.97, 1.18);
         carBodyGroup.add(w16Bank);
       });
       addDiffuserFins(carBodyGroup, sp.bodyW * 0.86, baseY - 0.02, halfL - 0.02, 5, trimMat);
@@ -1801,7 +1801,7 @@ window.HorizonCars = (() => {
       // Signature vertical single windshield wiper + front fender vents + longtail carbon diffuser
       const centerWiper = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.68), trimMat);
       centerWiper.position.set(0, baseY + 0.72, -0.78);
-      centerWiper.rotation.x = 0.55;
+      centerWiper.rotation.x = -0.55;
       carBodyGroup.add(centerWiper);
       [-sp.bodyW * 0.48, sp.bodyW * 0.48].forEach((sx) => {
         const blade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 2.25), trimMat);
@@ -1857,7 +1857,7 @@ window.HorizonCars = (() => {
 
       // Glowing translucent battery/motor core spine + illuminated rear diffuser strakes
       const coreSpine = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 1.32), evCyanGlowMat);
-      coreSpine.position.set(0, baseY + 0.56, 1.36);
+      coreSpine.position.set(0, baseY + 0.84, 1.36);
       carBodyGroup.add(coreSpine);
       addDiffuserFins(carBodyGroup, sp.bodyW * 0.86, baseY - 0.03, halfL - 0.02, 5, evCyanGlowMat);
 
@@ -2026,9 +2026,9 @@ window.HorizonCars = (() => {
 
       const propBladeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.45 });
       const propTipMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      const bladeMain = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.16, 0.045), propBladeMat);
+      const bladeMain = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.16, 0.045), propBladeMat);
       propellerPivot.add(bladeMain);
-      [-1.04, 1.04].forEach((tx) => {
+      [-0.90, 0.90].forEach((tx) => {
         const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.165, 0.052), propTipMat);
         tip.position.x = tx;
         propellerPivot.add(tip);
@@ -2038,7 +2038,7 @@ window.HorizonCars = (() => {
       // Panoramic cabin windshield & side windows
       const ws = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.64, 0.14), cabinMat);
       ws.position.set(0, baseY + 1.46, -1.28);
-      ws.rotation.x = -0.58;
+      ws.rotation.x = 0.58;
       carBodyGroup.add(ws);
       cockpitHideMeshes.push(ws);
 
@@ -2128,7 +2128,7 @@ window.HorizonCars = (() => {
 
       const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.52, 0.90), bodyMat);
       vFin.position.set(0, baseY + 1.72, halfL - 0.56);
-      vFin.rotation.x = -0.22;
+      vFin.rotation.x = 0.22;
       vFin.castShadow = true;
       carBodyGroup.add(vFin);
 
@@ -2136,7 +2136,7 @@ window.HorizonCars = (() => {
       bushRudderPivot.position.set(0, baseY + 1.72, halfL - 0.16);
       const rudderStripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.40, 0.40), secondaryWhiteMat);
       rudderStripe.position.set(0, 0, 0.18);
-      rudderStripe.rotation.x = -0.14;
+      rudderStripe.rotation.x = 0.22;
       bushRudderPivot.add(rudderStripe);
       carBodyGroup.add(bushRudderPivot);
 
@@ -2279,13 +2279,14 @@ window.HorizonCars = (() => {
         const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 1.50), bodyMat);
         vTail.position.set(side * 1.28, baseY + 1.56, 3.45);
         vTail.rotation.z = side * -0.44;
-        vTail.rotation.x = -0.32;
+        vTail.rotation.x = 0.32;
         vTail.castShadow = true;
         carBodyGroup.add(vTail);
 
         const rPivot = new THREE.Group();
         rPivot.position.set(side * 1.38, baseY + 1.52, 4.24);
         rPivot.rotation.z = side * -0.44;
+        rPivot.rotation.x = 0.32;
         const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.62, 0.48), trimMat);
         rMesh.position.set(0, 0, 0.22);
         rPivot.add(rMesh);
@@ -2369,7 +2370,7 @@ window.HorizonCars = (() => {
 
       const ws = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.72, 0.16), cabinMat);
       ws.position.set(0, baseY + 2.02, -1.24);
-      ws.rotation.x = -0.22;
+      ws.rotation.x = 0.22;
       carBodyGroup.add(ws);
       cockpitHideMeshes.push(ws);
 
@@ -2384,7 +2385,7 @@ window.HorizonCars = (() => {
       // 5 amber roof clearance markers + twin chrome air cleaners + rear mudflaps
       [-0.64, -0.32, 0, 0.32, 0.64].forEach((mx) => {
         const mk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.09), amberGlowMat);
-        mk.position.set(mx, baseY + 2.60, -0.82);
+        mk.position.set(mx, baseY + 2.94, -0.82);
         carBodyGroup.add(mk);
       });
       [-1.18, 1.18].forEach((sx) => {
@@ -2392,7 +2393,7 @@ window.HorizonCars = (() => {
         cleaner.position.set(sx, baseY + 1.38, -1.35);
         carBodyGroup.add(cleaner);
         const flap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.04), trimMat);
-        flap.position.set(Math.sign(sx) * 0.92, baseY + 0.06, halfL - 0.14);
+        flap.position.set(Math.sign(sx) * 1.18, baseY + 0.06, halfL + 0.05);
         carBodyGroup.add(flap);
       });
 
@@ -2463,7 +2464,7 @@ window.HorizonCars = (() => {
         ? "aircraft"
         : carId === "classic" || carId === "muscle" || carId === "buggy"
         ? "round_classic"
-        : carId === "jdm" || carId === "drift"
+        : carId === "drift"
         ? "quad_ring"
         : carId === "ev" || carId === "evhyper" || carId === "cybertruck" || carId === "chiron"
         ? "full_lightbar"
@@ -2542,14 +2543,14 @@ window.HorizonCars = (() => {
         amb.position.set(lx + side * 0.29, lightY + 0.02, -halfL - frontPad + 0.01);
         carBodyGroup.add(amb);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.08), brakeLightMat);
-        tl.position.set(lx, lightY + 0.05, halfL + rearPad);
+        tl.position.set(lx, baseY + 0.18, halfL + rearPad);
         carBodyGroup.add(tl);
-      } else {
-        // Full lightbar / aircraft clean landing lights
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(sp.isAircraft ? 0.22 : 0.44, 0.10, 0.08), headlightMat);
+      } else if (!sp.isAircraft) {
+        // Full lightbar vehicles (skip generic bumper boxes on aircraft)
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.08), headlightMat);
         hl.position.set(lx, lightY, -halfL - frontPad);
         carBodyGroup.add(hl);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(sp.isAircraft ? 0.18 : 0.52, 0.10, 0.08), brakeLightMat);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.10, 0.08), brakeLightMat);
         tl.position.set(lx, lightY + 0.04, halfL + rearPad);
         carBodyGroup.add(tl);
       }
@@ -2562,7 +2563,7 @@ window.HorizonCars = (() => {
     });
 
     // Recessed sculpted fender arch trim on closed-fender ground vehicles
-    if (!sp.isAircraft && carId !== "formula" && carId !== "buggy" && carId !== "jetcar") {
+    if (!sp.isAircraft && carId !== "formula" && carId !== "buggy" && carId !== "jetcar" && carId !== "monster" && carId !== "truck") {
       const extraF = carId === "gt3" || carId === "drift" || carId === "rally" || carId === "suv" || carId === "pickup" ? 0.08 : 0.03;
       addWheelArches(carBodyGroup, sp, baseY, trimMat, extraF);
     }
@@ -2582,7 +2583,7 @@ window.HorizonCars = (() => {
     const flameOffsets =
       sp.isAircraft
         ? []
-        : carId === "formula" || carId === "jetcar"
+        : carId === "formula"
         ? [0]
         : carId === "hyper"
         ? [-0.24, 0, 0.24]
@@ -2592,12 +2593,12 @@ window.HorizonCars = (() => {
     flameOffsets.forEach((fx) => {
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 10), chromeMat);
       tip.rotation.x = Math.PI / 2;
-      tip.position.set(fx, baseY - 0.01, halfL + rearPad + 0.01);
+      tip.position.set(fx, carId === "monster" ? baseY + 0.44 : baseY - 0.01, carId === "monster" ? halfL - 0.36 : halfL + rearPad + 0.01);
       carBodyGroup.add(tip);
 
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1.25, 10), flameMat);
       cone.rotation.x = Math.PI / 2;
-      cone.position.set(fx, baseY - 0.01, halfL + rearPad + 0.64);
+      cone.position.set(fx, carId === "monster" ? baseY + 0.44 : baseY - 0.01, carId === "monster" ? halfL + 0.27 : halfL + rearPad + 0.64);
       cone.visible = false;
       carBodyGroup.add(cone);
       flames.push(cone);
@@ -2745,7 +2746,7 @@ window.HorizonCars = (() => {
 
     const steeringWheelPivot = new THREE.Group();
     steeringWheelPivot.position.set(ck.x, ck.y - 0.22, ck.z - 0.40);
-    steeringWheelPivot.rotation.x = 0.34;
+    steeringWheelPivot.rotation.x = -0.34;
 
     const isYoke = carId === "formula" || carId === "lmp" || carId === "vision" || carId === "hyper" || carId === "jetcar" || sp.isAircraft;
     const isClassicWheel = carId === "classic" || carId === "muscle";
@@ -2812,7 +2813,9 @@ window.HorizonCars = (() => {
 
     carBodyGroup.add(cockpitGroup);
 
+    const extraDisposeMats = [goldMat, bronzeMat, gunmetalMat, amberGlowMat, redAccentMat, magentaGlowMat, compoundStripeMat];
     return {
+      extraDisposeMats,
       wheelPivots,
       wheelMeshes,
       wheelDebrisGroups,

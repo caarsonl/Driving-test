@@ -483,7 +483,7 @@
             vec3 minC = min(col, min(min(rgbN, rgbS), min(rgbE, rgbW)));
             vec3 maxC = max(col, max(max(rgbN, rgbS), max(rgbE, rgbW)));
             float contrast = clamp(length(maxC - minC), 0.0, 1.0);
-            float sharpAmt = smoothstep(0.24, 0.04, contrast) * uSharpness;
+            float sharpAmt = (1.0 - smoothstep(0.04, 0.24, contrast)) * uSharpness;
             col = clamp(col + (col - avg) * sharpAmt, minC * 0.96, maxC * 1.02);
           }
 
@@ -493,8 +493,8 @@
             vec2 caOffset = fromCenter * uChroma * dist;
             float rShift = texture2D(tScene, clamp(vUv + caOffset, vec2(0.001), vec2(0.999))).r;
             float bShift = texture2D(tScene, clamp(vUv - caOffset, vec2(0.001), vec2(0.999))).b;
-            col.r += (rShift - rgbM.r) * 0.85;
-            col.b += (bShift - rgbM.b) * 0.85;
+            col.r = max(0.0, col.r + (rShift - rgbM.r) * 0.85);
+            col.b = max(0.0, col.b + (bShift - rgbM.b) * 0.85);
           }
 
           if (uSpeedBlur > 0.01 && dist > 0.22) {
@@ -1499,8 +1499,8 @@
       bestLapSec: typeof src.bestLapSec === "number" && isFinite(src.bestLapSec) && src.bestLapSec > 0 ? src.bestLapSec : null,
       bestSectors,
       paintHex: validColor(src.paintHex, fs.color || sp.defaultColor),
-      finishId: typeof src.finishId === "string" && src.finishId ? src.finishId : fs.finish,
-      liveryId: typeof src.liveryId === "string" && src.liveryId ? src.liveryId : fs.livery,
+      finishId: typeof src.finishId === "string" && Object.prototype.hasOwnProperty.call(PAINT_FINISHES, src.finishId) ? src.finishId : fs.finish,
+      liveryId: typeof src.liveryId === "string" && Object.prototype.hasOwnProperty.call(LIVERY_DEFS, src.liveryId) ? src.liveryId : fs.livery,
       accentHex: validColor(src.accentHex, fs.accent),
       dirtLevel: THREE.MathUtils.clamp(num(src.dirtLevel, 0), 0, 1),
     };
@@ -1621,8 +1621,8 @@
         autoSwitchAirSpeedo: parsed.autoSwitchAirSpeedo !== undefined ? Boolean(parsed.autoSwitchAirSpeedo) : true,
         tireDegEnabled: parsed.tireDegEnabled !== undefined ? Boolean(parsed.tireDegEnabled) : true,
         tireDegRate: [1, 2, 4].includes(parsed.tireDegRate) ? parsed.tireDegRate : 1,
-        tireCompound: TIRE_COMPOUNDS[parsed.tireCompound] ? parsed.tireCompound : "medium",
-        speedTrapRecords: parsed.speedTrapRecords && typeof parsed.speedTrapRecords === "object" ? parsed.speedTrapRecords : {},
+        tireCompound: Object.prototype.hasOwnProperty.call(TIRE_COMPOUNDS, parsed.tireCompound) ? parsed.tireCompound : "medium",
+        speedTrapRecords: parsed.speedTrapRecords && typeof parsed.speedTrapRecords === "object" && !Array.isArray(parsed.speedTrapRecords) ? parsed.speedTrapRecords : {},
         speedUnit: parsed.speedUnit === "MPH" ? "MPH" : parsed.speedUnit === "KTS" ? "KTS" : "KM/H",
         guiConfig: sanitizeGuiConfig(parsed.guiConfig),
         cars: cleanCars,
@@ -1703,7 +1703,8 @@
         `#include <begin_vertex>
         vec4 _vcWorldPos = modelMatrix * vec4( transformed, 1.0 );
         vCarLocalPos = ( uBodyInvMatrix * _vcWorldPos ).xyz;
-        vCarLocalNormal = normalize( mat3( uBodyInvMatrix ) * ( mat3( modelMatrix ) * objectNormal ) );`
+        vec3 _rawCarN = mat3( uBodyInvMatrix ) * ( mat3( modelMatrix ) * objectNormal );
+        vCarLocalNormal = length( _rawCarN ) > 1e-5 ? normalize( _rawCarN ) : vec3( 0.0, 1.0, 0.0 );`
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -1967,6 +1968,8 @@
 
     wheelPivots = built.wheelPivots;
     wheelMeshes = built.wheelMeshes;
+    if (window._prevExtraDisposeMats) { window._prevExtraDisposeMats.forEach((m) => { if (m && m.dispose) m.dispose(); }); }
+    window._prevExtraDisposeMats = built.extraDisposeMats || null;
     wheelDebrisGroups = built.wheelDebrisGroups || [];
     compoundStripeMat = built.compoundStripeMat || null;
     if (compoundStripeMat) {
@@ -2439,8 +2442,10 @@
       s.maxLife = 0.22 + Math.random() * 0.36;
       s.life = s.maxLife;
     }
-    sparkFlashPos.set(x, y + 0.7, z);
-    sparkFlashIntensity = Math.min(2.6, Math.max(sparkFlashIntensity, 0.7 + power * 0.09));
+    if (emitCount > 0) {
+      sparkFlashPos.set(x, y + 0.7, z);
+      sparkFlashIntensity = Math.min(2.6, Math.max(sparkFlashIntensity, 0.7 + power * 0.09));
+    }
   }
 
   function updateSparks(dt) {
@@ -2579,7 +2584,7 @@
       const shaper = ctx.createWaveShaper();
       const curve = new Float32Array(256);
       for (let i = 0; i < 256; i++) {
-        const x = (i * 2) / 256 - 1;
+        const x = (i * 2) / 255 - 1;
         curve[i] = ((3 + 10) * x * 20 * (Math.PI / 180)) / (Math.PI + 10 * Math.abs(x));
       }
       shaper.curve = curve;
@@ -2748,7 +2753,7 @@
     toggle() {
       this.init();
       if (!this.ctx) return;
-      if (this.ctx.state === "suspended") this.ctx.resume();
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       this.enabled = !this.enabled;
       this.userMuted = !this.enabled;
       soundLabel.textContent = this.enabled ? "ON" : "MUTED";
@@ -2868,7 +2873,7 @@
       const isTurboCar = activeSpec.soundType === "turbo" || activeSpec.soundType === "gp";
       this.turboOsc.frequency.setTargetAtTime(2200 + normRpm * 2600, now, 0.06);
       this.turboGain.gain.setTargetAtTime(
-        usingNitro ? 0.045 : isTurboCar && normRpm > 0.35 ? 0.026 * normRpm : normRpm > 0.65 ? 0.012 : 0,
+        usingNitro ? 0.045 : isTurboCar && normRpm > 0.35 ? 0.026 * normRpm : 0,
         now,
         0.07
       );
@@ -2959,7 +2964,7 @@
     },
 
     playGearShiftPop() {
-      if (!this.enabled || !this.ctx || !this.noiseBuffer || activeSpec.soundType === "ev") return;
+      if (!this.enabled || !this.ctx || !this.noiseBuffer || activeSpec.soundType === "ev" || activeSpec.soundType === "jetcar" || activeSpec.isAircraft) return;
       const now = this.ctx.currentTime;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -3198,7 +3203,7 @@
     activeTimeState.puddleDryRate = THREE.MathUtils.lerp(k0.puddleDryRate, k1.puddleDryRate, u);
     activeTimeState.exposure = THREE.MathUtils.lerp(k0.exposure, k1.exposure, u);
     activeTimeState.headlights = h < 6.4 || h > 17.6;
-    activeTimeState.name = activeTimeState.nightMix > 0.65 ? "NIGHT" : h > 7.5 && h < 16.5 ? "DAY" : "SUNSET";
+    activeTimeState.name = activeTimeState.nightMix > 0.65 ? "NIGHT" : h > 7.5 && h < 16.5 ? "DAY" : h < 10.5 ? "DAWN" : "SUNSET";
 
     // Smooth solar / lunar orbital arc
     if (h >= 5.2 && h <= 19.2) {
@@ -3225,6 +3230,12 @@
     if (dynamicCycle && !garageOpen && !mapOpen) {
       // Full 24-hour cycle takes ~4 minutes of cruising
       timeOfDay = (timeOfDay + dt * 0.10) % 24.0;
+      const _nextTimeIdx = (timeOfDay >= 19.2 || timeOfDay < 5.5) ? 2 : (timeOfDay > 7.5 && timeOfDay < 16.5) ? 0 : 1;
+      if (_nextTimeIdx !== timeIndex) {
+        timeIndex = _nextTimeIdx;
+        const tLbl = document.getElementById("time-label");
+        if (tLbl) tLbl.textContent = TIME_PRESETS[timeIndex].name;
+      }
       autoWeatherTimer -= dt;
       if (autoWeatherTimer <= 0) {
         autoWeatherTimer = 75 + Math.random() * 65;
@@ -3726,7 +3737,7 @@
   }
 
   function selectPaintFinish(finishId, persist = true) {
-    if (!PAINT_FINISHES[finishId]) finishId = "metallic";
+    if (!Object.prototype.hasOwnProperty.call(PAINT_FINISHES, finishId)) finishId = "metallic";
     activeFinishId = finishId;
     const fin = PAINT_FINISHES[finishId];
 
@@ -3745,7 +3756,7 @@
   }
 
   function selectLivery(liveryId, persist = true) {
-    if (!LIVERY_DEFS[liveryId]) liveryId = "clean";
+    if (!Object.prototype.hasOwnProperty.call(LIVERY_DEFS, liveryId)) liveryId = "clean";
     activeLiveryId = liveryId;
     const def = LIVERY_DEFS[liveryId];
 
@@ -3841,7 +3852,12 @@
 
     if (typeof car !== "undefined") {
       car.dirtLevel = cp.dirtLevel || 0;
+      car.tireGrassDebris = 0;
       bodyShaderUniforms.uCarDirt.value = car.dirtLevel;
+      if (typeof manualGear !== "undefined") manualGear = 0;
+      if (Array.isArray(wheelDebrisGroups)) {
+        for (let i = 0; i < wheelDebrisGroups.length; i++) wheelDebrisGroups[i].visible = false;
+      }
     }
 
     applyEnvironment();
@@ -3852,7 +3868,13 @@
 
   function toggleGarage(forceState = null) {
     garageOpen = forceState !== null ? forceState : !garageOpen;
-    if (garageOpen && mapOpen) toggleMap(false);
+    if (garageOpen) {
+      if (mapOpen) toggleMap(false);
+      if (typeof speedoOpen !== "undefined" && speedoOpen) toggleSpeedoModal(false);
+      if (typeof guiOpen !== "undefined" && guiOpen) toggleGuiModal(false);
+      if (typeof pitOpen !== "undefined" && pitOpen) togglePitModal(false);
+      if (typeof hudEditMode !== "undefined" && hudEditMode) toggleHudEditMode(false);
+    }
     garageModal.classList.toggle("hidden", !garageOpen);
     if (garageOpen) {
       updateGarageTelemetryUI(activeCarId);
@@ -3879,7 +3901,7 @@
     lastCubeFrame = -999;
     forceFullCubeRefresh = true;
     dynScale = 1.0;
-    adaptivePerfTier = 0;
+    adaptivePerfTier = (typeof FPS_MODES !== "undefined" && FPS_MODES[fpsModeIdx] === "MAX") ? 2 : 0;
     fpsGoodStreak = 0;
     applyEnvironment();
     if (RT_PRESETS[rtLevelIdx].shadows) renderer.shadowMap.needsUpdate = true;
@@ -3934,26 +3956,31 @@
 
   function syncTransmissionUI() {
     const isEV = activeSpec.soundType === "ev";
-    const activeManual = manualTransmission && !isEV;
+    const isAir = Boolean(activeSpec.isAircraft);
+    const activeManual = manualTransmission && !isEV && !isAir;
 
     const transBtn = document.getElementById("btn-trans");
     const transLbl = document.getElementById("trans-label");
-    if (transLbl) transLbl.textContent = isEV ? "EV" : activeManual ? "MANUAL" : "AUTO";
+    if (transLbl) transLbl.textContent = isAir ? "AIR" : isEV ? "EV" : activeManual ? "MANUAL" : "AUTO";
     if (transBtn) transBtn.classList.toggle("active", activeManual);
 
     const gearBoxEl = document.getElementById("gear-box");
     const gearModeLbl = document.getElementById("gear-mode-lbl");
-    if (gearModeLbl) gearModeLbl.textContent = isEV ? "EV" : activeManual ? "MAN" : "AUTO";
+    if (gearModeLbl) gearModeLbl.textContent = isAir ? "AIR" : isEV ? "EV" : activeManual ? "MAN" : "AUTO";
     if (gearBoxEl) gearBoxEl.classList.toggle("manual-mode", activeManual);
 
     if (window.HorizonControls && window.HorizonControls.syncManualShiftUI) {
-      window.HorizonControls.syncManualShiftUI(manualTransmission, isEV);
+      window.HorizonControls.syncManualShiftUI(manualTransmission && !isAir, isEV || isAir);
     }
   }
 
   function toggleTransmission() {
+    if (activeSpec.isAircraft) {
+      showBanner(`${activeSpec.name.toUpperCase()} · AIRCRAFT THRUST MODE`);
+      return;
+    }
     if (activeSpec.soundType === "ev") {
-      showBanner("ARCDRIVE EV · SINGLE-SPEED DIRECT DRIVE");
+      showBanner(`${activeSpec.name.toUpperCase()} · SINGLE-SPEED DIRECT DRIVE`);
       return;
     }
     manualTransmission = !manualTransmission;
@@ -3967,7 +3994,7 @@
   }
 
   function shiftGear(delta) {
-    if (!manualTransmission || activeSpec.soundType === "ev") return;
+    if (!manualTransmission || activeSpec.soundType === "ev" || activeSpec.isAircraft) return;
 
     const fx = -Math.sin(car.heading);
     const fz = -Math.cos(car.heading);
@@ -4125,6 +4152,17 @@
   const keys = {};
   window.addEventListener("keydown", (e) => {
     const code = e.code;
+    const tgt = e.target;
+    const isTextInput = tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA" || tgt.tagName === "SELECT" || tgt.isContentEditable);
+    if (code === "Escape") {
+      if (mapOpen) { toggleMap(false); return; }
+      if (hudEditMode) { toggleHudEditMode(false); return; }
+      if (guiOpen) { toggleGuiModal(false); return; }
+      if (speedoOpen) { toggleSpeedoModal(false); return; }
+      if (pitOpen) { togglePitModal(false); return; }
+      if (garageOpen) { toggleGarage(false); return; }
+    }
+    if (isTextInput || e.ctrlKey || e.metaKey || e.altKey) return;
     keys[code] = true;
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
       e.preventDefault();
@@ -4140,23 +4178,15 @@
       toggleGarage();
       return;
     }
-    if (code === "Escape") {
-      if (mapOpen) { toggleMap(false); return; }
-      if (hudEditMode) { toggleHudEditMode(false); return; }
-      if (guiOpen) { toggleGuiModal(false); return; }
-      if (speedoOpen) { toggleSpeedoModal(false); return; }
-      if (pitOpen) { togglePitModal(false); return; }
-      if (garageOpen) { toggleGarage(false); return; }
-    }
-    if (code === "KeyI" && !garageOpen && !mapOpen && !speedoOpen) {
+    if (code === "KeyI" && !garageOpen && !mapOpen && !speedoOpen && !pitOpen && !hudEditMode) {
       toggleGuiModal();
       return;
     }
-    if (code === "KeyO" && !garageOpen && !mapOpen && !guiOpen) {
+    if (code === "KeyO" && !garageOpen && !mapOpen && !guiOpen && !pitOpen && !hudEditMode) {
       cycleSpeedoStyle();
       return;
     }
-    if (garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode) return;
+    if (garageOpen || mapOpen || speedoOpen || guiOpen || pitOpen || hudEditMode) return;
 
     if (code === "KeyL") toggleSiren();
     if (code === "KeyU") toggleTransmission();
@@ -5064,6 +5094,37 @@
     car.heading = heading;
     car.yawRate = 0;
     car.steerAngle = 0;
+    car.gear = "N";
+    car.gearNum = 0;
+    car.rpm = 850;
+    if (typeof manualGear !== "undefined") manualGear = 0;
+    car.airTime = 0;
+    car.airStartX = x;
+    car.airStartZ = z;
+    car.drifting = false;
+    car.absActive = false;
+    car.tcsActive = false;
+    car.slipAmount = 0;
+    car.wetUnderCar = 0;
+    car.inTunnel = false;
+    car.aeroMode = "AUTO";
+    car.drafting = false;
+    car.wingAngle = 0;
+    car.reverseHoldTimer = 0;
+    if (car.flight) {
+      car.flight.flapsStage = 0;
+      car.flight.flapsDeg = 0;
+      car.flight.throttleCmd = 0;
+      car.flight.groundEffect = 0;
+      car.flight.iasKmh = 0;
+      car.flight.iasKt = 0;
+      car.flight.mach = 0;
+      car.flight.stallWarning = false;
+      car.flight.overspeedWarning = false;
+      car.flight.pullUpWarning = false;
+      car.flight.stallBeepTimer = 0;
+      car.flight.gearWarnCooldown = 0;
+    }
     car.throttlePedal = 0;
     car.brakePedal = 0;
     car.reverseHoldTimer = 0;
@@ -5235,7 +5296,8 @@
 
         for (let i = 0; i < nearby.length; i++) {
           const c = nearby[i];
-          if (car.y + 2.2 < c.minY || car.y > c.maxY) continue;
+          const _vehH = activeSpec.id === "truck" ? 3.5 : activeSpec.id === "monster" ? 2.9 : activeSpec.isAircraft ? 2.6 : 1.8;
+      if (car.y + _vehH < c.minY || car.y > c.maxY) continue;
 
           let hit = false;
           let nx = 0;
@@ -5533,10 +5595,11 @@
       }
     }
 
-    if (car.x > WORLD_BOUNDS.maxX) { maxImpact = Math.max(maxImpact, Math.abs(car.vx)); car.x = WORLD_BOUNDS.maxX; car.vx *= -0.35; }
-    if (car.x < WORLD_BOUNDS.minX) { maxImpact = Math.max(maxImpact, Math.abs(car.vx)); car.x = WORLD_BOUNDS.minX; car.vx *= -0.35; }
-    if (car.z > WORLD_BOUNDS.maxZ) { maxImpact = Math.max(maxImpact, Math.abs(car.vz)); car.z = WORLD_BOUNDS.maxZ; car.vz *= -0.35; }
-    if (car.z < WORLD_BOUNDS.minZ) { maxImpact = Math.max(maxImpact, Math.abs(car.vz)); car.z = WORLD_BOUNDS.minZ; car.vz *= -0.35; }
+    const _wbAir = activeSpec.isAircraft && !car.grounded;
+    if (car.x > WORLD_BOUNDS.maxX) { if (_wbAir) { car.x = WORLD_BOUNDS.maxX; car.vx = Math.min(0, car.vx); car.heading = Math.PI * 0.5; } else { maxImpact = Math.max(maxImpact, Math.abs(car.vx)); car.x = WORLD_BOUNDS.maxX; car.vx *= -0.35; } }
+    if (car.x < WORLD_BOUNDS.minX) { if (_wbAir) { car.x = WORLD_BOUNDS.minX; car.vx = Math.max(0, car.vx); car.heading = -Math.PI * 0.5; } else { maxImpact = Math.max(maxImpact, Math.abs(car.vx)); car.x = WORLD_BOUNDS.minX; car.vx *= -0.35; } }
+    if (car.z > WORLD_BOUNDS.maxZ) { if (_wbAir) { car.z = WORLD_BOUNDS.maxZ; car.vz = Math.min(0, car.vz); car.heading = Math.PI; } else { maxImpact = Math.max(maxImpact, Math.abs(car.vz)); car.z = WORLD_BOUNDS.maxZ; car.vz *= -0.35; } }
+    if (car.z < WORLD_BOUNDS.minZ) { if (_wbAir) { car.z = WORLD_BOUNDS.minZ; car.vz = Math.max(0, car.vz); car.heading = 0; } else { maxImpact = Math.max(maxImpact, Math.abs(car.vz)); car.z = WORLD_BOUNDS.minZ; car.vz *= -0.35; } }
 
     scrapeIntensity = Math.max(scrapeIntensity, frameScrape);
 
@@ -5692,7 +5755,7 @@
     });
 
     const surfStart = world.sampleSurface(car.x, car.z, car.y, car.heading);
-    car.inTunnel = surfStart.inTunnel;
+    car.inTunnel = Boolean(surfStart.inTunnel && (!sp.isAircraft || car.y < 14));
     tunnelOverlay.classList.toggle("inside", car.inTunnel);
 
     let surfaceMu = hp.tireMu;
@@ -5702,7 +5765,7 @@
     let puddleAvg = 0;
     car.wetUnderCar = 0;
 
-    if (surfStart.overWater) {
+    if (surfStart.overWater && car.grounded) {
       surfaceMu = 0.6;
       rollingCoeff = 0.22;
       car.wetUnderCar = 1.0;
@@ -6001,6 +6064,8 @@
             speedLimiter;
         } else if (wantReverse > 0.02 && vLong > -22) {
           driveForce = -hp.maxDriveForce * 0.52 * wantReverse;
+        } else if (car.throttlePedal > 0.01 && vLong >= effTopCap) {
+          driveForce = 0;
         } else if (Math.abs(vLong) > 0.4) {
           const downshiftBrake = isManualActive && activeGearNum >= 1 && vLong > gearMaxMs * 0.88 ? 2.25 : 1.0;
           const coastDrag = (sp.soundType === "ev" ? 950 : 420) * downshiftBrake;
@@ -6246,6 +6311,7 @@
 
         if (car.grounded) {
           fl.stallWarning = false;
+          fl.overspeedWarning = false;
           fl.pullUpWarning = false;
           fl.throttleCmd = usingNitro ? 1.15 : car.throttlePedal;
           car.flightRoll = THREE.MathUtils.lerp(car.flightRoll, 0, 1 - Math.exp(-10 * subDt));
@@ -6271,7 +6337,7 @@
           const isStalling = airSpd < stallSpd || aoaDeg > critAoa;
           fl.stallWarning = isStalling;
           fl.overspeedWarning = airSpd > sp.topSpeed * 1.18;
-          fl.pullUpWarning = altAgl < 42 && car.vy < -10 && !fl.gearDown;
+          fl.pullUpWarning = altAgl < 42 && (car.vy < -16 || (car.vy < -10 && !fl.gearDown));
 
           // Roll attitude (smooth response + gentle dihedral self-leveling when neutral)
           const maxBank = sp.id === "fighterjet" ? 1.24 : 0.96;
@@ -6384,7 +6450,7 @@
         car.y = latestSurf.height;
         if (isJumpRamp) {
           const geoSlopeVy = vLong * Math.tan(THREE.MathUtils.clamp(latestSurf.slopePitch, -0.55, 0.55));
-          car.vy = stepUp > 0.35 ? 0 : THREE.MathUtils.clamp(geoSlopeVy, -12, 18);
+          car.vy = THREE.MathUtils.clamp(geoSlopeVy, -12, 18);
         } else {
           car.vy = 0;
         }
@@ -6593,7 +6659,7 @@
     }
 
     if (!isManualActive) {
-      if (newGearNum > car.gearNum && car.gearNum >= 1) {
+      if (!sp.isAircraft && car.grounded && newGearNum > car.gearNum && car.gearNum >= 1) {
         audio.playGearShiftPop();
         car.suspVel -= 0.12;
       }
@@ -6733,8 +6799,8 @@
     if (sp.isAircraft && aircraftParts) {
       const fl = car.flight;
       const pitchDefl = ((handbrake || Boolean(keys.KeyE) ? 1 : 0) - (Boolean(keys.KeyQ) || Boolean(keys.ControlLeft) ? 1 : 0)) * 0.38;
-      const aileronDefl = rawSteerInput * 0.42;
-      const flapTargetRad = [0.0, -0.32, -0.62][fl.flapsStage] || 0.0;
+      const aileronDefl = -rawSteerInput * 0.42;
+      const flapTargetRad = [0.0, 0.32, 0.62][fl.flapsStage] || 0.0;
       if (aircraftParts.aileronL) aircraftParts.aileronL.rotation.x = THREE.MathUtils.lerp(aircraftParts.aileronL.rotation.x, aileronDefl, 12 * dt);
       if (aircraftParts.aileronR) aircraftParts.aileronR.rotation.x = THREE.MathUtils.lerp(aircraftParts.aileronR.rotation.x, -aileronDefl, 12 * dt);
       if (aircraftParts.flapPivot) aircraftParts.flapPivot.rotation.x = THREE.MathUtils.lerp(aircraftParts.flapPivot.rotation.x, flapTargetRad, 6 * dt);
@@ -6803,7 +6869,7 @@
     if (car.inWater) {
       car.dirtLevel = Math.max(0, car.dirtLevel - (0.45 + absSpeed * 0.04) * dt);
       washingNow = prevDirt > 0.01;
-    } else if (car.grounded && car.surfaceClass === "offroad" && absSpeed > 1.2) {
+    } else if (car.grounded && (car.surfaceClass === "offroad" || car.surfaceClass === "dirt") && absSpeed > 1.2) {
       const mudMult = 1.0 + roadMoisture * 0.85;
       car.dirtLevel = Math.min(1, car.dirtLevel + (0.008 + absSpeed * 0.0024) * mudMult * dt);
     } else {
@@ -6833,8 +6899,8 @@
         const baseWear = (0.00055 + absSpeed * 0.000085 + latLoad * 0.0024) * roughMult * rateMult;
         const frontBrkWear = (car.brakePedal * 0.0042 + (car.absActive ? 0.0055 : 0)) * rateMult;
         const rearSpinWear = ((car.drifting ? 0.014 : 0) + (handbrake ? 0.009 : 0) + (car.tcsActive ? 0.0038 : 0) + Math.min(0.010, car.slipAmount * 0.012)) * rateMult;
-        const leftTurnBias = (car.accelLat || 0) > 1.2 ? 1.18 : 0.92;
-        const rightTurnBias = (car.accelLat || 0) < -1.2 ? 1.18 : 0.92;
+        const leftTurnBias = (car.accelLat || 0) < -1.2 ? 1.18 : 0.92;
+        const rightTurnBias = (car.accelLat || 0) > 1.2 ? 1.18 : 0.92;
 
         const cornerWear = [
           (baseWear + frontBrkWear) * rightTurnBias,
@@ -6944,9 +7010,11 @@
       saveProfile();
     }
 
-    const wheelDroop = car.grounded ? 0 : -sp.suspTravel * 0.65;
-    for (let i = 0; i < wheelPivots.length; i++) {
-      wheelPivots[i].position.y = THREE.MathUtils.lerp(wheelPivots[i].position.y, sp.wheelRadius + wheelDroop, 12 * dt);
+    if (!sp.isAircraft) {
+      const wheelDroop = car.grounded ? 0 : -sp.suspTravel * 0.65;
+      for (let i = 0; i < wheelPivots.length; i++) {
+        wheelPivots[i].position.y = THREE.MathUtils.lerp(wheelPivots[i].position.y, sp.wheelRadius + wheelDroop, 1 - Math.exp(-12 * dt));
+      }
     }
 
     const brakingVisual = car.brakePedal > 0.08 || handbrake;
@@ -6956,7 +7024,7 @@
     const showVolBeams =
       rtEnabled &&
       headlightsOn &&
-      (preset.name === "NIGHT" || weather.rainIntensity > 0.15 || weather.fogMult > 1.6 || car.inTunnel);
+      (preset.name === "NIGHT" || weather.rainIntensity > 0.15 || weather.fogMult > 1.6 || car.inTunnel || car.y < -1.5);
     headlightMat.emissiveIntensity = headlightsOn ? 3.4 : 0.45;
     if (headSpot) headSpot.intensity = rtEnabled && headlightsOn ? (preset.name === "NIGHT" || car.inTunnel ? 3.2 : 1.6) : headlightsOn ? 1.0 : 0;
     volumetricBeams.forEach((b) => (b.visible = showVolBeams));
@@ -7154,7 +7222,7 @@
     if (mapOpen) drawFullMap();
   }
 
-  const MAP_VIEW = { minX: -4200, maxX: 9600, minZ: -3400, maxZ: 5000 };
+  const MAP_VIEW = { minX: -4300, maxX: 9800, minZ: -3600, maxZ: 5200 };
   let fullMapCssW = 840;
   let fullMapCssH = 520;
   let fullMapDpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
@@ -7236,7 +7304,7 @@
       fullMapCtx.lineTo(x, ch);
       fullMapCtx.stroke();
     }
-    for (let gz = -2800; gz <= 4000; gz += 800) {
+    for (let gz = -3200; gz <= 4800; gz += 800) {
       const p = worldToFullMap(0, gz);
       const y = Math.round(p.cy) + 0.5;
       fullMapCtx.beginPath();
@@ -7450,7 +7518,13 @@
 
   toggleMap = (forceState = null) => {
     mapOpen = forceState !== null ? forceState : !mapOpen;
-    if (mapOpen && garageOpen) toggleGarage(false);
+    if (mapOpen) {
+      if (garageOpen) toggleGarage(false);
+      if (typeof speedoOpen !== "undefined" && speedoOpen) toggleSpeedoModal(false);
+      if (typeof guiOpen !== "undefined" && guiOpen) toggleGuiModal(false);
+      if (typeof pitOpen !== "undefined" && pitOpen) togglePitModal(false);
+      if (typeof hudEditMode !== "undefined" && hudEditMode) toggleHudEditMode(false);
+    }
     mapModal.classList.toggle("hidden", !mapOpen);
     if (mapOpen) requestAnimationFrame(() => drawFullMap());
   };
@@ -7497,7 +7571,7 @@
     }
   };
   fullMapCanvas.addEventListener("pointerup", endMapPointer);
-  fullMapCanvas.addEventListener("pointercancel", () => { mapDragState = null; });
+  fullMapCanvas.addEventListener("pointercancel", (e) => { if (mapDragState && mapDragState.pointerId === e.pointerId) mapDragState = null; });
   fullMapCanvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.25 : 0.8;
@@ -7637,7 +7711,7 @@
     while (
       gpsPath.length > 1 &&
       Math.hypot(gpsPath[0].x - car.x, gpsPath[0].z - car.z) < 24.0 &&
-      Math.abs((gpsPath[0].y ?? car.y) - car.y) < 6.5
+      (activeSpec.isAircraft || Math.abs((gpsPath[0].y ?? car.y) - car.y) < 6.5)
     ) {
       gpsPath.shift();
     }
@@ -7895,19 +7969,24 @@
             audio.playChime(784, 1046);
             showBanner(`LAP ${circuitState.lapNumber}: ${formatLapTime(completed)}`);
           }
+          circuitState.lapNumber += 1;
           saveProfile();
-        } else {
+        } else if (circuitState.lapNumber === 0) {
           audio.playChime(660, 990);
           showBanner("LAP 1 STARTED — GO!");
+          circuitState.lapNumber = 1;
+        } else {
+          showBanner("LAP INVALID — RESTARTED");
         }
 
-        circuitState.lapNumber += 1;
         circuitState.lapTime = 0;
         circuitState.sectorStartTime = 0;
         circuitState.sectorIdx = 0;
         if (lapNumEl) lapNumEl.textContent = `LAP ${circuitState.lapNumber}`;
-        setTimeout(() => {
-          if (circuitState.lapTime < 2.2) resetSectorPills();
+        if (window._sectorResetTimer) clearTimeout(window._sectorResetTimer);
+        window._sectorResetTimer = setTimeout(() => {
+          window._sectorResetTimer = null;
+          if (circuitState.lapTime < 2.2 && !modalPaused) resetSectorPills();
         }, 1800);
       }
 
@@ -7995,7 +8074,7 @@
   let wasLookingBack = false;
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || garageOpen || mapOpen) return;
+    if (e.pointerType !== "mouse" || e.button !== 0 || garageOpen || mapOpen || speedoOpen || guiOpen || pitOpen || hudEditMode) return;
     isMouseLooking = true;
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
@@ -8068,7 +8147,7 @@
       }
     }
 
-    const lookBackActive = !mapOpen && (Boolean(keys.KeyK) || Boolean(ext.lookBack));
+    const lookBackActive = !mapOpen && !garageOpen && !speedoOpen && !guiOpen && !pitOpen && !hudEditMode && (Boolean(keys.KeyK) || Boolean(ext.lookBack));
     const lookBackToggled = lookBackActive !== wasLookingBack;
     wasLookingBack = lookBackActive;
 
@@ -8520,14 +8599,21 @@
     rearSlip: 0,
   };
 
+  let _simDtStep = 0.016;
   function sampleAdvancedTelemetry(vLong, spdDisplay) {
     const absMs = Math.abs(vLong);
     const kmh = absMs * 3.6;
-    const t100 = activeSpeedUnit === "MPH" ? 96.56 : 100.0;
-    const t200 = activeSpeedUnit === "MPH" ? 193.12 : 200.0;
-    const t300 = activeSpeedUnit === "MPH" ? 289.68 : 300.0;
+    const t100 = activeSpeedUnit === "MPH" ? 96.56 : activeSpeedUnit === "KTS" ? 111.12 : 100.0;
+    const t200 = activeSpeedUnit === "MPH" ? 193.12 : activeSpeedUnit === "KTS" ? 222.24 : 200.0;
+    const t300 = activeSpeedUnit === "MPH" ? 289.68 : activeSpeedUnit === "KTS" ? 333.36 : 300.0;
     const nowSec = performance.now() * 0.001;
+    const dtScale = THREE.MathUtils.clamp(_simDtStep * 60, 0.1, 3.0);
 
+    if (launchState.peakUnit && launchState.peakUnit !== activeSpeedUnit) {
+      const conv = getSpeedUnitMult(activeSpeedUnit) / getSpeedUnitMult(launchState.peakUnit);
+      launchState.peakSpeed *= conv;
+    }
+    launchState.peakUnit = activeSpeedUnit;
     if (spdDisplay > launchState.peakSpeed) launchState.peakSpeed = spdDisplay;
     const latG = THREE.MathUtils.clamp((car.accelLat || 0) / 9.81, -2.5, 2.5);
     const longG = THREE.MathUtils.clamp((car.accelLong || 0) / 9.81, -2.5, 2.5);
@@ -8537,22 +8623,20 @@
     if (kmh < 1.5) {
       launchState.armed = true;
       launchState.running = false;
+      launchState.got100 = false;
     } else if (launchState.armed && !launchState.running && kmh >= 2.2) {
       launchState.running = true;
       launchState.armed = false;
+      launchState.got100 = false;
       launchState.startTime = nowSec;
       launchState.split200 = null;
       launchState.split300 = null;
     } else if (launchState.running) {
       const el = nowSec - launchState.startTime;
-      if (kmh >= t100 && (launchState.lastSec === null || el < 15.0)) {
-        if (launchState.split200 === null && launchState.lastSec === null) {
-          launchState.lastSec = el;
-          if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
-        } else if (nowSec - launchState.startTime < 15.0 && kmh < t100 + 25) {
-          launchState.lastSec = el;
-          if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
-        }
+      if (kmh >= t100 && !launchState.got100) {
+        launchState.got100 = true;
+        launchState.lastSec = el;
+        if (launchState.bestSec === null || el < launchState.bestSec) launchState.bestSec = el;
       }
       if (kmh >= t200 && launchState.split200 === null) launchState.split200 = el;
       if (kmh >= t300 && launchState.split300 === null) {
@@ -8566,25 +8650,26 @@
     const slip = THREE.MathUtils.clamp(car.slipAmount || 0, 0, 1);
     const wetCool = (car.tireWetness || 0) * 0.25;
     const airCool = 0.014 + Math.min(0.06, kmh * 0.00012) + wetCool * 0.05;
+    // Right turn (latG > 0) loads outside LEFT tires (0, 2); left turn (latG < 0) loads outside RIGHT tires (1, 3)
     const wheelLoad = [
-      Math.max(0.2, 0.5 - longG * 0.22 - latG * 0.24),
       Math.max(0.2, 0.5 - longG * 0.22 + latG * 0.24),
-      Math.max(0.2, 0.5 + longG * 0.22 - latG * 0.24),
+      Math.max(0.2, 0.5 - longG * 0.22 - latG * 0.24),
       Math.max(0.2, 0.5 + longG * 0.22 + latG * 0.24),
+      Math.max(0.2, 0.5 + longG * 0.22 - latG * 0.24),
     ];
     for (let i = 0; i < 4; i++) {
       const isRear = i >= 2;
       const heatIn = (kmh * 0.0018 + Math.abs(latG) * 0.35 + slip * (isRear ? 1.45 : 0.65) + (car.drifting && isRear ? 0.85 : 0)) * wheelLoad[i];
       const amb = 44 - wetCool * 16;
       thermalState.tireTemp[i] = THREE.MathUtils.clamp(
-        thermalState.tireTemp[i] + heatIn * 0.28 - (thermalState.tireTemp[i] - amb) * airCool * 0.22,
+        thermalState.tireTemp[i] + (heatIn * 0.28 - (thermalState.tireTemp[i] - amb) * airCool * 0.22) * dtScale,
         32,
         122
       );
     }
     const brkHeat = (car.brakePedal || 0) * Math.min(1.8, kmh / 120) * 14.0;
     thermalState.brakeTemp = THREE.MathUtils.clamp(
-      thermalState.brakeTemp + brkHeat - (thermalState.brakeTemp - 72) * (0.015 + Math.min(0.06, kmh * 0.00018)),
+      thermalState.brakeTemp + (brkHeat - (thermalState.brakeTemp - 72) * (0.015 + Math.min(0.06, kmh * 0.00018))) * dtScale,
       65,
       890
     );
@@ -8613,6 +8698,70 @@
   const speedUnitLabelEl = document.getElementById("speed-unit-label");
   const speedoModal = document.getElementById("speedo-modal");
 
+  let trapFlashAlpha = 0;
+  const _comboPillEl = document.getElementById("combo-pill");
+  function updateGameplayEvents(dt) {
+    if (trapFlashAlpha > 0) trapFlashAlpha = Math.max(0, trapFlashAlpha - dt * 3.8);
+    if (typeof car === "undefined" || typeof activeSpec === "undefined") return;
+    if (!activeSpec.isAircraft) {
+      const kmhNow = Math.hypot(car.vx, car.vz) * 3.6;
+      // 1) Speed Trap Radar Cameras (with altitude guard so elevated decks don't falsely trigger)
+      if (world.speedTraps && kmhNow >= 80) {
+        for (let ti = 0; ti < world.speedTraps.length; ti++) {
+          const st = world.speedTraps[ti];
+          if (st.cooldown <= 0 && Math.abs(car.y) < 10 && Math.hypot(car.x - st.x, car.z - st.z) < 22) {
+            st.cooldown = 6.5;
+            st.flashTimer = 0.28;
+            trapFlashAlpha = 0.55;
+            const spdInt = Math.round(kmhNow);
+            const recs = profileStore.speedTrapRecords || (profileStore.speedTrapRecords = {});
+            const prevBest = recs[st.id] || 0;
+            const isRec = spdInt > prevBest;
+            if (isRec) {
+              recs[st.id] = spdInt;
+              saveProfile();
+            }
+            audio.playChime(isRec ? 1046 : 784, isRec ? 1396 : 987);
+            showBanner(`📸 ${st.name}: ${spdInt} KM/H${isRec ? " — NEW RECORD!" : ` (BEST ${prevBest})`}`);
+            break;
+          }
+        }
+      }
+      // 2) Interactive Gas / EV Service Hubs (real dt, altitude guard, cools thermalState.tireTemp)
+      car._hubCooldown = Math.max(0, (car._hubCooldown || 0) - dt);
+      if (world.serviceHubs && kmhNow < 14 && car._hubCooldown <= 0 && Math.abs(car.y) < 8) {
+        for (let hi = 0; hi < world.serviceHubs.length; hi++) {
+          const hub = world.serviceHubs[hi];
+          if (Math.hypot(car.x - hub.x, car.z - hub.z) < hub.r) {
+            car._hubCooldown = 8.0;
+            car.nitro = 100;
+            for (let wi = 0; wi < 4; wi++) thermalState.tireTemp[wi] = 42;
+            thermalState.brakeTemp = Math.min(thermalState.brakeTemp, 95);
+            audio.playChime(659, 987);
+            showBanner(`⚡ ${hub.name}: NITRO 100% & TIRES COOLED!`);
+            break;
+          }
+        }
+      }
+      // 3) Live Drift Combo Score (uses real car.slipAmount & dt)
+      const isDriftingNow = car.grounded && kmhNow > 32 && (car.drifting || Math.abs(car.slipAmount || 0) > 0.22);
+      if (isDriftingNow) {
+        car._driftScore = (car._driftScore || 0) + kmhNow * 27 * dt;
+        car._driftHold = 1.4;
+      } else if ((car._driftHold || 0) > 0) {
+        car._driftHold -= dt;
+        if (car._driftHold <= 0) car._driftScore = 0;
+      }
+      if (_comboPillEl) {
+        const showDrift = (car._driftScore || 0) > 120 && (car._driftHold || 0) > 0;
+        _comboPillEl.classList.toggle("hidden", !showDrift);
+        if (showDrift) _comboPillEl.textContent = `🔥 DRIFT CHAIN: ${Math.round(car._driftScore).toLocaleString()} PTS`;
+      }
+    } else if (_comboPillEl) {
+      _comboPillEl.classList.add("hidden");
+    }
+  }
+
   function syncSpeedoUI() {
     const def = SPEEDO_STYLES.find((s) => s.id === activeSpeedoStyle) || SPEEDO_STYLES[0];
     if (speedoLabelEl) speedoLabelEl.textContent = def.label;
@@ -8639,70 +8788,7 @@
     speedoNeedsRedraw = true;
     hudCache.speed = -1;
     if (activeSpeedoStyle !== "modern" && typeof car !== "undefined" && typeof activeSpec !== "undefined") {
-      const comboPillEl = document.getElementById("combo-pill");
-    if (!activeSpec.isAircraft) {
-      const kmhNow = Math.hypot(car.vx, car.vz) * 3.6;
-      // 1) 8 Speed Trap Radar Cameras
-      if (world.speedTraps && kmhNow >= 80) {
-        for (let ti = 0; ti < world.speedTraps.length; ti++) {
-          const st = world.speedTraps[ti];
-          if (st.cooldown <= 0 && Math.hypot(car.x - st.x, car.z - st.z) < 22) {
-            st.cooldown = 6.5;
-            st.flashTimer = 0.28;
-            if (flashOverlay) {
-              flashOverlay.style.opacity = "0.45";
-              setTimeout(() => { flashOverlay.style.opacity = "0"; }, 90);
-            }
-            const spdInt = Math.round(kmhNow);
-            const recs = profileStore.speedTrapRecords || (profileStore.speedTrapRecords = {});
-            const prevBest = recs[st.id] || 0;
-            const isRec = spdInt > prevBest;
-            if (isRec) {
-              recs[st.id] = spdInt;
-              saveProfile();
-            }
-            audio.playChime(isRec ? 1046 : 784, isRec ? 1396 : 987);
-            showBanner(`📸 ${st.name}: ${spdInt} KM/H${isRec ? " — NEW RECORD!" : ` (BEST ${prevBest})`}`);
-            break;
-          }
-        }
-      }
-      // 2) Interactive Gas / EV Service Hubs
-      if (world.serviceHubs && kmhNow < 14) {
-        car._hubCooldown = Math.max(0, (car._hubCooldown || 0) - 0.016);
-        if (car._hubCooldown <= 0) {
-          for (let hi = 0; hi < world.serviceHubs.length; hi++) {
-            const hub = world.serviceHubs[hi];
-            if (Math.hypot(car.x - hub.x, car.z - hub.z) < hub.r) {
-              car._hubCooldown = 8.0;
-              car.nitro = 100;
-              if (car.tireTemp) car.tireTemp = car.tireTemp.map(() => 42);
-              audio.playChime(659, 987);
-              showBanner(`⚡ ${hub.name}: NITRO 100% & TIRES COOLED!`);
-              break;
-            }
-          }
-        }
-      }
-      // 3) Live Drift Combo Score
-      const isDriftingNow = car.grounded && kmhNow > 32 && Math.abs(car.slipAngle || 0) > 0.22;
-      if (isDriftingNow) {
-        car._driftScore = (car._driftScore || 0) + kmhNow * 0.45;
-        car._driftHold = 1.4;
-      } else if ((car._driftHold || 0) > 0) {
-        car._driftHold -= 0.016;
-        if (car._driftHold <= 0) car._driftScore = 0;
-      }
-      if (comboPillEl) {
-        const showDrift = (car._driftScore || 0) > 120 && (car._driftHold || 0) > 0;
-        comboPillEl.classList.toggle("hidden", !showDrift);
-        if (showDrift) comboPillEl.textContent = `🔥 DRIFT CHAIN: ${Math.round(car._driftScore).toLocaleString()} PTS`;
-      }
-    } else if (comboPillEl) {
-      comboPillEl.classList.add("hidden");
-    }
-
-    const unitMult = getSpeedUnitMult(activeSpeedUnit);
+      const unitMult = getSpeedUnitMult(activeSpeedUnit);
       const spd = Math.round(Math.hypot(car.vx || 0, car.vz || 0) * unitMult);
       const rpmMax = activeSpec.soundType === "ev" ? 15000 : 8000;
       const rpm = Math.round((car.rpm || 850) / 25) * 25;
@@ -8747,6 +8833,9 @@
     if (speedoOpen) {
       if (garageOpen) toggleGarage(false);
       if (mapOpen) toggleMap(false);
+      if (guiOpen) toggleGuiModal(false);
+      if (pitOpen) togglePitModal(false);
+      if (hudEditMode) toggleHudEditMode(false);
     }
     if (speedoModal) speedoModal.classList.toggle("hidden", !speedoOpen);
     syncSpeedoUI();
@@ -9268,7 +9357,7 @@
         }
       }
 
-      const bx = cx + THREE.MathUtils.clamp(latG / 2.0, -1, 1) * (r - 6);
+      const bx = cx + THREE.MathUtils.clamp(-latG / 2.0, -1, 1) * (r - 6);
       const by = cy + THREE.MathUtils.clamp(longG / 2.0, -1, 1) * (r - 6);
       ctx.fillStyle = totalG > 1.35 ? "#ef4444" : totalG > 0.75 ? "#f59e0b" : "#38bdf8";
       ctx.shadowColor = ctx.fillStyle;
@@ -9432,8 +9521,8 @@
       ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
       ctx.fillRect(204, 322, 128, 12);
       ctx.fillStyle = "#38bdf8";
-      const sDot = 268 + steerNorm * 56;
-      ctx.fillRect(Math.min(268, sDot), 322, Math.abs(sDot - 268) + 4, 12);
+      const sDot = 268 - steerNorm * 56;
+      ctx.fillRect(Math.min(268, sDot) - 2, 322, Math.abs(sDot - 268) + 4, 12);
       ctx.fillStyle = "#94a3b8";
       ctx.font = "700 10px Segoe UI, sans-serif";
       ctx.fillText("STEER ANGLE", 268, 348);
@@ -9772,8 +9861,8 @@
       ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
       ctx.fillRect(190, 238, 104, 10);
       ctx.fillStyle = "#a855f7";
-      const stP = 242 + steerNorm * 46;
-      ctx.fillRect(Math.min(242, stP), 238, Math.abs(stP - 242) + 3, 10);
+      const stP = 242 - steerNorm * 46;
+      ctx.fillRect(Math.min(242, stP) - 1.5, 238, Math.abs(stP - 242) + 3, 10);
 
       // Pedal / Nitro Bars on right
       const pBars = [
@@ -9802,7 +9891,7 @@
       const cx = W * 0.5;
       const cy = 186;
       const R = 160;
-      const megaMax = unitLabel === "MPH" ? 400 : 640;
+      const megaMax = unitLabel === "MPH" ? 400 : unitLabel === "KTS" ? 360 : 640;
       const midMark = unitLabel === "MPH" ? 180 : 300;
       // Non-linear scale: 0..300 takes first 55%, 300..640 takes remaining 45% (classic Chiron/Jesko dial!)
       const mapMegaFrac = (v) =>
@@ -9896,7 +9985,7 @@
       ctx.fillText(`${unitLabel} · G${gear}`, cx, cy + 20);
 
       // Bottom 0-100 / 0-200 / 0-300 Multi-Milestone Acceleration Strip
-      const m1 = unitLabel === "MPH" ? "0-60" : "0-100";
+      const m1 = unitLabel === "MPH" ? "0-60" : unitLabel === "KTS" ? "0-60k" : "0-100";
       const m2 = unitLabel === "MPH" ? "0-120" : "0-200";
       const m3 = unitLabel === "MPH" ? "0-180" : "0-300";
       const fmtS = (v) => (v !== null ? `${v.toFixed(2)}s` : "--.--");
@@ -10231,7 +10320,7 @@
       ctx.fillStyle = "#bae6fd";
       ctx.font = "800 13px ui-monospace, monospace";
       ctx.fillText(
-        `0-100: ${fmtH(launchState.lastSec)}   0-200: ${fmtH(launchState.split200)}   0-300: ${fmtH(launchState.split300)}`,
+        `${activeSpeedUnit === "MPH" ? "0-60" : activeSpeedUnit === "KTS" ? "0-60k" : "0-100"}: ${fmtH(launchState.lastSec)}   ${activeSpeedUnit === "MPH" ? "0-120" : activeSpeedUnit === "KTS" ? "0-120k" : "0-200"}: ${fmtH(launchState.split200)}   ${activeSpeedUnit === "MPH" ? "0-180" : activeSpeedUnit === "KTS" ? "0-180k" : "0-300"}: ${fmtH(launchState.split300)}`,
         cx,
         339
       );
@@ -10520,7 +10609,7 @@
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "800 12px ui-monospace, monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`0-100: ${fmtE(launchState.lastSec)}   0-200: ${fmtE(launchState.split200)}   0-300: ${fmtE(launchState.split300)}   SLIP: ${Math.round(thermalState.rearSlip * 100)}%`, W * 0.5, 350);
+      ctx.fillText(`${activeSpeedUnit === "MPH" ? "0-60" : activeSpeedUnit === "KTS" ? "0-60k" : "0-100"}: ${fmtE(launchState.lastSec)}   ${activeSpeedUnit === "MPH" ? "0-120" : activeSpeedUnit === "KTS" ? "0-120k" : "0-200"}: ${fmtE(launchState.split200)}   ${activeSpeedUnit === "MPH" ? "0-180" : activeSpeedUnit === "KTS" ? "0-180k" : "0-300"}: ${fmtE(launchState.split300)}   SLIP: ${Math.round(thermalState.rearSlip * 100)}%`, W * 0.5, 350);
     } else if (activeSpeedoStyle === "airint") {
       // 18) SKYCUB SIX-PACK (AIRPLANE · INTERMEDIATE) — Classic Aviation Airspeed, Horizon & Altimeter Cluster
       const fl = car.flight;
@@ -11256,10 +11345,10 @@
       nitroText.textContent = `${nitroInt}%`;
     }
 
-    sampleAdvancedTelemetry(vLong, spd);
+    if (!modalPaused) sampleAdvancedTelemetry(vLong, spd);
     if (activeSpeedoStyle !== "modern") {
       const isAdv = ADVANCED_SPEEDO_SET.has(activeSpeedoStyle);
-      const sKey = `${activeSpeedoStyle}:${activeSpeedUnit}:${spd}:${rpm}:${car.gear}:${nitroInt}:${car.aeroMode}:${car.drifting}:${car.absActive}:${car.tcsActive}`;
+      const sKey = `${activeSpeedoStyle}:${activeSpeedUnit}:${spd}:${rpm}:${car.gear}:${nitroInt}:${car.aeroMode}:${car.drifting}:${car.absActive}:${car.tcsActive}:${Math.round(car.downforceKg || 0)}`;
       if (
         speedoNeedsRedraw ||
         (isAdv && frameCounter % 2 === 0) ||
@@ -11387,7 +11476,7 @@
         zoneEl.textContent = zName;
       }
 
-      drawMinimap();
+      if (!profileStore.guiConfig || !profileStore.guiConfig.vis || profileStore.guiConfig.vis.minimap !== false) drawMinimap();
       if (mapOpen) drawFullMap();
     }
   }
@@ -11559,7 +11648,11 @@
     profileStore.tireCompound = tc.id;
     car.vx = 0;
     car.vz = 0;
+    car.yawRate = 0;
+    car.reverseHoldTimer = 0;
     car.tireHealth = [1, 1, 1, 1];
+    for (let wi = 0; wi < 4; wi++) thermalState.tireTemp[wi] = 42;
+    thermalState.brakeTemp = 72;
     car.tireWarnStage = 0;
     car.tireGrassDebris = 0;
     for (let i = 0; i < wheelDebrisGroups.length; i++) wheelDebrisGroups[i].visible = false;
@@ -11579,6 +11672,7 @@
       if (mapOpen) toggleMap(false);
       if (speedoOpen) toggleSpeedoModal(false);
       if (guiOpen) toggleGuiModal(false);
+      if (hudEditMode) toggleHudEditMode(false);
       pendingPitCompound = profileStore.tireCompound || "medium";
       const ttl = document.getElementById("pit-garage-title");
       if (ttl && garageTitle) ttl.textContent = garageTitle;
@@ -11733,6 +11827,7 @@
       if (garageOpen) toggleGarage(false);
       if (mapOpen) toggleMap(false);
       if (speedoOpen) toggleSpeedoModal(false);
+      if (pitOpen) togglePitModal(false);
       applyGuiConfig();
     }
     if (guiModal) guiModal.classList.toggle("hidden", !guiOpen);
@@ -11740,7 +11835,13 @@
 
   function toggleHudEditMode(forceState = null) {
     hudEditMode = forceState !== null ? forceState : !hudEditMode;
-    if (hudEditMode && guiOpen) toggleGuiModal(false);
+    if (hudEditMode) {
+      if (guiOpen) toggleGuiModal(false);
+      if (garageOpen) toggleGarage(false);
+      if (mapOpen) toggleMap(false);
+      if (speedoOpen) toggleSpeedoModal(false);
+      if (pitOpen) togglePitModal(false);
+    }
     document.body.classList.toggle("hud-edit-mode", hudEditMode);
     if (hudEditBar) hudEditBar.classList.toggle("hidden", !hudEditMode);
     if (hudEditMode) showBanner("DRAG ANY HUD PANEL TO MOVE");
@@ -11768,7 +11869,7 @@
     });
 
     window.addEventListener("pointermove", (e) => {
-      if (!activeDrag || !hudEditMode) return;
+      if (!activeDrag || !hudEditMode || e.pointerId !== activeDrag.pointerId) return;
       const nx = THREE.MathUtils.clamp(activeDrag.baseX + (e.clientX - activeDrag.startX), -window.innerWidth * 0.85, window.innerWidth * 0.85);
       const ny = THREE.MathUtils.clamp(activeDrag.baseY + (e.clientY - activeDrag.startY), -window.innerHeight * 0.85, window.innerHeight * 0.85);
       activeDrag.el.style.setProperty("--drag-x", `${Math.round(nx)}px`);
@@ -11776,8 +11877,8 @@
       profileStore.guiConfig.positions[activeDrag.id] = { x: Math.round(nx), y: Math.round(ny) };
     });
 
-    const endDrag = () => {
-      if (!activeDrag) return;
+    const endDrag = (e) => {
+      if (!activeDrag || (e && e.pointerId !== undefined && e.pointerId !== activeDrag.pointerId)) return;
       activeDrag.el.classList.remove("hud-dragging");
       activeDrag = null;
       saveProfile();
@@ -11859,8 +11960,10 @@
       if (!fn) return;
       const keepPos = profileStore.guiConfig.positions || {};
       profileStore.guiConfig = { ...fn(), positions: btn.dataset.guiPreset === "default" ? {} : keepPos };
-      if (btn.dataset.guiPreset === "proracing") setSpeedoStyle("tracklab", false);
-      else if (btn.dataset.guiPreset === "minimal" || btn.dataset.guiPreset === "cinematic") setSpeedoStyle("minimal", false);
+      if (!activeSpec.isAircraft) {
+        if (btn.dataset.guiPreset === "proracing") setSpeedoStyle("tracklab", false);
+        else if (btn.dataset.guiPreset === "minimal" || btn.dataset.guiPreset === "cinematic") setSpeedoStyle("minimal", false);
+      }
       saveProfile();
       applyGuiConfig();
       showBanner(`GUI PRESET: ${btn.textContent.toUpperCase()}`);
@@ -11942,11 +12045,13 @@
     renderer.setSize(w, h);
 
     const rt = RT_PRESETS[rtLevelIdx];
-    const activeReflScale = rt.enabled ? (controls && controls.isTouchDevice ? Math.min(0.5, rt.planarScale) : rt.planarScale) : 0.36;
-    reflTarget.setSize(
-      Math.max(256, Math.floor(w * activeReflScale)),
-      Math.max(256, Math.floor(h * activeReflScale))
-    );
+    if (rt.enabled && rt.planarScale > 0) {
+      const activeReflScale = (controls && controls.isTouchDevice ? Math.min(0.5, rt.planarScale) : rt.planarScale) * Math.min(1, dynScale);
+      reflTarget.setSize(
+        Math.max(256, Math.floor(w * activeReflScale)),
+        Math.max(256, Math.floor(h * activeReflScale))
+      );
+    }
     renderer.getDrawingBufferSize(drawingBufferSize);
     postProcess.resize(drawingBufferSize.x, drawingBufferSize.y);
     world.setRoadUniform("uResolution", drawingBufferSize);
@@ -12064,7 +12169,8 @@
     const rawDt = clock.getDelta();
     const dt = Math.min(rawDt, 0.05);
     elapsed += dt;
-    updateFpsAndScaler(Math.max(0.001, rawDt));
+    _simDtStep = dt;
+    updateFpsAndScaler(THREE.MathUtils.clamp(rawDt, 0.001, 0.25));
 
     if (controls) controls.poll(dt);
 
@@ -12108,6 +12214,7 @@
       usingNitro = phys.usingNitro;
       updateGPS(dt, elapsed);
       updateCircuitTiming(dt);
+      updateGameplayEvents(dt);
       updateSparks(dt);
       updateDroplets(dt);
     } else {
@@ -12119,7 +12226,8 @@
     camera.updateMatrixWorld();
 
     const flash = world.updateWeather(dt, weather, camera.position, car, car.inTunnel, () => audio.playThunder());
-    flashOverlay.style.opacity = car.inTunnel ? "0" : (flash * 0.65).toFixed(3);
+    const _combinedFlash = car.inTunnel ? trapFlashAlpha : Math.max(flash * 0.65, trapFlashAlpha);
+    flashOverlay.style.opacity = _combinedFlash.toFixed(3);
 
     renderRTPasses();
     updateHUD(vLong);
@@ -12153,10 +12261,11 @@
     const shadowStep = rt.shadowStep > 0
       ? Math.max(baseShadowStep, fpsMode === "MAX" || adaptivePerfTier >= 2 ? 3 : baseShadowStep)
       : 0;
-    const carMovedForShadow = Math.hypot(car.x - lastShadowX, car.z - lastShadowZ) > 0.2;
-    if (rt.shadows && shadowStep > 0 && frameCounter % shadowStep === 0 && (carMovedForShadow || frameCounter % 4 === 0)) {
+    const carMovedForShadow = Math.hypot(car.x - lastShadowX, car.z - lastShadowZ) > 0.2 || Math.abs(car.y - (window._lastShadowY || 0)) > 0.4;
+    if (rt.shadows && shadowStep > 0 && frameCounter % shadowStep === 0 && (carMovedForShadow || frameCounter % (shadowStep * 4) === 0 || (shadowStep === 3 && frameCounter % 6 === 0))) {
       lastShadowX = car.x;
       lastShadowZ = car.z;
+      window._lastShadowY = car.y;
       renderer.shadowMap.needsUpdate = true;
     }
 
