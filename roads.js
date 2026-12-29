@@ -1091,7 +1091,7 @@ window.HorizonRoads = (() => {
       const rx = s.x + s.rx * s.rightOff;
       const rz = s.z + s.rz * s.rightOff;
 
-      const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : (cfg.kind === "tunnel" ? smooth01(-s.y / 0.5) : 0);
+      const elevBlend = s.y >= 0 ? smooth01(s.y / 0.5) : (s.y < -0.05 ? smooth01(-s.y / 0.5) : 0);
       const yOff = THREE.MathUtils.lerp(groundRibbonY, elevRibbonY, elevBlend);
 
       const curW = Math.max(0.05, s.leftOff + s.rightOff);

@@ -7986,7 +7986,8 @@
         if (window._sectorResetTimer) clearTimeout(window._sectorResetTimer);
         window._sectorResetTimer = setTimeout(() => {
           window._sectorResetTimer = null;
-          if (circuitState.lapTime < 2.2 && !modalPaused) resetSectorPills();
+          const _tPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode || pitOpen;
+          if (circuitState.lapTime < 2.2 && !_tPaused) resetSectorPills();
         }, 1800);
       }
 
@@ -11345,7 +11346,8 @@
       nitroText.textContent = `${nitroInt}%`;
     }
 
-    if (!modalPaused) sampleAdvancedTelemetry(vLong, spd);
+    const _hudPaused = garageOpen || mapOpen || speedoOpen || guiOpen || hudEditMode || pitOpen;
+    if (!_hudPaused) sampleAdvancedTelemetry(vLong, spd);
     if (activeSpeedoStyle !== "modern") {
       const isAdv = ADVANCED_SPEEDO_SET.has(activeSpeedoStyle);
       const sKey = `${activeSpeedoStyle}:${activeSpeedUnit}:${spd}:${rpm}:${car.gear}:${nitroInt}:${car.aeroMode}:${car.drifting}:${car.absActive}:${car.tcsActive}:${Math.round(car.downforceKg || 0)}`;
