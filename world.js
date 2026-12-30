@@ -6893,6 +6893,14 @@ window.HorizonWorld = (() => {
       [7672, 332], [7708, 604], [7754, 985], [7794, 1282],
       [7740, 2256], [8068, 2256], [8244, -1334],
     ];
+    // Reserved hero pads for photo-1.jpg 3D architectural landmark catalog
+    const _photoHeroKeepouts = [
+      [44, -52, 18], [-42, -52, 18], [44, -118, 18], [-42, -124, 18],
+      [36, 40, 14], [76, 68, 20], [122, 68, 20], [-195, 62, 20], [122, -56, 18],
+      [-160, 1080, 22], [1560, -1090, 22], [165, 1060, 22], [1380, -160, 20],
+      [-735, 150, 22], [-210, -1260, 24], [-2380, -180, 26], [8120, 2060, 22],
+      [2860, 2860, 22], [3160, 2840, 16],
+    ];
     function isClearOfRoadsAndWater(cx, cz, hw, hd) {
       // Strictly inside island land with >= 4.5m seawall clearance (no buildings hanging over water!)
       const edgePad = 4.5;
@@ -6911,6 +6919,10 @@ window.HorizonWorld = (() => {
       // Clear HK MTR stations, Westport cranes/containers, Emerald lighthouse & TST Clock Tower
       for (let m = 0; m < _hkMtrKeepouts.length; m++) {
         if (Math.hypot(cx - _hkMtrKeepouts[m][0], cz - _hkMtrKeepouts[m][1]) < Math.max(hw, hd) + 12.0) return false;
+      }
+      for (let hp = 0; hp < _photoHeroKeepouts.length; hp++) {
+        const kp = _photoHeroKeepouts[hp];
+        if (Math.hypot(cx - kp[0], cz - kp[1]) < Math.max(hw, hd) + kp[2]) return false;
       }
       if (cx + hw > -2315 && cx - hw < -2155 && cz + hd > 95 && cz - hd < 195) return false;  // Westport Cranes & Containers
       if (cx + hw > 4350 && cx - hw < 4410 && cz + hd > 3930 && cz - hd < 3990) return false; // Emerald Lighthouse
@@ -8842,6 +8854,354 @@ window.HorizonWorld = (() => {
       addWaterTower(240, -1240);          // Pinecrest Industrial Water Tower
       addArtDecoCinema(-970, 110, Math.PI / 2); // Kuroshio Neon Cinema
       addHospital(8250, 880, -Math.PI / 2);     // HK Kowloon Hospital
+
+      // =====================================================================
+      const freezeStatic = (obj) => { obj.updateMatrixWorld(true); obj.traverse((c) => { c.matrixAutoUpdate = false; }); };
+      // PHOTO-1.JPG ARCHITECTURAL CATALOG: 11 BESPOKE SCULPTED 3D ARCHETYPES
+      // =====================================================================
+      const mEcoGreen = new THREE.MeshStandardMaterial({ color: 0x3f8f3b, roughness: 0.85 });
+      const mTealRoof = new THREE.MeshStandardMaterial({ color: 0x3f7b7d, metalness: 0.25, roughness: 0.55 });
+      const mSlateGlass = new THREE.MeshStandardMaterial({ color: 0x385872, metalness: 0.72, roughness: 0.14, emissive: 0x0f2537, emissiveIntensity: 0.22 });
+      const mWarmStone = new THREE.MeshStandardMaterial({ color: 0xd8cab4, roughness: 0.68 });
+      const mAwningGreen = new THREE.MeshStandardMaterial({ color: 0x1e6f4f, roughness: 0.68 });
+      const mSolar = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.68, roughness: 0.22 });
+      const mConcrete = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82 });
+      const mYellowHeli = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45, roughness: 0.5 });
+
+      // Row 1 #1 — Diagrid Glass Skyscraper
+      function addDiagridTower(x, z, rotY = 0, h = 82) {
+        const g = new THREE.Group();
+        const w = 22, d = 20;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 5.5, d + 2), mDark);
+        base.position.y = 2.75; g.add(base);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mSlateGlass);
+        core.position.y = h * 0.5; core.castShadow = true; g.add(core);
+        // Vertical corner steel ribs
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(1.1, h + 1.5, 1.1), mSteel);
+          rib.position.set(sx * w * 0.5, h * 0.5, sz * d * 0.5); g.add(rib);
+        });
+        // Real 3D diagonal steel X-brace diagrid lattice across all 4 walls
+        const diagLen = Math.hypot(w, h * 0.32);
+        const diagAng = Math.atan2(w, h * 0.32);
+        for (let b = 0; b < 3; b++) {
+          const by = 16 + b * (h * 0.28);
+          [-1, 1].forEach((side) => {
+            [-1, 1].forEach((dir) => {
+              const barZ = new THREE.Mesh(new THREE.BoxGeometry(0.55, diagLen, 0.72), mWhite);
+              barZ.position.set(0, by, side * (d * 0.5 + 0.15));
+              barZ.rotation.z = dir * diagAng;
+              g.add(barZ);
+              const barX = new THREE.Mesh(new THREE.BoxGeometry(0.72, diagLen, 0.55), mWhite);
+              barX.position.set(side * (w * 0.5 + 0.15), by, 0);
+              barX.rotation.x = dir * diagAng;
+              g.add(barX);
+            });
+            // Horizontal belt frame
+            const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.75, d + 1.2), mDark);
+            belt.position.y = by; g.add(belt);
+          });
+        }
+        // Crown parapet & stepped penthouse
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 1.6, d + 1.6), mSteel);
+        crown.position.y = h + 0.8; g.add(crown);
+        const pent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.52, 6.2, d * 0.52), mDark);
+        pent.position.y = h + 4.0; g.add(pent);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 14, 6), mSteel);
+        mast.position.set(0, h + 13.5, 0); g.add(mast);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, w * 0.5 + 1, d * 0.5 + 1, rotY, -2, h + 8, true);
+      }
+
+      // Row 1 #3 — Twisted Eco-Green Skyscraper with Helical White Ribbons & Sky Garden
+      function addTwistedEcoTower(x, z, rotY = 0, h = 68) {
+        const g = new THREE.Group();
+        const w = 18, d = 18;
+        const podium = new THREE.Mesh(new THREE.BoxGeometry(w + 3.5, 5.2, d + 3.5), mWarmStone);
+        podium.position.y = 2.6; g.add(podium);
+        const floors = Math.max(10, Math.floor(h / 4.2));
+        for (let f = 0; f < floors; f++) {
+          const t = f / (floors - 1);
+          const taper = 1.0 - 0.14 * Math.sin(t * Math.PI);
+          const ang = t * 1.15;
+          const fh = h / floors;
+          const fy = 4.6 + f * fh;
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(w * taper, fh * 0.68, d * taper), mSlateGlass);
+          slab.position.y = fy; slab.rotation.y = ang; slab.castShadow = f % 2 === 0; g.add(slab);
+          const ribbon = new THREE.Mesh(new THREE.BoxGeometry(w * taper + 1.1, 0.65, d * taper + 1.1), mWhite);
+          ribbon.position.y = fy + fh * 0.36; ribbon.rotation.y = ang; g.add(ribbon);
+          // Lush green terrace garden strip protruding around edges
+          if (f % 2 === 1) {
+            const green = new THREE.Mesh(new THREE.BoxGeometry(w * taper + 0.55, 0.85, d * taper * 0.38), mEcoGreen);
+            green.position.set(0, fy + fh * 0.52, d * taper * 0.32);
+            green.rotation.y = ang;
+            g.add(green);
+          }
+        }
+        const roofGarden = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 1.4, d * 0.82), mEcoGreen);
+        roofGarden.position.y = h + 4.0; roofGarden.rotation.y = 1.15; g.add(roofGarden);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addCircleCollider(x, z, 11.5, -2, h + 6, true);
+      }
+
+      // Row 1 #5 — Luxury Balcony Residential Tower with Rooftop Helipad
+      function addHelipadBalconyTower(x, z, rotY = 0, h = 62) {
+        const g = new THREE.Group();
+        const w = 20, d = 18;
+        const podium = new THREE.Mesh(new THREE.BoxGeometry(w + 3.0, 7.2, d + 3.0), mWarmStone);
+        podium.position.y = 3.6; g.add(podium);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(w - 1.4, h, d - 1.4), mCream);
+        core.position.y = h * 0.5; core.castShadow = true; g.add(core);
+        const step = 4.6;
+        for (let ly = 9.5; ly < h - 1.5; ly += step) {
+          // Wrap-around cantilevered 3D balcony slabs + dark glass railings
+          const bal = new THREE.Mesh(new THREE.BoxGeometry(w + 2.2, 0.42, d + 2.2), mWhite);
+          bal.position.y = ly; g.add(bal);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(w + 2.0, 0.95, d + 2.0), mGlass);
+          rail.position.y = ly + 0.65; g.add(rail);
+        }
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(1.4, h + 1.0, 1.4), mWarmStone);
+          col.position.set(sx * (w * 0.5 + 0.4), h * 0.5, sz * (d * 0.5 + 0.4)); g.add(col);
+        });
+        // Rooftop H Helipad deck
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 2.0, 1.2, d + 2.0), mDark);
+        roof.position.y = h + 0.6; g.add(roof);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.35, 6, 24), mYellowHeli);
+        ring.rotation.x = Math.PI / 2; ring.position.y = h + 1.25; g.add(ring);
+        [-2.0, 2.0].forEach((hx) => {
+          const hb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 4.8), mYellowHeli);
+          hb.position.set(hx, h + 1.26, 0); g.add(hb);
+        });
+        const hMid = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 0.65), mYellowHeli);
+        hMid.position.set(0, h + 1.26, 0); g.add(hMid);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, w * 0.5 + 1.2, d * 0.5 + 1.2, rotY, -2, h + 3, true);
+      }
+
+      // Row 1 #7 — Futuristic Curved Wing Skyscraper (sweeping white sculptural fins cradling blue glass)
+      function addCurvedWingTower(x, z, rotY = 0, h = 74) {
+        const g = new THREE.Group();
+        const w = 18, d = 16;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 4.5, 4.2, d + 4.5), mDark);
+        base.position.y = 2.1; g.add(base);
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.52, h * 0.94, 16), mSlateGlass);
+        core.position.y = h * 0.47; core.castShadow = true; g.add(core);
+        // Sculptural vertical white wing fins sweeping outward & tapering to twin curved crown blades
+        [-1, 1].forEach((side) => {
+          const segs = 12;
+          for (let s = 0; s < segs; s++) {
+            const t = s / (segs - 1);
+            const curveX = side * (w * 0.44 + Math.sin(t * Math.PI) * 3.4);
+            const finH = (h * 1.10) / segs + 0.5;
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(2.2, finH, d * (1.0 - 0.36 * t)), mWhite);
+            fin.position.set(curveX, 3.0 + t * h * 1.02, 0);
+            fin.rotation.z = side * Math.cos(t * Math.PI) * -0.18;
+            fin.castShadow = s % 2 === 0;
+            g.add(fin);
+          }
+          // Glowing cyan edge rib inside each wing fin
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(0.42, h * 0.96, 0.95), mBlueLight);
+          glow.position.set(side * (w * 0.48), h * 0.50, d * 0.38); g.add(glow);
+        });
+        // Horizontal glass-ribbon floors inside core
+        for (let fy = 9; fy < h - 4; fy += 8) {
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.47, w * 0.47, 0.55, 16), mWhite);
+          band.position.y = fy; g.add(band);
+        }
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addCircleCollider(x, z, 12.2, -2, h + 10, true);
+      }
+
+      // Row 2 #2 — Contemporary Flowing Curved White Museum
+      function addCurvedMuseum(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(34, 1.4, 28), mConcrete);
+        plinth.position.y = 0.7; g.add(plinth);
+        const glassDrum = new THREE.Mesh(new THREE.CylinderGeometry(12, 13, 10, 24), mGlass);
+        glassDrum.position.set(0, 5.8, 0); g.add(glassDrum);
+        [[0, 4.2, -3, 15.5, 4.2, 0], [-6, 8.8, 3, 13.5, 3.8, 0.6], [6, 12.6, -1, 11.5, 3.4, -0.5]].forEach(([rx, ry, rz, rad, th, tilt]) => {
+          const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.94, th, 24), mWhite);
+          ribbon.position.set(rx, ry, rz); ribbon.rotation.z = tilt * 0.08; ribbon.castShadow = true; g.add(ribbon);
+        });
+        const skyCap = new THREE.Mesh(domeGeo, mGlass);
+        skyCap.scale.set(16, 6.2, 16); skyCap.position.set(0, 14.0, 0); g.add(skyCap);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addCircleCollider(x, z, 16.5, -2, 18, true);
+      }
+
+      // Row 2 #3 — Classical Public Library with Colonnade, Pediment & Glass Atrium Skylight
+      function addPublicLibrary(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(30, 13, 22), mWarmStone);
+        body.position.y = 6.5; body.castShadow = true; g.add(body);
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(31.8, 1.4, 23.8), mWhite);
+        cornice.position.y = 13.2; g.add(cornice);
+        // Glass atrium roof skylight
+        const sky = new THREE.Mesh(gableRoofGeo, mGlass);
+        sky.scale.set(14, 5.2, 16); sky.position.y = 16.0; g.add(sky);
+        // Front column portico + pediment
+        for (let i = -3; i <= 3; i++) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 11.2, 10), mWhite);
+          col.position.set(i * 2.8, 5.6, 13.2); g.add(col);
+        }
+        const entab = new THREE.Mesh(new THREE.BoxGeometry(21, 1.6, 5.2), mWhite);
+        entab.position.set(0, 11.8, 12.6); g.add(entab);
+        const ped = new THREE.Mesh(gableRoofGeo, mWarmStone);
+        ped.scale.set(5.5, 4.0, 21.5); ped.rotation.y = Math.PI / 2; ped.position.set(0, 14.4, 12.6); g.add(ped);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, 15.8, 13.5, rotY, -2, 19, true);
+      }
+
+      // Row 2 #7 — Multi-Story Open Concrete Parking Garage with Rooftop Cars
+      function addParkingGarage(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const w = 30, d = 22, decks = 4, dh = 3.6;
+        for (let f = 0; f <= decks; f++) {
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.72, d), mConcrete);
+          slab.position.y = f * dh + 0.36; slab.castShadow = f === decks; g.add(slab);
+          if (f > 0) {
+            const paraF = new THREE.Mesh(new THREE.BoxGeometry(w, 1.05, 0.55), mWhite);
+            paraF.position.set(0, f * dh + 1.05, d * 0.5 - 0.25); g.add(paraF);
+            const paraB = paraF.clone(); paraB.position.z = -d * 0.5 + 0.25; g.add(paraB);
+          }
+        }
+        for (let cx = -13; cx <= 13; cx += 6.5) {
+          [-1, 1].forEach((sz) => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.95, decks * dh, 0.95), mConcrete);
+            col.position.set(cx, decks * dh * 0.5, sz * (d * 0.5 - 0.6)); g.add(col);
+          });
+        }
+        // Colorful parked rooftop cars
+        const carCols = [0xef4444, 0x3b82f6, 0xf8fafc, 0xf59e0b, 0x10b981, 0x334155];
+        for (let ci = 0; ci < 6; ci++) {
+          const cMat = new THREE.MeshStandardMaterial({ color: carCols[ci % carCols.length], roughness: 0.35, metalness: 0.45 });
+          const carBox = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 4.4), cMat);
+          carBox.position.set(-10 + ci * 4.0, decks * dh + 1.35, (ci % 2 === 0 ? -5.0 : 5.0)); g.add(carBox);
+        }
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, w * 0.5, d * 0.5, rotY, -2, decks * dh + 2.5, true);
+      }
+
+      // Row 3 #1 — Courtyard Apartment Block with Landscaped Center
+      function addCourtyardApartment(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const w = 32, d = 26, h = 18;
+        [[0, h * 0.5, -d * 0.36, w, h, 7.5], [0, h * 0.5, d * 0.36, w, h, 7.5], [-w * 0.38, h * 0.5, 0, 7.5, h, d - 14], [w * 0.38, h * 0.5, 0, 7.5, h, d - 14]].forEach(([px, py, pz, sx, sy, sz]) => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mCream);
+          wing.position.set(px, py, pz); wing.castShadow = true; g.add(wing);
+        });
+        for (let ly = 4.2; ly < h; ly += 4.2) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.45, d + 1.0), mWood);
+          band.position.y = ly; g.add(band);
+        }
+        const lawn = new THREE.Mesh(new THREE.BoxGeometry(w - 15, 0.6, d - 15), mEcoGreen);
+        lawn.position.y = 0.3; g.add(lawn);
+        const tree = new THREE.Mesh(new THREE.SphereGeometry(2.8, 10, 8), mEcoGreen);
+        tree.position.set(0, 4.4, 0); g.add(tree);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, w * 0.5, d * 0.5, rotY, -2, h + 1, true);
+      }
+
+      // Row 4 #2 — Warm Brick & Stone Corner Boutique Café with Striped Awnings
+      function addCornerCafe(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(18, 10.5, 16), mBrick);
+        body.position.y = 5.25; body.castShadow = true; g.add(body);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(18.6, 3.8, 16.6), mWarmStone);
+        base.position.y = 1.9; g.add(base);
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(19.2, 1.1, 17.2), mCream);
+        cornice.position.y = 10.6; g.add(cornice);
+        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(17.2, 2.5, 16.9), mGold);
+        glassBand.position.y = 2.0; g.add(glassBand);
+        const awnF = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.55, 2.4), mAwningGreen);
+        awnF.position.set(0, 3.8, 9.0); awnF.rotation.x = 0.25; g.add(awnF);
+        const awnS = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 13.0), mAwningGreen);
+        awnS.position.set(9.8, 3.8, 0); awnS.rotation.z = -0.25; g.add(awnS);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, 9.6, 8.6, rotY, -2, 12, true);
+      }
+
+      // Row 4 #6 — Historic Teal-Roof Train Station with Platform Canopy
+      function addHistoricTrainStation(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const main = new THREE.Mesh(new THREE.BoxGeometry(36, 10, 14), mCream);
+        main.position.y = 5.0; main.castShadow = true; g.add(main);
+        const roof = new THREE.Mesh(gableRoofGeo, mTealRoof);
+        roof.scale.set(16, 6.2, 38); roof.rotation.y = Math.PI / 2; roof.position.y = 12.8; g.add(roof);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(42, 0.65, 6.2), mTealRoof);
+        canopy.position.set(0, 5.2, 9.8); canopy.rotation.x = 0.14; g.add(canopy);
+        for (let i = -3; i <= 3; i++) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 5.2, 6), mDark);
+          post.position.set(i * 5.8, 2.6, 11.4); g.add(post);
+        }
+        const clockGable = new THREE.Mesh(new THREE.BoxGeometry(6.4, 14, 15.2), mCream);
+        clockGable.position.set(0, 7.0, 0); g.add(clockGable);
+        const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.4, 16), mGold);
+        clockFace.rotation.x = Math.PI / 2; clockFace.position.set(0, 11.2, 7.7); g.add(clockFace);
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, 19.5, 10.5, rotY, -2, 16, true);
+      }
+
+      // Row 4 #7 — Industrial Power Plant with Twin Smokestacks, Silos & Solar Roof
+      function addPowerPlant(x, z, rotY = 0) {
+        const g = new THREE.Group();
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 22), mConcrete);
+        hall.position.y = 7.0; hall.castShadow = true; g.add(hall);
+        // Rooftop solar panel array
+        for (let i = -2; i <= 2; i++) {
+          const sp = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 14), mSolar);
+          sp.position.set(i * 6.0, 15.2, 0); sp.rotation.x = 0.22; g.add(sp);
+        }
+        // Twin tall striped smokestacks
+        [-7, 7].forEach((sx) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 42, 12), mWhite);
+          st.position.set(sx, 21.0, -6); st.castShadow = true; g.add(st);
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.72, 3.2, 12), mRed);
+          band.position.set(sx, 36.0, -6); g.add(band);
+        });
+        // Cooling silos
+        [-14, 14].forEach((sx) => {
+          const silo = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 12, 16), mSteel);
+          silo.position.set(sx, 6.0, 13); g.add(silo);
+        });
+        g.position.set(x, 0, z); g.rotation.y = rotY;
+        freezeStatic(g); scene.add(g);
+        addOBB(x, z, 18.5, 16.5, rotY, -2, 42, true);
+      }
+
+      // Place photo-1.jpg showcase buildings in Metro Bay (visible immediately from spawn!)
+      addCurvedWingTower(44, -52, Math.PI, 74);
+      addTwistedEcoTower(-42, -52, 0, 68);
+      addDiagridTower(44, -118, 0, 82);
+      addHelipadBalconyTower(-42, -124, Math.PI / 2, 62);
+      addCornerCafe(36, 40, Math.PI);
+      addPublicLibrary(76, 68, 0);
+      addParkingGarage(122, 68, 0);
+      addCourtyardApartment(-195, 62, 0);
+      addCurvedMuseum(122, -56, 0);
+
+      // And across the rest of the 16-island open world + Hong Kong
+      addCurvedWingTower(-160, 1080, 0, 96);
+      addTwistedEcoTower(1560, -1090, 0, 88);
+      addDiagridTower(165, 1060, 0, 108);
+      addHelipadBalconyTower(1380, -160, 0, 74);
+      addParkingGarage(-735, 150, 0);
+      addHistoricTrainStation(-210, -1260, 0);
+      addPowerPlant(-2380, -180, 0);
+      addCurvedMuseum(8120, 2060, Math.PI / 2);
+      addCourtyardApartment(2860, 2860, 0);
+      addCornerCafe(3160, 2840, 0);
     })();
     neonBatches.forEach((b, idx) => buildInstanced(unitBoxGeo, neonMaterials[idx], b, false, false));
 
