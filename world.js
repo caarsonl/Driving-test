@@ -1190,6 +1190,44 @@ window.HorizonWorld = (() => {
 
   let _activeEmissiveCtx = null;
   let _activeRoughCtx = null;
+  let _activeHeightCtx = null;
+
+  // Fast tangent-space Sobel normal map generator from 2D height canvas (true 3D window/mullion relief)
+  function heightCanvasToNormalMap(heightCanvas, strength = 2.6) {
+    const w = heightCanvas.width;
+    const h = heightCanvas.height;
+    const srcCtx = heightCanvas.getContext("2d");
+    const srcData = srcCtx.getImageData(0, 0, w, h).data;
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = w;
+    outCanvas.height = h;
+    const outCtx = outCanvas.getContext("2d");
+    const outImg = outCtx.createImageData(w, h);
+    const dst = outImg.data;
+    const sampleH = (px, py) => {
+      const wx = ((px % w) + w) % w;
+      const wy = ((py % h) + h) % h;
+      return srcData[(wy * w + wx) * 4] / 255.0;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const tl = sampleH(x - 1, y - 1), tc = sampleH(x, y - 1), tr = sampleH(x + 1, y - 1);
+        const ml = sampleH(x - 1, y),                             mr = sampleH(x + 1, y);
+        const bl = sampleH(x - 1, y + 1), bc = sampleH(x, y + 1), br = sampleH(x + 1, y + 1);
+        const dx = (tr + 2 * mr + br - (tl + 2 * ml + bl)) * strength;
+        const dy = (bl + 2 * bc + br - (tl + 2 * tc + tr)) * strength;
+        const dz = 1.0;
+        const invL = 1.0 / Math.hypot(dx, dy, dz);
+        const i = (y * w + x) * 4;
+        dst[i] = Math.round((-dx * invL * 0.5 + 0.5) * 255);
+        dst[i + 1] = Math.round((dy * invL * 0.5 + 0.5) * 255);
+        dst[i + 2] = Math.round((dz * invL * 0.5 + 0.5) * 255);
+        dst[i + 3] = 255;
+      }
+    }
+    outCtx.putImageData(outImg, 0, 0);
+    return configureSmoothTexture(new THREE.CanvasTexture(outCanvas));
+  }
 
   function drawDetailedWindow(ctx, x, y, w, h, lit, warmHex, darkHex, mullion = true) {
     if (lit && _activeEmissiveCtx) {
@@ -1210,6 +1248,25 @@ window.HorizonWorld = (() => {
       }
       _activeRoughCtx.fillStyle = "#cccccc";
       _activeRoughCtx.fillRect(x - 4, y + h + 1, w + 8, 5);
+    }
+    if (_activeHeightCtx) {
+      // Deeply recessed window cavity (dark), raised outer casing & mullion (bright), protruding sill (max)
+      _activeHeightCtx.fillStyle = "#3a3a3a";
+      _activeHeightCtx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      _activeHeightCtx.fillStyle = "#242424";
+      _activeHeightCtx.fillRect(x, y, w, h);
+      _activeHeightCtx.strokeStyle = "#e8e8e8";
+      _activeHeightCtx.lineWidth = 3.0;
+      _activeHeightCtx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+      if (mullion) {
+        _activeHeightCtx.fillStyle = "#e6e6e6";
+        _activeHeightCtx.fillRect(x + w * 0.5 - 1.5, y, 3, h);
+      }
+      // Projecting architectural sill lip & drop shadow groove underneath
+      _activeHeightCtx.fillStyle = "#ffffff";
+      _activeHeightCtx.fillRect(x - 4, y + h + 1, w + 8, 4.5);
+      _activeHeightCtx.fillStyle = "#555555";
+      _activeHeightCtx.fillRect(x - 3, y + h + 5.5, w + 6, 3.0);
     }
     ctx.fillStyle = "rgba(8, 12, 18, 0.45)";
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
@@ -1303,6 +1360,25 @@ window.HorizonWorld = (() => {
         : "#c2c2c2";
     rCtx.fillRect(0, 0, 512, 1024);
     _activeRoughCtx = rCtx;
+
+    const hc = document.createElement("canvas");
+    hc.width = 256;
+    hc.height = 512;
+    const hCtx = hc.getContext("2d");
+    hCtx.scale(0.5, 0.5);
+    hCtx.fillStyle = "#b8b8b8";
+    hCtx.fillRect(0, 0, 512, 1024);
+    // Subtle crisp horizontal floor slab bands & vertical seam ribs so bare wall panels read as 3D
+    hCtx.fillStyle = "#d8d8d8";
+    const bandStep = style === "glass" || style === "hk_commercial" ? 42 : style === "artdeco" ? 64 : 48;
+    for (let by = 0; by < 1024; by += bandStep) {
+      hCtx.fillRect(0, by, 512, 6);
+    }
+    hCtx.fillStyle = "#989898";
+    for (let by = 6; by < 1024; by += bandStep) {
+      hCtx.fillRect(0, by, 512, 2);
+    }
+    _activeHeightCtx = hCtx;
 
     if (style === "glass") {
       const bg = ctx.createLinearGradient(0, 0, 0, 1024);
@@ -1895,10 +1971,13 @@ window.HorizonWorld = (() => {
 
     _activeEmissiveCtx = null;
     _activeRoughCtx = null;
+    _activeHeightCtx = null;
+    const isGlassStyle = style === "glass" || style === "cyber" || style === "obsidian" || style === "futurist_white" || style === "hk_commercial";
     return {
       map: configureSmoothTexture(new THREE.CanvasTexture(c)),
       emissiveMap: configureSmoothTexture(new THREE.CanvasTexture(ec)),
       roughnessMap: configureSmoothTexture(new THREE.CanvasTexture(rc)),
+      normalMap: heightCanvasToNormalMap(hc, isGlassStyle ? 2.4 : 3.2),
     };
   }
 
@@ -6935,17 +7014,72 @@ window.HorizonWorld = (() => {
     const buildingMaterials = [];
     const facadeMats = {};
     facadeStyles.forEach((st) => {
-      const { map, emissiveMap, roughnessMap } = createFacadeTexture(st);
-      const isGlass = st === "glass" || st === "cyber" || st === "solara" || st === "obsidian" || st === "futurist_white" || st === "modern_terrace";
+      const { map, emissiveMap, roughnessMap, normalMap } = createFacadeTexture(st);
+      const isGlass = st === "glass" || st === "cyber" || st === "solara" || st === "obsidian" || st === "futurist_white" || st === "modern_terrace" || st === "hk_commercial";
+      const nScale = isGlass ? 1.15 : 1.55;
       const mat = new THREE.MeshStandardMaterial({
         map,
         emissiveMap,
         roughnessMap,
+        normalMap,
+        normalScale: new THREE.Vector2(nScale, nScale),
         emissive: new THREE.Color(isGlass ? 0xdbeafe : 0xfff3cf),
         emissiveIntensity: 0.92,
         roughness: 1.0,
-        metalness: isGlass ? 0.36 : 0.10,
+        metalness: isGlass ? 0.42 : 0.12,
       });
+      // World-space crisp UV projection (zero stretching/blurring on tall towers or wide blocks)
+      const tileW = isGlass ? 26.0 : st === "warehouse" || st === "factory_brick" ? 28.0 : 20.0;
+      const tileH = isGlass ? 48.0 : st === "cottage_cream" || st === "alpine" ? 28.0 : 38.0;
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            varying float vBldWorldY;
+            varying float vBldIsRoof;`
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
+            vec4 _bldPos = vec4( transformed, 1.0 );
+            vec3 _bldNrm = objectNormal;
+            #ifdef USE_INSTANCING
+              _bldPos = instanceMatrix * _bldPos;
+              _bldNrm = mat3( instanceMatrix ) * _bldNrm;
+            #endif
+            _bldPos = modelMatrix * _bldPos;
+            _bldNrm = normalize( mat3( modelMatrix ) * _bldNrm );
+            vBldWorldY = _bldPos.y;
+            vBldIsRoof = abs( _bldNrm.y );
+            if ( vBldIsRoof < 0.65 ) {
+              vec2 _wsUv = abs( _bldNrm.x ) > abs( _bldNrm.z )
+                ? vec2( _bldPos.z / ${tileW.toFixed(1)}, _bldPos.y / ${tileH.toFixed(1)} )
+                : vec2( _bldPos.x / ${tileW.toFixed(1)}, _bldPos.y / ${tileH.toFixed(1)} );
+              #ifdef USE_UV
+                vUv = _wsUv;
+              #endif
+            }`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            varying float vBldWorldY;
+            varying float vBldIsRoof;`
+          )
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+            // Subtle architectural ground contact AO & clean roof darkening for stronger 3D volume
+            float _groundAO = mix( 0.72, 1.0, smoothstep( 0.0, 9.0, vBldWorldY ) );
+            diffuseColor.rgb *= _groundAO;
+            if ( vBldIsRoof > 0.65 ) {
+              diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.22, 0.25, 0.30 ), 0.65 );
+            }`
+          );
+      };
+      mat.customProgramCacheKey = () => `bld3d_${tileW}_${tileH}`;
       facadeMats[st] = mat;
       buildingMaterials.push(mat);
     });
@@ -8293,6 +8427,79 @@ window.HorizonWorld = (() => {
     buildInstanced(domeGeo, domeGlassMat, domeGlassBatch);
     buildInstanced(domeGeo, domeWhiteMat, domeWhiteBatch);
     buildInstanced(barrelVaultGeo, domeGlassMat, vaultGlassBatch);
+
+    // Real 3D extruded architectural relief across city towers & mid-rises (pilasters, floor belt courses, parapet crowns & penthouses)
+    const archPilasterBatch = [];
+    const archLedgeBatch = [];
+    const archDarkTrimBatch = [];
+    const archRoofPentBatch = [];
+    const reliefStyles = [
+      "glass", "solara", "artdeco", "resort", "cyber", "brick", "brutalist", "obsidian",
+      "modern_terrace", "futurist_white", "tonglau_mint", "tonglau_ochre", "tonglau_rose", "tonglau_slate",
+      "hk_housing", "hk_pencil", "hk_commercial",
+    ];
+    reliefStyles.forEach((st) => {
+      const list = boxBatches[st];
+      if (!list) return;
+      const isGlass = st === "glass" || st === "cyber" || st === "solara" || st === "obsidian" || st === "futurist_white" || st === "hk_commercial";
+      const targetTrim = isGlass ? archDarkTrimBatch : archLedgeBatch;
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (b.sx < 8 || b.sz < 8 || b.sy < 12) continue;
+        // 3D overhanging roof parapet crown
+        targetTrim.push({ x: b.x, y: b.y + b.sy * 0.5 + 0.35, z: b.z, sx: b.sx + 0.85, sy: 0.75, sz: b.sz + 0.85, ry: b.ry || 0 });
+        // 3D corner pilasters (4 vertical ribs catching real 3D sunlight & rim highlights)
+        if (b.sy >= 22) {
+          const hw = b.sx * 0.5;
+          const hd = b.sz * 0.5;
+          const pSize = Math.min(1.15, Math.max(0.55, Math.min(b.sx, b.sz) * 0.045));
+          const cR = Math.cos(b.ry || 0);
+          const sR = Math.sin(b.ry || 0);
+          const corners = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]];
+          for (let ci = 0; ci < 4; ci++) {
+            const ox = corners[ci][0];
+            const oz = corners[ci][1];
+            archPilasterBatch.push({
+              x: b.x + ox * cR + oz * sR,
+              y: b.y,
+              z: b.z - ox * sR + oz * cR,
+              sx: pSize,
+              sy: b.sy + 0.35,
+              sz: pSize,
+              ry: b.ry || 0,
+            });
+          }
+        }
+        // 3D cantilevered horizontal belt courses breaking flat vertical walls
+        if (b.sy >= 28) {
+          const stepH = Math.max(14, Math.min(26, b.sy * 0.34));
+          const baseY = b.y - b.sy * 0.5;
+          for (let ly = baseY + stepH; ly < b.y + b.sy * 0.5 - 5; ly += stepH) {
+            targetTrim.push({ x: b.x, y: ly, z: b.z, sx: b.sx + 0.72, sy: 0.62, sz: b.sz + 0.72, ry: b.ry || 0 });
+          }
+        }
+        // 3D rooftop mechanical penthouse for skyscraper/mid-rise skyline depth
+        if (b.sy >= 34 && i % 2 === 0) {
+          const ph = 3.2 + ((i * 7) % 4) * 0.9;
+          archRoofPentBatch.push({
+            x: b.x,
+            y: b.y + b.sy * 0.5 + ph * 0.5 + 0.6,
+            z: b.z,
+            sx: b.sx * 0.48,
+            sy: ph,
+            sz: b.sz * 0.48,
+            ry: b.ry || 0,
+          });
+        }
+      }
+    });
+    const archPilasterMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.48, roughness: 0.36 });
+    const archDarkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.62, roughness: 0.32 });
+    const archRoofPentMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.58 });
+    buildInstanced(unitBoxGeo, archPilasterMat, archPilasterBatch, false, true);
+    buildInstanced(unitBoxGeo, whiteTrimMat, archLedgeBatch, false, true);
+    buildInstanced(unitBoxGeo, archDarkTrimMat, archDarkTrimBatch, false, true);
+    buildInstanced(unitBoxGeo, archRoofPentMat, archRoofPentBatch, false, true);
 
     buildInstanced(unitBoxGeo, rooftopGardenMat, rooftopGardenBatch, false, true);
     buildInstanced(unitBoxGeo, whiteTrimMat, whiteTrimBatch, false, true);
