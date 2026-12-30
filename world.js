@@ -7016,7 +7016,7 @@ window.HorizonWorld = (() => {
     facadeStyles.forEach((st) => {
       const { map, emissiveMap, roughnessMap, normalMap } = createFacadeTexture(st);
       const isGlass = st === "glass" || st === "cyber" || st === "solara" || st === "obsidian" || st === "futurist_white" || st === "modern_terrace" || st === "hk_commercial";
-      const nScale = isGlass ? 1.15 : 1.55;
+      const nScale = isGlass ? 1.85 : 2.35;
       const mat = new THREE.MeshStandardMaterial({
         map,
         emissiveMap,
@@ -8428,77 +8428,142 @@ window.HorizonWorld = (() => {
     buildInstanced(domeGeo, domeWhiteMat, domeWhiteBatch);
     buildInstanced(barrelVaultGeo, domeGlassMat, vaultGlassBatch);
 
-    // Real 3D extruded architectural relief across city towers & mid-rises (pilasters, floor belt courses, parapet crowns & penthouses)
+    // Dense REAL 3D sculpted facade geometry across ALL 4 walls of city buildings:
+    // (corner pilasters, vertical structural mullion fins, every-floor cantilevered slabs,
+    //  3D balconies + translucent glass railings, deep parapet crowns & rooftop penthouses)
     const archPilasterBatch = [];
+    const archFinBatch = [];
     const archLedgeBatch = [];
     const archDarkTrimBatch = [];
+    const archBalconyRailBatch = [];
     const archRoofPentBatch = [];
     const reliefStyles = [
       "glass", "solara", "artdeco", "resort", "cyber", "brick", "brutalist", "obsidian",
+      "mediterranean", "townhome_terracotta", "cottage_cream",
       "modern_terrace", "futurist_white", "tonglau_mint", "tonglau_ochre", "tonglau_rose", "tonglau_slate",
       "hk_housing", "hk_pencil", "hk_commercial",
     ];
+    const balconyStyleSet = new Set([
+      "resort", "modern_terrace", "brick", "mediterranean", "townhome_terracotta",
+      "tonglau_mint", "tonglau_ochre", "tonglau_rose", "tonglau_slate", "hk_housing", "hk_pencil",
+    ]);
     reliefStyles.forEach((st) => {
       const list = boxBatches[st];
       if (!list) return;
       const isGlass = st === "glass" || st === "cyber" || st === "solara" || st === "obsidian" || st === "futurist_white" || st === "hk_commercial";
+      const hasBalconies = balconyStyleSet.has(st);
       const targetTrim = isGlass ? archDarkTrimBatch : archLedgeBatch;
+      const finTarget = isGlass ? archFinBatch : archPilasterBatch;
+
       for (let i = 0; i < list.length; i++) {
         const b = list[i];
-        if (b.sx < 8 || b.sz < 8 || b.sy < 12) continue;
-        // 3D overhanging roof parapet crown
-        targetTrim.push({ x: b.x, y: b.y + b.sy * 0.5 + 0.35, z: b.z, sx: b.sx + 0.85, sy: 0.75, sz: b.sz + 0.85, ry: b.ry || 0 });
-        // 3D corner pilasters (4 vertical ribs catching real 3D sunlight & rim highlights)
-        if (b.sy >= 22) {
-          const hw = b.sx * 0.5;
-          const hd = b.sz * 0.5;
-          const pSize = Math.min(1.15, Math.max(0.55, Math.min(b.sx, b.sz) * 0.045));
-          const cR = Math.cos(b.ry || 0);
-          const sR = Math.sin(b.ry || 0);
-          const corners = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]];
-          for (let ci = 0; ci < 4; ci++) {
-            const ox = corners[ci][0];
-            const oz = corners[ci][1];
-            archPilasterBatch.push({
-              x: b.x + ox * cR + oz * sR,
-              y: b.y,
-              z: b.z - ox * sR + oz * cR,
-              sx: pSize,
-              sy: b.sy + 0.35,
-              sz: pSize,
-              ry: b.ry || 0,
+        if (b.sx < 7 || b.sz < 7 || b.sy < 9) continue;
+
+        const ry = b.ry || 0;
+        const cR = Math.cos(ry);
+        const sR = Math.sin(ry);
+        const hw = b.sx * 0.5;
+        const hd = b.sz * 0.5;
+        const baseY = b.y - b.sy * 0.5;
+        const topY = b.y + b.sy * 0.5;
+
+        const pushLocal = (arr, lx, ly, lz, sx, sy, sz) => {
+          arr.push({
+            x: b.x + lx * cR + lz * sR,
+            y: ly,
+            z: b.z - lx * sR + lz * cR,
+            sx,
+            sy,
+            sz,
+            ry,
+          });
+        };
+
+        // 1) Heavy overhanging 3D roof parapet crown + stepped recessed upper cornice
+        targetTrim.push({ x: b.x, y: topY + 0.42, z: b.z, sx: b.sx + 1.25, sy: 0.92, sz: b.sz + 1.25, ry });
+        if (b.sy >= 16) {
+          targetTrim.push({ x: b.x, y: topY - 0.55, z: b.z, sx: b.sx + 0.78, sy: 0.48, sz: b.sz + 0.78, ry });
+        }
+
+        // 2) Full-height 3D corner pilasters protruding strongly from all 4 corners
+        const pSize = Math.min(1.45, Math.max(0.75, Math.min(b.sx, b.sz) * 0.055));
+        const corners = [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]];
+        for (let ci = 0; ci < 4; ci++) {
+          pushLocal(archPilasterBatch, corners[ci][0], b.y, corners[ci][1], pSize, b.sy + 0.65, pSize);
+        }
+
+        // 3) Dense 3D VERTICAL STRUCTURAL FINS / MULLIONS across all 4 wall faces (breaks flat walls!)
+        const finProj = isGlass ? 0.92 : 0.78;
+        const finThick = isGlass ? 0.46 : 0.68;
+        const nFx = Math.min(4, Math.max(2, Math.floor(b.sx / 5.5)));
+        for (let fi = 1; fi < nFx; fi++) {
+          const lx = -hw + (b.sx / nFx) * fi;
+          pushLocal(finTarget, lx, b.y + 0.1, -hd, finThick, b.sy + 0.25, finProj);
+          pushLocal(finTarget, lx, b.y + 0.1, hd, finThick, b.sy + 0.25, finProj);
+        }
+        const nFz = Math.min(4, Math.max(2, Math.floor(b.sz / 5.5)));
+        for (let fi = 1; fi < nFz; fi++) {
+          const lz = -hd + (b.sz / nFz) * fi;
+          pushLocal(finTarget, -hw, b.y + 0.1, lz, finProj, b.sy + 0.25, finThick);
+          pushLocal(finTarget, hw, b.y + 0.1, lz, finProj, b.sy + 0.25, finThick);
+        }
+
+        // 4) Dense 3D CANTILEVERED HORIZONTAL FLOOR SLABS / SUN-SHADE LOUVERS (every ~5.2m–7.8m!)
+        const slabStep = hasBalconies ? 5.6 : isGlass ? 7.2 : 6.4;
+        const startY = baseY + Math.min(5.2, slabStep);
+        let floorIdx = 0;
+        for (let ly = startY; ly < topY - 2.2; ly += slabStep) {
+          const isBelt = floorIdx % 3 === 0;
+          const overhang = isBelt ? 1.38 : 0.92;
+          const thick = isBelt ? 0.76 : 0.46;
+          targetTrim.push({ x: b.x, y: ly, z: b.z, sx: b.sx + overhang, sy: thick, sz: b.sz + overhang, ry });
+
+          // 5) Real 3D PROJECTING BALCONIES + GLASS/STEEL RAILINGS on residential/resort/tong-lau buildings
+          if (hasBalconies && floorIdx < 8 && b.sx >= 10 && b.sz >= 10) {
+            const balW = b.sx * 0.42;
+            const balD = b.sz * 0.42;
+            const balProj = 1.45;
+            const altX = (floorIdx % 2 === 0 ? -1 : 1) * b.sx * 0.22;
+            const altZ = (floorIdx % 2 === 0 ? 1 : -1) * b.sz * 0.22;
+            // Front & back (+Z / -Z) balconies
+            [-1, 1].forEach((side) => {
+              const bz = side * (hd + balProj * 0.46);
+              pushLocal(archLedgeBatch, altX, ly + 0.08, bz, balW, 0.36, balProj);
+              pushLocal(archBalconyRailBatch, altX, ly + 0.72, side * (hd + balProj * 0.88), balW, 0.96, 0.16);
+            });
+            // Side (+X / -X) balconies
+            [-1, 1].forEach((side) => {
+              const bx = side * (hw + balProj * 0.46);
+              pushLocal(archLedgeBatch, bx, ly + 0.08, altZ, balProj, 0.36, balD);
+              pushLocal(archBalconyRailBatch, side * (hw + balProj * 0.88), ly + 0.72, altZ, 0.16, 0.96, balD);
             });
           }
+          floorIdx++;
         }
-        // 3D cantilevered horizontal belt courses breaking flat vertical walls
-        if (b.sy >= 28) {
-          const stepH = Math.max(14, Math.min(26, b.sy * 0.34));
-          const baseY = b.y - b.sy * 0.5;
-          for (let ly = baseY + stepH; ly < b.y + b.sy * 0.5 - 5; ly += stepH) {
-            targetTrim.push({ x: b.x, y: ly, z: b.z, sx: b.sx + 0.72, sy: 0.62, sz: b.sz + 0.72, ry: b.ry || 0 });
-          }
+
+        // 6) Deep street-level ground podium cornice frame
+        if (b.sy >= 12) {
+          archDarkTrimBatch.push({ x: b.x, y: baseY + 4.8, z: b.z, sx: b.sx + 1.45, sy: 0.78, sz: b.sz + 1.45, ry });
         }
-        // 3D rooftop mechanical penthouse for skyscraper/mid-rise skyline depth
-        if (b.sy >= 34 && i % 2 === 0) {
-          const ph = 3.2 + ((i * 7) % 4) * 0.9;
-          archRoofPentBatch.push({
-            x: b.x,
-            y: b.y + b.sy * 0.5 + ph * 0.5 + 0.6,
-            z: b.z,
-            sx: b.sx * 0.48,
-            sy: ph,
-            sz: b.sz * 0.48,
-            ry: b.ry || 0,
-          });
+
+        // 7) 3D rooftop mechanical penthouse + stepped cap
+        if (b.sy >= 24 && i % 2 === 0) {
+          const ph = 3.6 + ((i * 7) % 4) * 1.1;
+          archRoofPentBatch.push({ x: b.x, y: topY + ph * 0.5 + 0.75, z: b.z, sx: b.sx * 0.52, sy: ph, sz: b.sz * 0.52, ry });
+          targetTrim.push({ x: b.x, y: topY + ph + 0.85, z: b.z, sx: b.sx * 0.58, sy: 0.48, sz: b.sz * 0.58, ry });
         }
       }
     });
-    const archPilasterMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.48, roughness: 0.36 });
-    const archDarkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.62, roughness: 0.32 });
+    const archPilasterMat = new THREE.MeshStandardMaterial({ color: 0xe8edf3, metalness: 0.38, roughness: 0.44 });
+    const archFinMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.28 });
+    const archDarkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.64, roughness: 0.30 });
+    const archBalconyRailMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.72, roughness: 0.18, transparent: true, opacity: 0.68 });
     const archRoofPentMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.58 });
     buildInstanced(unitBoxGeo, archPilasterMat, archPilasterBatch, false, true);
+    buildInstanced(unitBoxGeo, archFinMat, archFinBatch, false, true);
     buildInstanced(unitBoxGeo, whiteTrimMat, archLedgeBatch, false, true);
     buildInstanced(unitBoxGeo, archDarkTrimMat, archDarkTrimBatch, false, true);
+    buildInstanced(unitBoxGeo, archBalconyRailMat, archBalconyRailBatch, false, true);
     buildInstanced(unitBoxGeo, archRoofPentMat, archRoofPentBatch, false, true);
 
     buildInstanced(unitBoxGeo, rooftopGardenMat, rooftopGardenBatch, false, true);
