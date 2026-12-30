@@ -1612,7 +1612,7 @@
       return {
         activeCarId: VEHICLE_SPECS[parsed.activeCarId] ? parsed.activeCarId : "gt",
         transmission: parsed.transmission === "MANUAL" ? "MANUAL" : "AUTO",
-        rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : 2,
+        rtLevelIdx: Number.isInteger(parsed.rtLevelIdx) ? THREE.MathUtils.clamp(parsed.rtLevelIdx, 0, RT_PRESETS.length - 1) : ((window.HorizonControls && window.HorizonControls.isTouchDevice) ? 1 : 2),
         fpsModeIdx: Number.isInteger(parsed.fpsModeIdx) ? THREE.MathUtils.clamp(parsed.fpsModeIdx, 0, FPS_MODES.length - 1) : 1,
         dynamicCycle: Boolean(parsed.dynamicCycle),
         speedoStyle: VALID_SPEEDO_IDS.includes(parsed.speedoStyle) ? parsed.speedoStyle : "modern",
@@ -3546,9 +3546,10 @@
     const rt = RT_PRESETS[rtLevelIdx];
     const fpsMode = FPS_MODES[fpsModeIdx];
     const isTouch = Boolean(window.HorizonControls && window.HorizonControls.isTouchDevice);
-    const scaleMult = fpsMode === "MAX" ? 0.78 : fpsMode === "AUTO" ? dynScale : 1.0;
-    const minDpr = fpsMode === "OFF" ? 1.0 : 0.62;
-    const dpr = Math.max(minDpr, Math.min(window.devicePixelRatio || 1, rt.dprCap) * scaleMult);
+    const scaleMult = fpsMode === "MAX" ? (isTouch ? 0.68 : 0.78) : fpsMode === "AUTO" ? dynScale : 1.0;
+    const minDpr = fpsMode === "OFF" ? 1.0 : (isTouch ? 0.55 : 0.62);
+    const effDprCap = isTouch ? Math.min(1.0, rt.dprCap) : rt.dprCap;
+    const dpr = Math.max(minDpr, Math.min(window.devicePixelRatio || 1, effDprCap) * scaleMult);
 
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.05) {
       renderer.setPixelRatio(dpr);
@@ -3560,7 +3561,7 @@
     }
 
     if (rt.enabled && rt.planarScale > 0) {
-      const basePlanar = isTouch ? Math.min(0.42, rt.planarScale) : rt.planarScale;
+      const basePlanar = isTouch ? Math.min(0.32, rt.planarScale) : rt.planarScale;
       const tierMult = fpsMode === "MAX" || adaptivePerfTier >= 2 ? 0.56 : adaptivePerfTier === 1 ? 0.78 : Math.min(1.0, scaleMult + 0.08);
       const pScale = basePlanar * tierMult;
       const rw = Math.max(192, Math.floor(window.innerWidth * pScale));
@@ -3571,7 +3572,9 @@
     }
 
     const activeCloudSteps =
-      fpsMode === "MAX" || adaptivePerfTier >= 2
+      isTouch
+        ? Math.min(3, rt.cloudSteps)
+        : fpsMode === "MAX" || adaptivePerfTier >= 2
         ? Math.min(4, rt.cloudSteps)
         : adaptivePerfTier === 1
         ? Math.max(4, rt.cloudSteps - 2)
@@ -8303,6 +8306,7 @@
     const prevTlVis = world.trafficLightsGroup ? world.trafficLightsGroup.visible : false;
     const prevPropsVis = world.streetPropsGroup ? world.streetPropsGroup.visible : false;
     const prevTrafficVis = world.trafficGroup ? world.trafficGroup.visible : false;
+    const prevArchVis = world.archDetailGroup ? world.archDetailGroup.visible : false;
     const prevCloudSteps = world.skyUniforms.uCloudSteps.value;
     const prevShadowEnabled = renderer.shadowMap.enabled;
     const fpsMode = FPS_MODES[fpsModeIdx];
@@ -8314,11 +8318,13 @@
     if (world.pedGroup) world.pedGroup.visible = false;
     if (world.trafficLightsGroup) world.trafficLightsGroup.visible = false;
     if (world.streetPropsGroup) world.streetPropsGroup.visible = false;
+    if (world.archDetailGroup) world.archDetailGroup.visible = false;
 
     let planarStep = rt.planarStep;
     if (planarStep > 0) {
-      if (fpsMode === "MAX" || adaptivePerfTier >= 2) planarStep = Math.max(3, planarStep + 1);
-      else if (isTouch || adaptivePerfTier >= 1) planarStep = Math.max(2, planarStep);
+      if (fpsMode === "MAX" || adaptivePerfTier >= 2) planarStep = Math.max(isTouch ? 4 : 3, planarStep + 1);
+      else if (isTouch) planarStep = Math.max(3, planarStep + 1);
+      else if (adaptivePerfTier >= 1) planarStep = Math.max(2, planarStep);
     }
     const runPlanar = planarStep > 0 && frameCounter % planarStep === 0 && !car.inTunnel && car.y > -1.2;
 
@@ -8364,8 +8370,8 @@
     }
 
     const cubeInterval = Math.max(
-      isTouch ? 12 : rt.cubeInterval,
-      fpsMode === "MAX" || adaptivePerfTier >= 2 ? 24 : adaptivePerfTier === 1 ? 16 : rt.cubeInterval
+      isTouch ? 24 : rt.cubeInterval,
+      fpsMode === "MAX" || adaptivePerfTier >= 2 ? (isTouch ? 40 : 24) : adaptivePerfTier === 1 ? (isTouch ? 30 : 16) : rt.cubeInterval
     );
     const movedDistSq = (car.x - lastCubeX) * (car.x - lastCubeX) + (car.z - lastCubeZ) * (car.z - lastCubeZ);
     const framesSinceCube = frameCounter - lastCubeFrame;
@@ -8506,6 +8512,7 @@
     if (world.pedGroup) world.pedGroup.visible = prevPedVis;
     if (world.trafficLightsGroup) world.trafficLightsGroup.visible = prevTlVis;
     if (world.streetPropsGroup) world.streetPropsGroup.visible = prevPropsVis;
+    if (world.archDetailGroup) world.archDetailGroup.visible = prevArchVis;
     if (world.grassBladesMesh) {
       world.grassBladesMesh.visible = Boolean(rt.grass) && fpsMode !== "MAX" && adaptivePerfTier < 2 && car.y < 14.0;
     }
@@ -12140,7 +12147,7 @@
 
       if (liveFps < 34) {
         fpsGoodStreak = 0;
-        nextScale = Math.max(0.62, dynScale - 0.09);
+        nextScale = Math.max((controls && controls.isTouchDevice) ? 0.55 : 0.62, dynScale - 0.09);
         nextTier = 2;
       } else if (liveFps < 48) {
         fpsGoodStreak = 0;
@@ -12259,7 +12266,7 @@
     _sunScreenPos.set(_sunWorld.x * 0.5 + 0.5, _sunWorld.y * 0.5 + 0.5);
 
     const fpsMode = FPS_MODES[fpsModeIdx];
-    const baseShadowStep = controls && controls.isTouchDevice ? Math.max(2, rt.shadowStep) : rt.shadowStep;
+    const baseShadowStep = controls && controls.isTouchDevice ? Math.max(3, rt.shadowStep) : rt.shadowStep;
     const shadowStep = rt.shadowStep > 0
       ? Math.max(baseShadowStep, fpsMode === "MAX" || adaptivePerfTier >= 2 ? 3 : baseShadowStep)
       : 0;

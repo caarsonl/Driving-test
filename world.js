@@ -1,5 +1,6 @@
 window.HorizonWorld = (() => {
   "use strict";
+  const isMobileClient = typeof window !== "undefined" && ("ontouchstart" in window || (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches));
 
   // =========================================================================
   // 1. 6-CITY ARCHIPELAGO, MULTI-LEVEL SKYWAYS, PRESETS & FAST TRAVEL
@@ -504,7 +505,7 @@ window.HorizonWorld = (() => {
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = 16;
+    tex.anisotropy = isMobileClient ? 4 : 16;
     tex.needsUpdate = true;
     return tex;
   }
@@ -602,7 +603,7 @@ window.HorizonWorld = (() => {
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = 8;
+    tex.anisotropy = isMobileClient ? 4 : 8;
     tex.needsUpdate = true;
     _sharedNoiseTex = tex;
     return tex;
@@ -8495,13 +8496,14 @@ window.HorizonWorld = (() => {
         // 3) Dense 3D VERTICAL STRUCTURAL FINS / MULLIONS across all 4 wall faces (breaks flat walls!)
         const finProj = isGlass ? 0.92 : 0.78;
         const finThick = isGlass ? 0.46 : 0.68;
-        const nFx = Math.min(4, Math.max(2, Math.floor(b.sx / 5.5)));
+        const maxFins = isMobileClient ? 2 : 4;
+        const nFx = Math.min(maxFins, Math.max(2, Math.floor(b.sx / (isMobileClient ? 7.5 : 5.5))));
         for (let fi = 1; fi < nFx; fi++) {
           const lx = -hw + (b.sx / nFx) * fi;
           pushLocal(finTarget, lx, b.y + 0.1, -hd, finThick, b.sy + 0.25, finProj);
           pushLocal(finTarget, lx, b.y + 0.1, hd, finThick, b.sy + 0.25, finProj);
         }
-        const nFz = Math.min(4, Math.max(2, Math.floor(b.sz / 5.5)));
+        const nFz = Math.min(maxFins, Math.max(2, Math.floor(b.sz / (isMobileClient ? 7.5 : 5.5))));
         for (let fi = 1; fi < nFz; fi++) {
           const lz = -hd + (b.sz / nFz) * fi;
           pushLocal(finTarget, -hw, b.y + 0.1, lz, finProj, b.sy + 0.25, finThick);
@@ -8509,7 +8511,7 @@ window.HorizonWorld = (() => {
         }
 
         // 4) Dense 3D CANTILEVERED HORIZONTAL FLOOR SLABS / SUN-SHADE LOUVERS (every ~5.2m–7.8m!)
-        const slabStep = hasBalconies ? 5.6 : isGlass ? 7.2 : 6.4;
+        const slabStep = (hasBalconies ? 5.6 : isGlass ? 7.2 : 6.4) * (isMobileClient ? 1.55 : 1.0);
         const startY = baseY + Math.min(5.2, slabStep);
         let floorIdx = 0;
         for (let ly = startY; ly < topY - 2.2; ly += slabStep) {
@@ -8519,7 +8521,7 @@ window.HorizonWorld = (() => {
           targetTrim.push({ x: b.x, y: ly, z: b.z, sx: b.sx + overhang, sy: thick, sz: b.sz + overhang, ry });
 
           // 5) Real 3D PROJECTING BALCONIES + GLASS/STEEL RAILINGS on residential/resort/tong-lau buildings
-          if (hasBalconies && floorIdx < 8 && b.sx >= 10 && b.sz >= 10) {
+          if (hasBalconies && floorIdx < (isMobileClient ? 3 : 8) && b.sx >= 10 && b.sz >= 10) {
             const balW = b.sx * 0.42;
             const balD = b.sz * 0.42;
             const balProj = 1.45;
@@ -8559,12 +8561,19 @@ window.HorizonWorld = (() => {
     const archDarkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.64, roughness: 0.30 });
     const archBalconyRailMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.72, roughness: 0.18, transparent: true, opacity: 0.68 });
     const archRoofPentMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.58 });
-    buildInstanced(unitBoxGeo, archPilasterMat, archPilasterBatch, false, true);
-    buildInstanced(unitBoxGeo, archFinMat, archFinBatch, false, true);
-    buildInstanced(unitBoxGeo, whiteTrimMat, archLedgeBatch, false, true);
-    buildInstanced(unitBoxGeo, archDarkTrimMat, archDarkTrimBatch, false, true);
-    buildInstanced(unitBoxGeo, archBalconyRailMat, archBalconyRailBatch, false, true);
-    buildInstanced(unitBoxGeo, archRoofPentMat, archRoofPentBatch, false, true);
+    const archDetailGroup = new THREE.Group();
+    const _archInsts = [
+      buildInstanced(unitBoxGeo, archPilasterMat, archPilasterBatch, false, true),
+      buildInstanced(unitBoxGeo, archFinMat, archFinBatch, false, true),
+      buildInstanced(unitBoxGeo, whiteTrimMat, archLedgeBatch, false, true),
+      buildInstanced(unitBoxGeo, archDarkTrimMat, archDarkTrimBatch, false, true),
+      buildInstanced(unitBoxGeo, archBalconyRailMat, archBalconyRailBatch, false, true),
+      buildInstanced(unitBoxGeo, archRoofPentMat, archRoofPentBatch, false, true),
+    ];
+    for (let ai = 0; ai < _archInsts.length; ai++) {
+      if (_archInsts[ai]) archDetailGroup.add(_archInsts[ai]);
+    }
+    scene.add(archDetailGroup);
 
     buildInstanced(unitBoxGeo, rooftopGardenMat, rooftopGardenBatch, false, true);
     buildInstanced(unitBoxGeo, whiteTrimMat, whiteTrimBatch, false, true);
@@ -14364,8 +14373,9 @@ window.HorizonWorld = (() => {
       syncPuddle3DMesh(car.x, car.z, car.y);
 
       if (weatherPreset.rainCount > 0 && !inTunnel) {
+        const _activeRain = isMobileClient ? Math.floor(weatherPreset.rainCount * 0.45) : weatherPreset.rainCount;
         rainLines.visible = true;
-        rainGeo.setDrawRange(0, weatherPreset.rainCount * 2);
+        rainGeo.setDrawRange(0, _activeRain * 2);
 
         const cx = cameraPos.x;
         const cz = cameraPos.z;
@@ -14373,7 +14383,7 @@ window.HorizonWorld = (() => {
         const halfXZ = RAIN_BOX_XZ * 0.5;
         const posAttr = rainGeo.attributes.position;
 
-        for (let i = 0; i < weatherPreset.rainCount; i++) {
+        for (let i = 0; i < _activeRain; i++) {
           const d = rainDrops[i];
           d.y -= weatherPreset.rainSpeed * d.spd * dt;
           d.x += weatherPreset.rainTiltX * dt;
@@ -14638,6 +14648,7 @@ window.HorizonWorld = (() => {
       boats,
       trafficLights,
       circuitData,
+      archDetailGroup,
       buildingMaterials,
       glassFacadeMats: [facadeMats.glass, facadeMats.cyber, facadeMats.solara],
       aiGlassMat,
